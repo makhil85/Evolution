@@ -1,4 +1,4 @@
-import { checking, gameStorage } from '../gameStorage.js';
+import { checking, gameStorage, DONE_PREFIX, LEGACY_ROCKET_KEY } from '../gameStorage.js';
 // The one thing every screen agrees on: who is playing, and how far they got.
 //
 // Three chapters, three separate games, written months apart and never meant
@@ -214,7 +214,7 @@ installUnlockLinks();
 export const SEEN_PREFIX = 'rocket_village_seen_';
 
 /** Prefix of the launcher's "this chapter was finished once" flags. */
-export const DONE_PREFIX = 'rocket_village_done_';
+export { DONE_PREFIX };
 
 export function chapterStatus() {
   // Each difficulty keeps its OWN saves and its OWN copies of chapters 1 and 2,
@@ -259,7 +259,7 @@ export function nextChapter(status = chapterStatus()) {
  */
 export function resetEverything() {
   const keys = new Set([
-    PROFILE_KEY, LOOK_KEY, SPRITE_KEY, 'rocket_village_mission_open', UNLOCK_KEY,
+    PROFILE_KEY, LOOK_KEY, SPRITE_KEY, LEGACY_ROCKET_KEY, 'rocket_village_mission_open', UNLOCK_KEY,
     // Chapter 4's own preferences: flying mode and the mission card's open state.
     'rocket_village_ch4_flight_mode', 'space_ch4_mission_open',
     // Chapters 1-3: the Easy/Medium/Hard choice (src/play/modes.js). Missed

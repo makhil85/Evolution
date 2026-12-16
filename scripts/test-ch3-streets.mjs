@@ -39,6 +39,29 @@ try {
   const { stationPositions } = await server.ssrLoadModule('/src/game/stations.js');
   const { HOMES } = await server.ssrLoadModule('/src/game/homesLayout.js');
 
+  const { Villagers, coversScientist } = await server.ssrLoadModule('/src/game/villagers.js');
+  const feet = new THREE.Vector3(0, 0, 44.74);
+  const eye = new THREE.Vector3(0, 3.4, 51.94);
+  const person = {x:0, y:0, z:45.5, scale:0.8};
+  ok(coversScientist(person,eye,feet), 'worker in front of scientist is hidden');
+  ok(!coversScientist({...person,x:1},eye,feet), 'worker beside scientist stays visible');
+  ok(!coversScientist({...person,z:44},eye,feet), 'worker beyond scientist stays visible');
+  ok(!coversScientist({...person,z:50},eye,feet), 'worker below high sightline stays visible');
+  ok(!coversScientist(person,null,feet), 'film shows all workers');
+  const crowd = new Villagers(new THREE.Group(), {village:{surfaceHeightAt:()=>0},count:4});
+  const walker = crowd.people[0];
+  walker.route = [new THREE.Vector2(0,45.5),new THREE.Vector2(0,46)];
+  walker.leg = 0;
+  walker.pause = 5;
+  const batch = crowd.batches[walker.outfit];
+  for (const camera of [eye, new THREE.Vector3(7,3.4,44.74), eye, null]) {
+    crowd.update(0.01,1,camera,feet);
+    for (const [mesh,i] of [[batch.body,0],[batch.legs,0],[batch.legs,1]]) {
+      const matrix = new THREE.Matrix4();
+      mesh.getMatrixAt(i,matrix);
+      ok((matrix.determinant() === 0) === (camera === eye), 'body and legs hide and return together');
+    }
+  }
   const v = new Village();
   v.paint();
 

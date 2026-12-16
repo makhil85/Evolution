@@ -11,7 +11,7 @@ import { createHeldKeys } from './game/heldKeys.js';
 import { bindCameraDrag, createCameraView } from './game/cameraView.js';
 import { addJumpPanel, isGrownUp } from './play/grownUp.js';
 import { loadAvatar } from './game/avatar.js';
-import { createQuestEngine, loadSave, saveGame, QUEST_CHAIN, STORE_KEY } from './game/quests.js';
+import { createQuestEngine, loadSave, saveGame, restartRocket, QUEST_CHAIN, STORE_KEY } from './game/quests.js';
 import { createEffectRunner, restoreWorld } from './game/worldEffects.js';
 import { Stations } from './game/stations.js';
 import { RocketComplex, STAGE_IDS } from './game/rocketComplex.js';
@@ -404,7 +404,7 @@ async function main() {
   // over and play the real chain up to that step.
   const jumpTo = isGrownUp() ? flags.get('jumpTo') : null;
   if (isGrownUp() && (flags.has('reset') || wantSolved || jumpTo)) {
-    try { gameStorage().removeItem(STORE_KEY); gameStorage().removeItem(`${STORE_KEY}_hunt`); } catch { /* private mode */ }
+    restartRocket();
   }
   state = loadSave();
   engine = createQuestEngine(state);
@@ -465,7 +465,7 @@ async function main() {
   hud.onCorrect = () => { avatar?.play?.('cheer'); confetti(1800); };
   hud.onOutOfTries = () => {
     restarting = true; // no save on the way out (beforeunload below)
-    try { gameStorage().removeItem(STORE_KEY); gameStorage().removeItem(`${STORE_KEY}_hunt`); } catch { /* private mode */ }
+    restartRocket();
     location.reload();
   };
   pickups = new Pickups(scene, { village, engine, hud });
@@ -936,11 +936,15 @@ function tick(dt, now = performance.now()) {
       });
     }, 1500);
   }
+  let walkingCamera = false;
   let motion = null;
   if (controller && !flying) {
     motion = controller.step(dt, camView.input(emotes ? emotes.input(readInput(), dt) : readInput(), dt));
     if (motion && motion.moving && motion.onGround) audio.footstep(motion.running);
-    if (!opening?.update(dt) && !story?.update(dt)) updateCamera(dt);
+    if (!opening?.update(dt) && !story?.update(dt)) {
+      updateCamera(dt);
+      walkingCamera = true;
+    }
   }
   // Her legs come from the same state the footsteps do, so a step is heard on
   // the frame the foot is planted. Passed null while the rocket has her, which
@@ -948,7 +952,7 @@ function tick(dt, now = performance.now()) {
   if (avatar) avatar.update(dt, motion);
   if (effects) effects.update();
   if (village) village.update(elapsed);
-  if (villagers) villagers.update(dt, elapsed);
+  if (villagers) villagers.update(dt, elapsed, walkingCamera ? camera.position : null, player.position);
   const goalSpot = playMode.navArrow || playMode.targetBeacon ? objective() : null;
   if (nameSigns) nameSigns.update(player.position, camera.position, camera, goalSpot);
   if (pickups) pickups.update(gameTime, player.position);

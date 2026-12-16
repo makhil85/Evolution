@@ -1,4 +1,4 @@
-import { gameStorage } from '../gameStorage.js';
+import { gameStorage, rememberCompletion } from '../gameStorage.js';
 // Chapter 1 "Science Village": the game rules, pure logic (no DOM, no THREE).
 //
 // This is the old single-file game's state machine (docs/legacy-chapters/level{1,4}/
@@ -146,7 +146,10 @@ export function createScienceRules({ level, storage } = {}) {
   normalize();
 
   function save() {
-    try { store.setItem(key, JSON.stringify(state)); } catch { /* storage full or blocked: play on */ }
+    try {
+      store.setItem(key, JSON.stringify(state));
+      if (state.built) rememberCompletion(store, 1, lvl);
+    } catch { /* storage full or blocked: play on */ }
   }
 
   function reset() {

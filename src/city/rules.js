@@ -1,4 +1,4 @@
-import { gameStorage } from '../gameStorage.js';
+import { gameStorage, rememberCompletion } from '../gameStorage.js';
 // Chapter 2 "Forces and Machines" (was "City Engineering"): the game rules, pure logic (no DOM, no THREE).
 //
 // This is the old single-file game's state machine (docs/legacy-chapters/level{1,4}/
@@ -178,7 +178,10 @@ export function createCityRules({ level, storage } = {}) {
   normalize();
 
   function save() {
-    try { store.setItem(key, JSON.stringify(state)); } catch { /* storage full or blocked: play on */ }
+    try {
+      store.setItem(key, JSON.stringify(state));
+      if (state.builtFinal) rememberCompletion(store, 2, lvl);
+    } catch { /* storage full or blocked: play on */ }
   }
 
   function reset() {

@@ -215,23 +215,7 @@ export function fuelSafetyNet(game) {
 
 // --- save flag -------------------------------------------------------------------
 
-/** Mark the chapter complete in the same save blob missions.js writes to.
- * See acts/act5.js's header comment: missions.js's own persist() should
- * ideally set this flag too (ask the lead), but writing it here works
- * today without touching a file this build doesn't own. */
-export function markSaveComplete(game) {
-  try {
-    const key = STORE_KEYS[LEVEL];
-    const save = JSON.parse(gameStorage().getItem(key) || '{}') || {};
-    save.complete = true;
-    save.stats = {
-      timeMinutes: Math.round((game.ship?.t || 0) / 60),
-      fuelSaved: Math.round((game.stats?.fuelSaved || 0) * 10) / 10,
-      samples: (game.samples || []).length,
-    };
-    gameStorage().setItem(key, JSON.stringify(save));
-  } catch { /* private mode */ }
-}
+export { markSaveComplete } from '../completion.js';
 
 // --- the surface scene (Moon / Europa), which may not exist yet ------------------
 

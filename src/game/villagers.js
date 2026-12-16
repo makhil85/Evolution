@@ -39,6 +39,27 @@ const _up = new THREE.Vector3(0, 1, 0);
  * outfitBody(): the hard hat tops out at about 1.49, the highest of the four.
  */
 const TOWNSPERSON_MODEL_HEIGHT = 1.49;
+
+// Only cull a pedestrian between the walking camera and the scientist.
+// Test the sightline to the lower torso against a vertical cylinder.
+// A small exit margin keeps a pedestrian near the edge from flickering.
+export function coversScientist(p, eye, feet) {
+  if (!eye || !feet) return false;
+  const dx = eye.x - feet.x, dz = eye.z - feet.z;
+  const lengthSq = dx * dx + dz * dz;
+  if (lengthSq < 0.001) return false;
+  const x = p.x - feet.x, z = p.z - feet.z;
+  const t = (x * dx + z * dz) / lengthSq;
+  if (t < 0 || t > 1) return false;
+  const margin = p.occluded ? 0.1 : 0;
+  const width = 0.23 * p.scale + 0.17 * (1 - t) + margin;
+  if ((x - dx * t) ** 2 + (z - dz * t) ** 2 > width ** 2) return false;
+  const base = feet.y + 0.35 * AVATAR_HEIGHT;
+  const sight = base + t * (eye.y - base);
+  return sight <= p.y + TOWNSPERSON_MODEL_HEIGHT * p.scale + margin
+    && sight + AVATAR_HEIGHT * (1 - t) >= p.y - margin;
+}
+
 /** Paint every vertex of a geometry a flat colour, so it can be merged. */
 function paint(geo, hex) {
   _c.setHex(hex);
@@ -384,7 +405,9 @@ export class Villagers {
     }
   }
 
-  update(dt, time) {
+  update(dt, time, eye = null, feet = null) {
+    this.eye = eye;
+    this.feet = feet;
     for (const p of this.people) {
       const route = p.route;
       const a = route[p.leg];
@@ -450,7 +473,10 @@ export class Villagers {
     const batch = this.batches[p.outfit];
     _pos.set(x, y, z);
     _q.setFromAxisAngle(_up, p.heading);
-    _scl.setScalar(p.scale);
+    // Collapse all three instances together. Keep positions, route and
+    // animation running so the person reappears in the correct place.
+    p.occluded = coversScientist(p, this.eye, this.feet);
+    _scl.setScalar(p.occluded ? 0 : p.scale);
     _m.compose(_pos, _q, _scl);
     batch.body.setMatrixAt(p.slot, _m);
     batch.body.instanceMatrix.needsUpdate = true;

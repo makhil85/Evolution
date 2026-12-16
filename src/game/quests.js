@@ -1,4 +1,4 @@
-import { gameStorage } from '../gameStorage.js';
+import { gameStorage, rememberCompletion, LEGACY_ROCKET_KEY } from '../gameStorage.js';
 // The Level 3 unlock ladder, the quest engine, and the save layer.
 //
 // Implements docs/QUEST_SPEC.md against the frozen interfaces in contracts.js
@@ -65,16 +65,8 @@ const uniq = (list) => Array.from(new Set(list));
  * Read directly rather than through profile.js: this module is imported by
  * verification scripts that run in node, where there is no localStorage.
  */
-export const STORE_KEY = (() => {
-  try {
-    const raw = gameStorage().getItem('rocket_village_profile');
-    const n = raw ? JSON.parse(raw)?.difficulty : null;
-    return n === 1 ? 'level3_rocket_village_v2_L1' : 'level3_rocket_village_v2';
-  } catch {
-    return 'level3_rocket_village_v2';
-  }
-})();
-export const LEGACY_STORE_KEY = 'level3_rocket_village_v1';
+export const STORE_KEY = IS_LEVEL1 ? 'level3_rocket_village_v2_L1' : 'level3_rocket_village_v2';
+export const LEGACY_STORE_KEY = LEGACY_ROCKET_KEY;
 
 /** Every resource the ladder can spend or award. Order is HUD order. */
 export const RESOURCE_KEYS = ['wood', 'stone', 'iron', 'gems', 'fuel', 'circuits', 'rocketParts'];
@@ -245,7 +237,8 @@ export function loadSave(store = safeStorage()) {
   try {
     const raw = store.getItem(STORE_KEY);
     if (raw) return normalizeSave(JSON.parse(raw));
-    const legacy = store.getItem(LEGACY_STORE_KEY);
+    // v1 predates the Level 1 question set. Never import it into Level 1.
+    const legacy = IS_LEVEL1 ? null : store.getItem(LEGACY_STORE_KEY);
     if (legacy) return migrateFromV1(JSON.parse(legacy));
     return normalizeSave(null);
   } catch {
@@ -266,9 +259,17 @@ export function loadSave(store = safeStorage()) {
  * @returns {object}
  */
 export function migrateFromV1(legacy) {
+  // The legacy copy is kept until the player explicitly resets all progress.
   const state = normalizeSave(legacy);
   state.version = 2;
   return state;
+}
+
+// A restart must override any v1 fallback without touching another difficulty.
+export function restartRocket(store = safeStorage()) {
+  if (!saveGame(defaultSave(), store)) return false;
+  try { store.removeItem(STORE_KEY + '_hunt'); } catch { /* storage blocked */ }
+  return true;
 }
 
 /**
@@ -282,6 +283,7 @@ export function saveGame(state, store = safeStorage()) {
   if (!store) return false;
   try {
     store.setItem(STORE_KEY, JSON.stringify(state));
+    if (state.launched === true) rememberCompletion(store, 3, IS_LEVEL1 ? 1 : 4);
     return true;
   } catch {
     return false;
