@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Chapter 6's arrival in the asteroid belt (~28 s, skippable, the first time
 // only per Level). Chapter 6 opens back in the belt (start.js), and the first
 // step used to go straight into dialogue. Now the shot comes first: her small
@@ -74,10 +75,10 @@ export const arrivalSeenKey = (level = LEVEL) => `rocket_village_seen_ch6_arriva
 
 /** True if this Level has seen the arrival (a reload into the first step does not replay it). */
 export function arrivalSeen() {
-  try { return localStorage.getItem(arrivalSeenKey()) === '1'; } catch { return true; }
+  try { return gameStorage().getItem(arrivalSeenKey()) === '1'; } catch { return true; }
 }
 function markArrivalSeen() {
-  try { localStorage.setItem(arrivalSeenKey(), '1'); } catch { /* private mode */ }
+  try { gameStorage().setItem(arrivalSeenKey(), '1'); } catch { /* private mode */ }
 }
 
 // A caption box (lower third, above the letterbox bar), styled like cinematics.js.

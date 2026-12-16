@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Chapter 2 "Forces and Machines" (was "City Engineering"), 3-D version: the shared contract every city
 // module builds against (see CHAPTER2_PLAN.md). Numbers here are the old
 // single-file game's (docs/legacy-chapters/level{1,4}/chapter2.html), so saves,
@@ -40,7 +41,7 @@ export const BOUNDS = {
 /** Question Level from the launcher profile: 1 (1st grade) or 4 (default). */
 export const LEVEL = (() => {
   try {
-    const raw = localStorage.getItem('rocket_village_profile');
+    const raw = gameStorage().getItem('rocket_village_profile');
     return raw && JSON.parse(raw)?.difficulty === 1 ? 1 : 4;
   } catch {
     return 4;

@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Girl or boy: the first choice on a fresh start (lead 2026-10-05).
 //
 // The hero is built ONCE (the character page) and the same hero walks through
@@ -17,7 +18,7 @@ const PROFILE_KEY = 'rocket_village_profile';
 /** 'girl' or 'boy' (a missing or unknown value is a girl, the authored default). */
 export const HERO_KIND = (() => {
   try {
-    return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null')?.hero === 'boy' ? 'boy' : 'girl';
+    return JSON.parse(gameStorage().getItem(PROFILE_KEY) || 'null')?.hero === 'boy' ? 'boy' : 'girl';
   } catch {
     return 'girl';
   }

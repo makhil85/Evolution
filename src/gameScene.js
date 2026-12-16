@@ -1,3 +1,4 @@
+import { gameStorage } from './gameStorage.js';
 // Playable integration: board + structures + player + quest-driven building.
 // This is the scene that becomes the game; main.js switches over once the HUD
 // lands.
@@ -133,7 +134,7 @@ addEventListener('pointermove', (e) => {
  * for developers. The game is now PLAYED through the dev server (the Desktop
  * shortcut runs `npm run dev`), so every visit to Chapter 3 wiped the child's
  * save and opened it solved at 99% (found 2026-09-30). The finished village is
- * still one flag away: `chapter3.html?solved`, or `window.__ROCKET_SOLVED` in
+ * still one flag away: `chapter3.html?unlock=all&solved`, or `window.__ROCKET_SOLVED` in
  * a hosted demo (see scripts/bundle-single-file.mjs).
  */
 const START_SOLVED = false;
@@ -256,7 +257,7 @@ let keyBlock = null;
 let modeChip = null;
 /** Level 1 (2nd grade) or 4 (5th-6th grade), from the launcher's profile. */
 const playLevel = (() => {
-  try { return JSON.parse(localStorage.getItem('rocket_village_profile'))?.difficulty === 1 ? 1 : 4; } catch { return 4; }
+  try { return JSON.parse(gameStorage().getItem('rocket_village_profile'))?.difficulty === 1 ? 1 : 4; } catch { return 4; }
 })();
 
 /** A play-mode dialog (chooser, clue card) is up: no walking, no E. */
@@ -399,18 +400,18 @@ async function main() {
     : `avatar: girl_scientist.glb (${avatar.animations.length} clips)`);
 
   // Quest state drives what is visible. Fully revealed until the HUD lands.
-  // ?reset wipes the save - handy for testing and for a second child.
+  // Review shortcuts must never erase normal progress.
   const flags = new URLSearchParams(location.search);
-  const wantSolved = flags.has('solved')
+  const wantSolved = isGrownUp() && (flags.has('solved')
     // A hosted copy cannot rely on a query string surviving, so the page may
     // also ask for the solved state by setting this before the module runs.
     || window.__ROCKET_SOLVED === true
-    || (START_SOLVED && !flags.has('play'));
+    || (START_SOLVED && !flags.has('play')));
   // ?jumpTo=<step id> (the grown-up Jump panel, unlock mode only): start
   // over and play the real chain up to that step.
   const jumpTo = isGrownUp() ? flags.get('jumpTo') : null;
-  if (flags.has('reset') || wantSolved || jumpTo) {
-    try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(`${STORE_KEY}_hunt`); } catch { /* private mode */ }
+  if (isGrownUp() && (flags.has('reset') || wantSolved || jumpTo)) {
+    try { gameStorage().removeItem(STORE_KEY); gameStorage().removeItem(`${STORE_KEY}_hunt`); } catch { /* private mode */ }
   }
   state = loadSave();
   engine = createQuestEngine(state);
@@ -471,7 +472,7 @@ async function main() {
   hud.onCorrect = () => { avatar?.play?.('cheer'); confetti(1800); };
   hud.onOutOfTries = () => {
     restarting = true; // no save on the way out (beforeunload below)
-    try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(`${STORE_KEY}_hunt`); } catch { /* private mode */ }
+    try { gameStorage().removeItem(STORE_KEY); gameStorage().removeItem(`${STORE_KEY}_hunt`); } catch { /* private mode */ }
     location.reload();
   };
   pickups = new Pickups(scene, { village, engine, hud });

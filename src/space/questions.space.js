@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The Chapter 4 question bank - Level 4 (4th grade, Math Kangaroo / gifted style).
 //
 // Same schema as Chapter 3 (src/game/questions.js), so the same modal, the same
@@ -1422,7 +1423,7 @@ export const LEVEL1_SPACE_QUESTIONS = {
 
 function difficultyLevel() {
   try {
-    const raw = localStorage.getItem('rocket_village_profile');
+    const raw = gameStorage().getItem('rocket_village_profile');
     const n = raw ? JSON.parse(raw)?.difficulty : null;
     return n === 1 ? 1 : 4;
   } catch {

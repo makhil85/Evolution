@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Chapter 1 "Science Village", 3-D version (see CHAPTER1_PLAN.md).
 //
 // The integration, same shape as Chapter 2's src/city/main.js: the village
@@ -10,7 +11,7 @@ import { configureRenderer, freezeShadows, refreshStaticShadows } from '../game/
 import { createCharacterController } from '../game/physics.js';
 import { createHeldKeys } from '../game/heldKeys.js';
 import { createCameraView } from '../game/cameraView.js';
-import { addVillageJump } from '../play/grownUp.js';
+import { addVillageJump, isGrownUp } from '../play/grownUp.js';
 import { loadAvatar } from '../game/avatar.js';
 import { createEmotes } from '../game/emotes.js';
 import { guardContext } from '../game/contextGuard.js';
@@ -358,7 +359,7 @@ async function main() {
   window.__science = { scene, renderer, camera, THREE };
 
   rules = createScienceRules({ level: LEVEL });
-  if (new URLSearchParams(location.search).has('reset')) rules.reset();
+  if (isGrownUp() && new URLSearchParams(location.search).has('reset')) rules.reset();
 
   world = await buildScienceWorld({ scene, level: LEVEL, renderer });
   sun = world.sun; // the world owns the light rig
@@ -392,7 +393,7 @@ async function main() {
   // Two wrong tries on a question (lead rule): the chapter starts again.
   hud.onCorrect = () => { avatar?.play?.('cheer'); confetti(1800); };
   hud.onOutOfTries = () => {
-    try { localStorage.removeItem(STORE_KEYS[LEVEL]); localStorage.removeItem(`${STORE_KEYS[LEVEL]}_hunt`); } catch { /* private mode */ }
+    try { gameStorage().removeItem(STORE_KEYS[LEVEL]); gameStorage().removeItem(`${STORE_KEYS[LEVEL]}_hunt`); } catch { /* private mode */ }
     location.reload();
   };
   emotes = createEmotes({
@@ -411,7 +412,7 @@ async function main() {
     storageKey: `${STORE_KEYS[LEVEL]}_hunt`,
     onFound: () => { rules.markHuntFound(); world.setKeyBlock(keySpot); refreshHud(); },
   });
-  if (new URLSearchParams(location.search).has('reset')) hunt.reset();
+  if (isGrownUp() && new URLSearchParams(location.search).has('reset')) hunt.reset();
   if (rules.huntFound() && !hunt.isFound()) hunt.state.found = true;
   else if (hunt.isFound() && !rules.huntFound()) rules.markHuntFound();
   if (rules.huntFound()) world.setKeyBlock(keySpot);

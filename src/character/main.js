@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The character page: pick, watch her move, save.
 //
 // Everything about HOW she is built lives in girl.js (shape), rig.js (joints)
@@ -16,7 +17,7 @@ const STORE_KEY = 'rocket_village_girl_v1';
 /** Last-used choices survive a reload; this is a convenience, not game state. */
 function loadChoices() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    const saved = JSON.parse(gameStorage().getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') return { ...defaultChoices(), ...saved };
   } catch { /* private mode, or someone edited it by hand */ }
   return defaultChoices();
@@ -113,7 +114,7 @@ function rebuild() {
   document.getElementById('tris').textContent =
     `${Math.round(tris)} triangles · ${rig.bones.length} bones · ${rig.clips.length} clips`;
 
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(choices)); } catch { /* ignore */ }
+  try { gameStorage().setItem(STORE_KEY, JSON.stringify(choices)); } catch { /* ignore */ }
   saveSpritePalette();
 }
 
@@ -153,7 +154,7 @@ function hexOf(group, id) {
 
 function saveSpritePalette() {
   try {
-    localStorage.setItem(SPRITE_KEY, JSON.stringify({
+    gameStorage().setItem(SPRITE_KEY, JSON.stringify({
       skin: hexOf('skin', choices.skin),
       hair: hexOf('hairColor', choices.hairColor),
       outfit: hexOf('outfitColor', choices.outfitColor),
@@ -341,7 +342,7 @@ document.getElementById('reset').addEventListener('click', () => {
 // Her name, if she has been given one. The builder is still usable on its own,
 // so this is a nicety rather than a dependency.
 try {
-  const saved = JSON.parse(localStorage.getItem('rocket_village_profile') || 'null');
+  const saved = JSON.parse(gameStorage().getItem('rocket_village_profile') || 'null');
   if (saved && typeof saved.name === 'string' && saved.name.trim()) {
     document.getElementById('builder-title').textContent = `Build ${saved.name.trim()}`;
   }

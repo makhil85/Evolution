@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The interface layer: a DOM overlay sitting on top of the full-screen
 // WebGL canvas.
 //
@@ -456,7 +457,7 @@ export class Hud {
     this._missionOpen = !!open;
     this._paintMission();
     if (remember) {
-      try { localStorage.setItem(MISSION_OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ }
+      try { gameStorage().setItem(MISSION_OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ }
     }
   }
 
@@ -550,7 +551,7 @@ export class Hud {
   /** Did the child collapse it last time? Default is OPEN on a first visit. */
   _restoreMissionOpen() {
     let open = true;
-    try { open = localStorage.getItem(MISSION_OPEN_KEY) !== '0'; } catch { /* private mode */ }
+    try { open = gameStorage().getItem(MISSION_OPEN_KEY) !== '0'; } catch { /* private mode */ }
     this._setMissionOpen(open, { remember: false });
   }
 

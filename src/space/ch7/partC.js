@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Chapter 7, Part C: chemistry and life on board (lead's decision, 2026-10-08:
 // most of the chapter is inside the ship, so the science happens in the rooms).
 // It builds on Chapter 6's oxygen, water and farm stations:
@@ -22,9 +23,9 @@ import { TASK_BEAT } from './questions.partC.js';
 
 const WALK_CALM_S = 1.5; // the pause before a question asked on foot (as in Chapter 6)
 const KEY = `rocket_village_ch7_tasks_L${LEVEL}`;
-const loadDone = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
-const saveDone = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch { /* private mode */ } };
-const clearDone = () => { try { localStorage.removeItem(KEY); } catch { /* private mode */ } };
+const loadDone = () => { try { return JSON.parse(gameStorage().getItem(KEY) || '[]'); } catch { return []; } };
+const saveDone = (ids) => { try { gameStorage().setItem(KEY, JSON.stringify(ids)); } catch { /* private mode */ } };
+const clearDone = () => { try { gameStorage().removeItem(KEY); } catch { /* private mode */ } };
 
 const CHEMISTRY = ['split', 'plants'];
 const BIOLOGY = ['microbes', 'bones'];

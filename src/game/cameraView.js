@@ -11,7 +11,8 @@
 // pill on the HUD, switches it. The chapter still owns the camera while a film
 // or a cutscene runs: it only asks this helper for the yaw and the ease.
 
-const KEY = 'rv-camera-view';
+import { checking } from '../gameStorage.js';
+const KEY = checking ? 'rv-review-camera-view' : 'rv-camera-view';
 /** rad/s: the follow view's A/D turn, a comfortable walk-round pace. */
 export const TURN_RATE = 2;
 /** Seconds after a drag before the follow view's look eases back behind her. */

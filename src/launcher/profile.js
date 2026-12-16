@@ -1,3 +1,4 @@
+import { checking, gameStorage } from '../gameStorage.js';
 // The one thing every screen agrees on: who is playing, and how far they got.
 //
 // Three chapters, three separate games, written months apart and never meant
@@ -129,7 +130,7 @@ export const CHAPTERS = [
 /** localStorage, without letting private mode take the page down with it. */
 function read(key) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = gameStorage().getItem(key);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -138,7 +139,7 @@ function read(key) {
 
 function write(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    gameStorage().setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
@@ -186,8 +187,8 @@ export const UNLOCK_KEY = 'rocket_village_unlock_all';
 
 /** Is check mode on for this page (?unlock=all in the address)? */
 export function unlockAll() {
-  try { localStorage.removeItem(UNLOCK_KEY); } catch { /* private mode */ }
-  try { return new URLSearchParams(location.search).get('unlock') === 'all'; } catch { return false; }
+  try { gameStorage().removeItem(UNLOCK_KEY); } catch { /* private mode */ }
+  return checking;
 }
 
 /** `href` with ?unlock=all added while check mode is on (a game page link). */
@@ -232,8 +233,8 @@ export function chapterStatus() {
     const doneKey = `${DONE_PREFIX}ch${c.n}_L${level}`;
     let done = !!c.isDone(read(store));
     try {
-      if (done) localStorage.setItem(doneKey, '1');
-      else done = localStorage.getItem(doneKey) === '1';
+      if (done) gameStorage().setItem(doneKey, '1');
+      else done = gameStorage().getItem(doneKey) === '1';
     } catch { /* private mode */ }
     const locked = !unlocked && !previousDone && !done;
     previousDone = done;
@@ -280,16 +281,16 @@ export function resetEverything() {
   // "Seen the chapter opening" flags (src/game/chapterStory.js) and "seen this
   // lesson" flags (src/lesson/card.js).
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
+    for (let i = 0; i < gameStorage().length; i++) {
+      const k = gameStorage().key(i);
       if (k && (k.startsWith(SEEN_PREFIX) || k.startsWith(DONE_PREFIX) || k.startsWith('rocket_village_lesson_'))) keys.add(k);
     }
   } catch { /* private mode */ }
   const removed = [];
   for (const k of keys) {
     try {
-      if (localStorage.getItem(k) !== null) removed.push(k);
-      localStorage.removeItem(k);
+      if (gameStorage().getItem(k) !== null) removed.push(k);
+      gameStorage().removeItem(k);
     } catch { /* private mode */ }
   }
   return removed;

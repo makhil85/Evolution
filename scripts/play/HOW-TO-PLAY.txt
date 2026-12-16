@@ -17,3 +17,5 @@ Saves are kept in the browser on this computer.
 Grown-ups: add ?unlock=all to the end of the address (for example
 http://localhost:8173/?unlock=all) for check mode: every chapter
 unlocked, with Skip and Jump buttons. Without it the game plays normally.
+Check mode starts with a copy of your scientist. Test progress stays in
+this tab. Remove ?unlock=all to go back to the regular game.

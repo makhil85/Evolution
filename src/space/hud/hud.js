@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Chapter 4 HUD — the whole UI layer, built from the pieces in this folder.
 //
 // The integrator (main.js / controls.js, Phase 2) talks to exactly this file:
@@ -192,7 +193,7 @@ export class Hud {
   }
 
   _restoreMissionOpen() {
-    try { return localStorage.getItem(MISSION_OPEN_KEY) !== '0'; } catch { return true; }
+    try { return gameStorage().getItem(MISSION_OPEN_KEY) !== '0'; } catch { return true; }
   }
 
   _setMissionOpen(open, { remember = true } = {}) {
@@ -201,7 +202,7 @@ export class Hud {
     this._missionHold = !!open;
     this._setFolded(false);
     if (remember) {
-      try { localStorage.setItem(MISSION_OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ }
+      try { gameStorage().setItem(MISSION_OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ }
     }
   }
 

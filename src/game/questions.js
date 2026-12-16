@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The authored question bank for Level 3 (docs/QUEST_SPEC.md §3).
 //
 // Content only: no DOM, no THREE, no game state. Everything here is data plus
@@ -26,7 +27,7 @@ import { heroQuestion } from '../launcher/hero.js';
  */
 function difficultyLevel() {
   try {
-    const raw = localStorage.getItem('rocket_village_profile');
+    const raw = gameStorage().getItem('rocket_village_profile');
     const n = raw ? JSON.parse(raw)?.difficulty : null;
     return n === 1 ? 1 : 4;
   } catch {

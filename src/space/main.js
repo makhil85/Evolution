@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Chapter 4 - Voyage to Europa. The loop that joins the parts.
 //
 //   physics.js   heliocentric float64 ship + bodies on rails (the truth)
@@ -607,13 +608,13 @@ function applyMode(id, { fresh = false } = {}) {
   ship.fuel = fresh ? game.fuelCapacity : Math.min(ship.fuel, game.fuelCapacity);
   ship.safeLandingSpeed = SHIP.safeLandingSpeed * mode.landingScale;
   ship.burnScale = mode.burnScale ?? 1;
-  try { localStorage.setItem(FLIGHT_MODE_KEY, mode.id); } catch { /* private mode */ }
+  try { gameStorage().setItem(FLIGHT_MODE_KEY, mode.id); } catch { /* private mode */ }
   bus.emit('flight-mode', mode);
   predictorClock = 0;
 }
 
 function savedModeId() {
-  try { return localStorage.getItem(FLIGHT_MODE_KEY); } catch { return null; }
+  try { return gameStorage().getItem(FLIGHT_MODE_KEY); } catch { return null; }
 }
 
 bus.on('flight-mode-menu', async (done) => {
@@ -1955,7 +1956,7 @@ Promise.all([bodies.ready, sky.ready, belt.ready])
       .then(() => (fresh ? (IS_CH6 || IS_CH7 ? null : IS_CH5 ? playCh5Opening(game) : playIntro(game)) : null))
       .then(() => missions.start())
       // Dev only: resume a lab run after a dev-server reload (lab/labrun.js).
-      .then(() => { try { const m = import.meta.env.DEV && localStorage.getItem('lab_autorun'); if (m) import(/* @vite-ignore */ `/src/space/lab/${m}.js`).then((x) => x.autorun?.()); } catch { /* no storage */ } });
+      .then(() => { try { const m = import.meta.env.DEV && gameStorage().getItem('lab_autorun'); if (m) import(/* @vite-ignore */ `/src/space/lab/${m}.js`).then((x) => x.autorun?.()); } catch { /* no storage */ } });
     last = performance.now();
     requestAnimationFrame(frame);
   })

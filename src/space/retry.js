@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Retry: the button (or Esc -> pause menu) takes her back to just after her last question.
 //
 // Lead request: "an option to escape if things have gone wrong in an orbit
@@ -52,7 +53,7 @@ export function createRetry(game) {
     card = document.createElement('div');
     card.className = 'sp-retry-card';
     card.setAttribute('role', 'dialog');
-    const level1 = (() => { try { return JSON.parse(localStorage.getItem('rocket_village_profile') || '{}').difficulty === 1; } catch { return false; } })();
+    const level1 = (() => { try { return JSON.parse(gameStorage().getItem('rocket_village_profile') || '{}').difficulty === 1; } catch { return false; } })();
     card.innerHTML = `<div class="sp-retry-card__box"><h3></h3><p></p><div class="sp-retry-card__row">
       <button type="button" class="sp-retry-card__no"></button><button type="button" class="sp-retry-card__yes"></button></div></div>`;
     card.querySelector('h3').textContent = level1 ? 'Try again?' : 'Something gone wrong?';

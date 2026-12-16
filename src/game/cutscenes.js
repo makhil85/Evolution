@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Chapter 3's own cutscenes ("Ready for Lift-off"), in place of the generic
 // village sweep in chapterStory.js for the two ends of this chapter.
 //
@@ -133,10 +134,10 @@ function reducedMotion() {
 
 /** Seen before? No storage (a private window) counts as seen: the short path, as in chapterStory.js. */
 function storageGet(key) {
-  try { return globalThis.localStorage.getItem(key) === '1'; } catch { return true; }
+  try { return gameStorage().getItem(key) === '1'; } catch { return true; }
 }
 function storageSet(key) {
-  try { globalThis.localStorage?.setItem(key, '1'); } catch { /* private mode: it just replays */ }
+  try { gameStorage()?.setItem(key, '1'); } catch { /* private mode: it just replays */ }
 }
 
 // ---------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Fly the slingshots (Chapter 6, Part E, steps 15-16): the planned route
 // plays out one flyby at a time, seen from the planet. Near each closest
 // point time slows right down and a timing bar appears (like Chapter 4's
@@ -25,7 +26,7 @@ import { FLIGHT_MODE_KEY } from '../contracts.js';
 
 /** The flying mode she chose (space main.js saves it under FLIGHT_MODE_KEY); Medium if none. */
 function flyingMode() {
-  try { return localStorage.getItem(FLIGHT_MODE_KEY) || 'medium'; } catch { return 'medium'; }
+  try { return gameStorage().getItem(FLIGHT_MODE_KEY) || 'medium'; } catch { return 'medium'; }
 }
 
 const TAU = Math.PI * 2;

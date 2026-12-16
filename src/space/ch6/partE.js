@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Chapter 6, Part E: the fastest way out of the Sun's family. Lesson 6B
 // (energy: the Sun alone gives nothing; steal it from moving planets; burn
 // where you are fastest), then the route planner from the asteroid belt (10 t
@@ -32,14 +33,14 @@ const ACT_E = 6;
 // part-way through Part E picks up where she was.
 const KEY = `rocket_village_ch6_route_L${LEVEL}`;
 function loadRoute() {
-  try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch { return {}; }
+  try { return JSON.parse(gameStorage().getItem(KEY) || 'null') || {}; } catch { return {}; }
 }
 function saveRoute(patch) {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...loadRoute(), ...patch })); } catch { /* private mode */ }
+  try { gameStorage().setItem(KEY, JSON.stringify({ ...loadRoute(), ...patch })); } catch { /* private mode */ }
 }
 /** Start Part E over (the chapter restart and "Start everything over" should call this). */
 export function clearPartE() {
-  try { localStorage.removeItem(KEY); } catch { /* private mode */ }
+  try { gameStorage().removeItem(KEY); } catch { /* private mode */ }
 }
 
 export function partESteps(game) {

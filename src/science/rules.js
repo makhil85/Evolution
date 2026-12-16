@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Chapter 1 "Science Village": the game rules, pure logic (no DOM, no THREE).
 //
 // This is the old single-file game's state machine (docs/legacy-chapters/level{1,4}/
@@ -44,7 +45,7 @@ const PICKUP_BY_ID = new Map(PICKUPS.map((p) => [p.id, p]));
 
 /** localStorage, or null when the browser refuses it (private mode etc.). */
 function browserStorage() {
-  try { return globalThis.localStorage || null; } catch { return null; }
+  try { return gameStorage() || null; } catch { return null; }
 }
 
 /** A tiny in-memory Storage, used when no real one is available. */

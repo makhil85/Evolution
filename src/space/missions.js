@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The story: a linear chain of STEPS, grouped into acts.
 //
 // A step is a small object:
@@ -67,7 +68,7 @@ const ACT_TITLES = IS_CH7 ? CH7_ACT_TITLES : IS_CH6 ? CH6_ACT_TITLES : IS_CH5 ? 
 const SAVE_KEY = STORE_KEYS[LEVEL];
 
 function loadSave() {
-  try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { return null; }
+  try { return JSON.parse(gameStorage().getItem(SAVE_KEY) || 'null'); } catch { return null; }
 }
 
 /** A copy of the save from the start of the current act (the two-tries
@@ -80,7 +81,7 @@ let restarting = false;
 
 function writeSave(data) {
   if (restarting) return; // on the way back to the act's start: don't overwrite it
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* private mode */ }
+  try { gameStorage().setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* private mode */ }
 }
 
 /** The bank says "Zara"; the child hears her own name. */
@@ -381,8 +382,8 @@ export function createMissions(game) {
       // two-tries rule restarts from. (complete() has just saved the new index.)
       if (steps.findIndex((s) => s.act === step.act) === index) {
         try {
-          localStorage.setItem(ACT_KEY, localStorage.getItem(SAVE_KEY) || '');
-          localStorage.setItem(CKPT_KEY, localStorage.getItem(SAVE_KEY) || '');
+          gameStorage().setItem(ACT_KEY, gameStorage().getItem(SAVE_KEY) || '');
+          gameStorage().setItem(CKPT_KEY, gameStorage().getItem(SAVE_KEY) || '');
         } catch { /* private mode */ }
       }
       // A sensible target for the predictor and markers even before (or without)
@@ -441,7 +442,7 @@ export function createMissions(game) {
       persist();
       // Just answered a question: a stable place to come back to (Retry).
       if (step.beat || step.bonusBeats?.length) {
-        try { localStorage.setItem(CKPT_KEY, localStorage.getItem(SAVE_KEY) || ''); } catch { /* private mode */ }
+        try { gameStorage().setItem(CKPT_KEY, gameStorage().getItem(SAVE_KEY) || ''); } catch { /* private mode */ }
       }
     } catch (e) {
       console.error('mission complete', step.id, e);
@@ -478,9 +479,9 @@ export function createMissions(game) {
     restartAct() {
       restarting = true;
       try {
-        const cp = localStorage.getItem(ACT_KEY);
-        if (cp) localStorage.setItem(SAVE_KEY, cp);
-        else localStorage.removeItem(SAVE_KEY);
+        const cp = gameStorage().getItem(ACT_KEY);
+        if (cp) gameStorage().setItem(SAVE_KEY, cp);
+        else gameStorage().removeItem(SAVE_KEY);
       } catch { /* private mode */ }
       location.reload();
     },
@@ -491,9 +492,9 @@ export function createMissions(game) {
     retryFromCheckpoint() {
       restarting = true;
       try {
-        const cp = localStorage.getItem(CKPT_KEY) || localStorage.getItem(ACT_KEY);
-        if (cp) localStorage.setItem(SAVE_KEY, cp);
-        else localStorage.removeItem(SAVE_KEY);
+        const cp = gameStorage().getItem(CKPT_KEY) || gameStorage().getItem(ACT_KEY);
+        if (cp) gameStorage().setItem(SAVE_KEY, cp);
+        else gameStorage().removeItem(SAVE_KEY);
       } catch { /* private mode */ }
       location.reload();
     },
@@ -603,9 +604,9 @@ export function createMissions(game) {
       };
       restarting = true; // nothing else may overwrite the save on the way out
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-        localStorage.setItem(ACT_KEY, JSON.stringify(data));
-        localStorage.setItem(CKPT_KEY, JSON.stringify(data));
+        gameStorage().setItem(SAVE_KEY, JSON.stringify(data));
+        gameStorage().setItem(ACT_KEY, JSON.stringify(data));
+        gameStorage().setItem(CKPT_KEY, JSON.stringify(data));
       } catch { /* private mode */ }
       location.reload();
       return true;

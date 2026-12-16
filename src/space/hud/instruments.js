@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // The live instrument cluster: speed, fuel, cargo, the pull meter, the solar
 // meter, time-warp, the orbit readout, a radiation banner and the landing
 // panel. Everything here is built ONCE in `mount()` and then only touched in
@@ -132,12 +133,12 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     energyPanel.classList.toggle('is-collapsed', !open);
     energyToggle.setAttribute('aria-expanded', String(!!open));
     if (remember) {
-      try { localStorage.setItem(DETAILS_KEY, open ? '1' : '0'); } catch { /* private mode */ }
+      try { gameStorage().setItem(DETAILS_KEY, open ? '1' : '0'); } catch { /* private mode */ }
     }
   }
   energyToggle.addEventListener('click', () => { energyToggle.blur(); setDetails(energyPanel.classList.contains('is-collapsed')); });
   let detailsOpen = false;
-  try { detailsOpen = localStorage.getItem(DETAILS_KEY) === '1'; } catch { /* private mode */ }
+  try { detailsOpen = gameStorage().getItem(DETAILS_KEY) === '1'; } catch { /* private mode */ }
   setDetails(detailsOpen, false);
 
   // --- fuel + cargo + warp: same column, flowing below solar -------------

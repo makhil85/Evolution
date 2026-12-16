@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The launcher's question Level (1 = 1st grade, 4 = 4th grade) and the one
 // helper every player-facing string goes through:
 //
@@ -14,7 +15,7 @@
 
 export const LEVEL = (() => {
   try {
-    return JSON.parse(localStorage.getItem('rocket_village_profile') || 'null')?.difficulty === 1 ? 1 : 4;
+    return JSON.parse(gameStorage().getItem('rocket_village_profile') || 'null')?.difficulty === 1 ? 1 : 4;
   } catch {
     return 4;
   }

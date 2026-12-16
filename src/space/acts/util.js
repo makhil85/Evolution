@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Small helpers shared by the act files (Acts 2-5: Moon, Mars/belt, Jupiter, Europa).
 import { BODIES, STORE_KEYS, UPGRADES, SOLAR, WARP_LEVELS } from '../contracts.js';
 import { questionForBeat } from '../questions.space.js';
@@ -221,14 +222,14 @@ export function fuelSafetyNet(game) {
 export function markSaveComplete(game) {
   try {
     const key = STORE_KEYS[LEVEL];
-    const save = JSON.parse(localStorage.getItem(key) || '{}') || {};
+    const save = JSON.parse(gameStorage().getItem(key) || '{}') || {};
     save.complete = true;
     save.stats = {
       timeMinutes: Math.round((game.ship?.t || 0) / 60),
       fuelSaved: Math.round((game.stats?.fuelSaved || 0) * 10) / 10,
       samples: (game.samples || []).length,
     };
-    localStorage.setItem(key, JSON.stringify(save));
+    gameStorage().setItem(key, JSON.stringify(save));
   } catch { /* private mode */ }
 }
 
@@ -295,7 +296,7 @@ function landedCard(title, text) {
 export function answeredCount() {
   try {
     const key = STORE_KEYS[LEVEL];
-    const save = JSON.parse(localStorage.getItem(key) || '{}') || {};
+    const save = JSON.parse(gameStorage().getItem(key) || '{}') || {};
     return Array.isArray(save.answered) ? save.answered.length : 0;
   } catch { return 0; }
 }

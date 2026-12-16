@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Chapter 7, Part D: the game "Where is it really?" (lead 2026-10-08: "we see an
 // object in one place but where it actually is, it's not in the same place").
 // Stars round a black hole show where their light ARRIVES. She taps where each
@@ -44,7 +45,7 @@ function injectCss() {
 
 /** The flying mode she chose (Medium if none), like the Chapter 6 cards. */
 function flyingMode() {
-  try { const m = localStorage.getItem(FLIGHT_MODE_KEY); return MODES.includes(m) ? m : 'medium'; } catch { return 'medium'; }
+  try { const m = gameStorage().getItem(FLIGHT_MODE_KEY); return MODES.includes(m) ? m : 'medium'; } catch { return 'medium'; }
 }
 
 const toPx = (p) => ({ x: CX + p.x * UNIT, y: CY - p.y * UNIT });

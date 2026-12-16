@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The "in" and "out" of a village chapter (1, 2 and 3).
 //
 // IN:  cinema bars slide in, the camera sweeps down from high over the map
@@ -274,7 +275,7 @@ export function createChapterStory({ camera, chasePose, getAvatar, getPlayerPos,
 
   return {
     get active() { return active; },
-    seen() { try { return localStorage.getItem(seenKey) === '1'; } catch { return true; } },
+    seen() { try { return gameStorage().getItem(seenKey) === '1'; } catch { return true; } },
 
     /** Drive the camera while a shot runs. @returns {boolean} true = it did. */
     update(dt) {
@@ -324,7 +325,7 @@ export function createChapterStory({ camera, chasePose, getAvatar, getPlayerPos,
           finished = true;
           removeEventListener('keydown', onSkip, true);
           removeEventListener('pointerdown', onSkip, true);
-          try { localStorage.setItem(seenKey, '1'); } catch { /* private mode */ }
+          try { gameStorage().setItem(seenKey, '1'); } catch { /* private mode */ }
           endRun();
           end();
           resolve();

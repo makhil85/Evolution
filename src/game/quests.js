@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The Level 3 unlock ladder, the quest engine, and the save layer.
 //
 // Implements docs/QUEST_SPEC.md against the frozen interfaces in contracts.js
@@ -66,7 +67,7 @@ const uniq = (list) => Array.from(new Set(list));
  */
 export const STORE_KEY = (() => {
   try {
-    const raw = localStorage.getItem('rocket_village_profile');
+    const raw = gameStorage().getItem('rocket_village_profile');
     const n = raw ? JSON.parse(raw)?.difficulty : null;
     return n === 1 ? 'level3_rocket_village_v2_L1' : 'level3_rocket_village_v2';
   } catch {
@@ -289,7 +290,7 @@ export function saveGame(state, store = safeStorage()) {
 
 function safeStorage() {
   try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
+    return gameStorage() ?? null;
   } catch {
     return null;
   }

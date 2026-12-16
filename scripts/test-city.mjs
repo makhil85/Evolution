@@ -209,6 +209,38 @@ for (const level of [1, 4]) {
 }
 
 // ---------------------------------------------------------------------------
+// The answer or recipe is committed before the animation. Reloading at any
+// frame should restore the full structure without repeating the reward or cost.
+for (const level of [1, 4]) {
+  for (let frame = 0; frame <= MAX_PIECES.bridge; frame++) {
+    const store = memStore();
+    const city = fresh(level, store);
+    city.solveQuest('key');
+    const bridge = city.solveQuest('bridge');
+    city.setBuilt(bridge.target, frame);
+    const resumed = fresh(level, store);
+    const label = 'L' + level + ' bridge frame ' + frame;
+    eq(resumed.state.built.bridge, bridge.pieces, label + ' restores all planks');
+    ok(resumed.solveQuest('bridge') === null, label + ' refuses a duplicate reward');
+    eq(resumed.state.resources, city.state.resources, label + ' retains earnings');
+  }
+  for (let frame = 0; frame <= MAX_PIECES.workshop; frame++) {
+    const store = memStore();
+    const city = fresh(level, store);
+    city.solveQuest('key');
+    city.solveQuest('bridge');
+    for (const k of RESOURCE_KEYS) city.state.resources[k] = RECIPE[k] + 1;
+    const workshop = city.startWorkshop();
+    city.setBuilt('workshop', frame);
+    const resumed = fresh(level, store);
+    const label = 'L' + level + ' workshop frame ' + frame;
+    ok(workshop.ok && resumed.state.builtFinal, label + ' keeps completion');
+    eq(resumed.state.built.workshop, workshop.pieces, label + ' restores all pieces');
+    ok(!resumed.startWorkshop().ok, label + ' refuses a second purchase');
+    eq(resumed.state.resources, city.state.resources, label + ' retains leftovers');
+  }
+}
+
 // Save format: round trip, launcher flag, old saves
 // ---------------------------------------------------------------------------
 for (const level of [1, 4]) {

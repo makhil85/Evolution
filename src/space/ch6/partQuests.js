@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Chapter 6, life on board: four quests after Part B's stations. One walk
 // (interior/ship.js) with the crew visits them in order: the sick bay, the
 // coolant leak, a message home, the farm bay. Each quest card (quests.js) is
@@ -12,10 +13,10 @@ import { who } from './crewInfo.js';
 
 const WALK_CALM_S = 1.5; // the pause before a question asked on foot (flights keep CALM_S)
 const KEY = `rocket_village_ch6_quests_L${LEVEL}`;
-const loadDone = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
-const saveDone = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch { /* private mode */ } };
+const loadDone = () => { try { return JSON.parse(gameStorage().getItem(KEY) || '[]'); } catch { return []; } };
+const saveDone = (ids) => { try { gameStorage().setItem(KEY, JSON.stringify(ids)); } catch { /* private mode */ } };
 /** Start the quests over (a chapter restart). */
-export function clearPartQuests() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
+export function clearPartQuests() { try { gameStorage().removeItem(KEY); } catch { /* private mode */ } }
 
 export function partQuestsSteps(game) {
   const { hud } = game;

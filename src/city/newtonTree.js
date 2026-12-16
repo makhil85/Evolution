@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Chapter 2 side story: Newton's apple tree.
 //
 // An apple tree stands near where she starts. Press E under it and an apple
@@ -100,7 +101,7 @@ export function createNewtonTree({ scene, at, heightAt, level, storeKey, getAvat
   scene.add(group);
 
   let heard = false;
-  try { heard = localStorage.getItem(storeKey) === '1'; } catch { /* private mode */ }
+  try { heard = gameStorage().getItem(storeKey) === '1'; } catch { /* private mode */ }
   let busy = false;
   let fall = null; // { apple, v, y0, done, rest }
   let fallen = 0;
@@ -243,7 +244,7 @@ export function createNewtonTree({ scene, at, heightAt, level, storeKey, getAvat
   function finish(right, why) {
     const first = !heard;
     heard = true;
-    try { localStorage.setItem(storeKey, '1'); } catch { /* private mode */ }
+    try { gameStorage().setItem(storeKey, '1'); } catch { /* private mode */ }
     if (first) reward(1);
     if (right) getAvatar()?.play?.('cheer');
     show({

@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // The "watch, answer, try it" lesson card for Chapters 1-3 (LESSONS_PLAN.md).
 //
 // A lesson is data (see src/lesson/lessons/*.js):
@@ -51,10 +52,10 @@ export const seenKey = (id) => `${SEEN_PREFIX}${id}_L${LEVEL}`;
 export const LESSON_SEEN_PREFIX = SEEN_PREFIX;
 
 export function hasSeen(id) {
-  try { return localStorage.getItem(seenKey(id)) === '1'; } catch { return false; }
+  try { return gameStorage().getItem(seenKey(id)) === '1'; } catch { return false; }
 }
 export function markSeen(id) {
-  try { localStorage.setItem(seenKey(id), '1'); } catch { /* private mode */ }
+  try { gameStorage().setItem(seenKey(id), '1'); } catch { /* private mode */ }
 }
 
 /** Seconds a caption stays on screen to be read: readMs(), in seconds. */

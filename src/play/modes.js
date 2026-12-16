@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Play modes for the village chapters (1, 2 and 3): how much help she gets
 // finding her way and how hard mining is. Chapter 4 has its own flying modes
 // (src/space/contracts.js FLIGHT_MODES); these are the village equivalent.
@@ -50,7 +51,7 @@ export const PLAY_MODES = Object.freeze({
 /** The saved mode, or null if she has not chosen yet. */
 export function savedPlayModeId() {
   try {
-    const id = localStorage.getItem(PLAY_MODE_KEY);
+    const id = gameStorage().getItem(PLAY_MODE_KEY);
     return id && PLAY_MODES[id] ? id : null;
   } catch {
     return null;
@@ -63,7 +64,7 @@ export function loadPlayMode() {
 }
 
 export function savePlayMode(id) {
-  try { localStorage.setItem(PLAY_MODE_KEY, id); } catch { /* private mode */ }
+  try { gameStorage().setItem(PLAY_MODE_KEY, id); } catch { /* private mode */ }
 }
 
 

@@ -83,7 +83,7 @@ function render() {
   let unlockOn = false;
   unlockOn = unlockAll();
   if (unlockOn) {
-    $('lede').textContent = 'Check mode: all chapters unlocked, with Skip and Jump. Remove ?unlock=all from the address for normal play.';
+    $('lede').textContent = 'Check mode uses separate progress in this tab. Remove ?unlock=all to return to your normal game.';
   }
 
   const host = $('chapters');

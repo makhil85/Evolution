@@ -1,3 +1,4 @@
+import { gameStorage } from '../gameStorage.js';
 // Hard mode's treasure hunt: a chain of clues that ends at the home where a
 // key block is hidden. Each chapter supplies its own clue data (per Level);
 // this engine tracks progress, persists it, and shows the clue as a parchment
@@ -38,7 +39,7 @@ const HAS_DOM = typeof document !== 'undefined';
  *   foundCard?: boolean }} opts
  *   foundCard: show the built-in "Found the <item>!" card (default true)
  */
-export function createHunt({ data, storageKey, storage = globalThis.localStorage, onFound = () => {}, onClue = null, foundCard = true }) {
+export function createHunt({ data, storageKey, storage = gameStorage(), onFound = () => {}, onClue = null, foundCard = true }) {
   const fresh = () => ({ step: 0, found: false, started: false });
   const read = () => {
     try { return { ...fresh(), ...(JSON.parse(storage?.getItem(storageKey) || 'null') || {}) }; } catch { return fresh(); }

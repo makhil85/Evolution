@@ -1,3 +1,4 @@
+import { gameStorage } from '../../gameStorage.js';
 // Chapter 6, Part B: fit out the living half of the ship. One step: she
 // walks the ship's decks (interior/ship.js) and does each station (stations.js),
 // with that station's question after it. See missions.js for the step format.
@@ -13,10 +14,10 @@ import { who } from './crewInfo.js';
 
 const WALK_CALM_S = 1.5; // the pause before a question asked on foot (flights keep CALM_S)
 const KEY = `rocket_village_ch6_stations_L${LEVEL}`;
-const loadDone = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
-const saveDone = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch { /* private mode */ } };
+const loadDone = () => { try { return JSON.parse(gameStorage().getItem(KEY) || '[]'); } catch { return []; } };
+const saveDone = (ids) => { try { gameStorage().setItem(KEY, JSON.stringify(ids)); } catch { /* private mode */ } };
 /** Start Part B over (chapter restart, "Start everything over"). */
-export function clearPartB() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
+export function clearPartB() { try { gameStorage().removeItem(KEY); } catch { /* private mode */ } }
 
 export function partBSteps(game) {
   const { hud } = game;
