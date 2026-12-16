@@ -829,6 +829,30 @@ ok(!isPlayModalOpen(), 'input lock is a no-op in node');
     for (const [key,value] of Object.entries(mocks)) Object.defineProperty(globalThis,key,{configurable:true,value});
     resetEverything();
     eq([...data.keys()], ['other_game'], 'reset clears both quest lists and HUD preference only for Evolution');
+    const { bindCameraDrag } = await import('../src/game/cameraView.js');
+    const field = new EventTarget();
+    let blocked = false;
+    const deltas = [];
+    bindCameraDrag(field, dx => deltas.push(dx), () => blocked);
+    const gesture = (type, id, x) => {
+      const target = ['pointerdown','lostpointercapture'].includes(type) ? field : host;
+      target.dispatchEvent(Object.assign(new Event(type), {pointerId:id,clientX:x,button:0}));
+    };
+    for (const end of ['pointerup','pointercancel','lostpointercapture','blur','pagehide','modal']) {
+      deltas.length = 0;
+      gesture('pointerdown',1,20);
+      gesture('pointerdown',2,80);
+      gesture('pointermove',2,90);
+      gesture('pointerup',2,90);
+      gesture('pointermove',1,25);
+      if (end === 'modal') {
+        blocked = true;
+        gesture('pointermove',1,30);
+        blocked = false;
+      } else gesture(end,1,25);
+      gesture('pointermove',1,40);
+      eq(deltas,[5],'walking camera follows one pointer and stops on '+end);
+    }
     const events = [];
     let modal;
     const controls = createControls({ element: canvas, bus: {

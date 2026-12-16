@@ -1573,7 +1573,7 @@ export class Hud {
     if (!this._camBtn) return;
     const follow = view === 'follow';
     this._camBtn.setAttribute('aria-pressed', String(follow));
-    if (toast) this.toast(follow ? 'Camera: right behind her' : 'Camera: free look', 'info');
+    if (toast) this.toast(follow ? 'Camera: right behind you' : 'Camera: free look', 'info');
   }
 
   /** Hide the interact pill. */

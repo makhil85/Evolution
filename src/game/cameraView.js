@@ -100,3 +100,32 @@ export function createCameraView(player) {
     },
   };
 }
+
+/** Let one pointer orbit the village camera until its gesture ends. */
+export function bindCameraDrag(canvas, drag, blocked) {
+  let owner = null, lastX = 0;
+  function stop() {
+    const id = owner;
+    owner = null;
+    if (id !== null && canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
+  }
+  canvas.addEventListener('pointerdown', e => {
+    if (owner !== null || e.button !== 0 || blocked()) return;
+    owner = e.pointerId;
+    lastX = e.clientX;
+    try { canvas.setPointerCapture?.(owner); } catch { /* window events still work */ }
+  });
+  window.addEventListener('pointermove', e => {
+    if (e.pointerId !== owner) return;
+    if (blocked() || (e.pointerType === 'mouse' && !(e.buttons & 1))) return stop();
+    drag(e.clientX - lastX);
+    lastX = e.clientX;
+  });
+  const end = e => { if (e.pointerId === owner) stop(); };
+  canvas.addEventListener('lostpointercapture', end);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  window.addEventListener('blur', stop);
+  window.addEventListener('pagehide', stop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+}

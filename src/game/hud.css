@@ -387,7 +387,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.rv-hud .rv-res__cell.is-zero {
+.rv-hud .rv-res__cell.is-zero .rv-res__icon {
   opacity: 0.55;
 }
 
@@ -1130,7 +1130,7 @@
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--rv-ink, #e8eef7);
+  color: var(--rv-text, #eef4ff);
 }
 
 .rv-hud .rv-card--mission.is-collapsed .rv-mission__body { display: none; }

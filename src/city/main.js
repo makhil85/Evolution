@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { configureRenderer, freezeShadows, refreshStaticShadows } from '../game/toonPipeline.js';
 import { createCharacterController } from '../game/physics.js';
 import { createHeldKeys } from '../game/heldKeys.js';
-import { createCameraView } from '../game/cameraView.js';
+import { bindCameraDrag, createCameraView } from '../game/cameraView.js';
 import { addVillageJump, isGrownUp } from '../play/grownUp.js';
 import { loadAvatar } from '../game/avatar.js';
 import { createEmotes } from '../game/emotes.js';
@@ -77,15 +77,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 
 // The camera starts behind her looking north (-z), up the main road.
-let dragging = false;
-let lastX = 0;
-renderer.domElement.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
-addEventListener('pointerup', () => { dragging = false; });
-addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  camView.drag(e.clientX - lastX);
-  lastX = e.clientX;
-});
+bindCameraDrag(renderer.domElement, dx => camView.drag(dx), playBlocked);
 
 /** True while a question, a play-mode card (chooser / clue) or the first-time chooser is open: no walking, no E. */
 function playBlocked() {

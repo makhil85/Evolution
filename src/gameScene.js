@@ -8,7 +8,7 @@ import { buildAllStructures, PLACEMENTS } from './game/structures.js';
 import { configureRenderer, buildLightRig, freezeShadows, refreshStaticShadows } from './game/toonPipeline.js';
 import { createCharacterController } from './game/physics.js';
 import { createHeldKeys } from './game/heldKeys.js';
-import { createCameraView } from './game/cameraView.js';
+import { bindCameraDrag, createCameraView } from './game/cameraView.js';
 import { addJumpPanel, isGrownUp } from './play/grownUp.js';
 import { loadAvatar } from './game/avatar.js';
 import { createQuestEngine, loadSave, saveGame, QUEST_CHAIN, STORE_KEY } from './game/quests.js';
@@ -117,14 +117,7 @@ addEventListener('keydown', (e) => {
 // The camera sits at +Z behind her, so "forward" is -Z: north, up the road,
 // toward the village. Spawning with yaw = PI put the camera on the far side
 // and walked her off the south edge of the board.
-let dragging = false, lastX = 0;
-renderer.domElement.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
-addEventListener('pointerup', () => { dragging = false; });
-addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  camView.drag(e.clientX - lastX);
-  lastX = e.clientX;
-});
+bindCameraDrag(renderer.domElement, dx => camView.drag(dx), () => playBlocked() || hud?.isModalOpen() || launch?.active);
 
 /**
  * What a plain visit shows: always the child's own game.
