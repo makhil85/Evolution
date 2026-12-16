@@ -263,7 +263,8 @@ export function resetEverything() {
     'rocket_village_ch4_flight_mode', 'space_ch4_mission_open',
     // Chapters 1-3: the Easy/Medium/Hard choice (src/play/modes.js). Missed
     // until 2026-09-30: after a reset the chooser never came back.
-    'rocket_village_play_mode',
+    'rocket_village_play_mode', 'rocket_village_hud_details',
+    'rocket_village_ch6_quests_L1', 'rocket_village_ch6_quests_L4',
     // Chapter 6: the stations done and the route planned (ch6/partB.js, ch6/partE.js).
     'rocket_village_ch6_stations_L1', 'rocket_village_ch6_stations_L4',
     'rocket_village_ch6_route_L1', 'rocket_village_ch6_route_L4',

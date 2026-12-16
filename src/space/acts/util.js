@@ -4,7 +4,7 @@ import { questionForBeat } from '../questions.space.js';
 import { heroName } from '../hud/hud.js';
 import { readMs } from '../../play/readTime.js';
 import { refuel, emergencyTopUp, orbitElements } from '../physics.js';
-import { t } from '../level.js';
+import { LEVEL, t } from '../level.js';
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -214,20 +214,13 @@ export function fuelSafetyNet(game) {
 
 // --- save flag -------------------------------------------------------------------
 
-function difficulty() {
-  try {
-    const p = JSON.parse(localStorage.getItem('rocket_village_profile') || 'null');
-    return p?.difficulty === 1 ? 1 : 4;
-  } catch { return 4; }
-}
-
 /** Mark the chapter complete in the same save blob missions.js writes to.
  * See acts/act5.js's header comment: missions.js's own persist() should
  * ideally set this flag too (ask the lead), but writing it here works
  * today without touching a file this build doesn't own. */
 export function markSaveComplete(game) {
   try {
-    const key = STORE_KEYS[difficulty()];
+    const key = STORE_KEYS[LEVEL];
     const save = JSON.parse(localStorage.getItem(key) || '{}') || {};
     save.complete = true;
     save.stats = {
@@ -301,7 +294,7 @@ function landedCard(title, text) {
  * blob missions.js persists (its `answered` array). Read-only. */
 export function answeredCount() {
   try {
-    const key = STORE_KEYS[difficulty()];
+    const key = STORE_KEYS[LEVEL];
     const save = JSON.parse(localStorage.getItem(key) || '{}') || {};
     return Array.isArray(save.answered) ? save.answered.length : 0;
   } catch { return 0; }

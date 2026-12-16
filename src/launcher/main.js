@@ -23,6 +23,8 @@ function words() {
 }
 
 function askForName({ afterwards }) {
+  $('app').inert = true;
+  nameError.textContent = '';
   naming.hidden = false;
   // Girl or boy is the FIRST choice on a fresh start; later the look page
   // changes it, so a rename only asks for the name.
@@ -47,7 +49,10 @@ $('naming-form').addEventListener('submit', (e) => {
   }
   nameError.textContent = '';
   const hero = naming.querySelector('input[name="hero"]:checked')?.value === 'boy' ? 'boy' : 'girl';
-  saveProfile(naming.dataset.afterwards === 'builder' ? { name, hero } : { name });
+  if (!saveProfile(naming.dataset.afterwards === 'builder' ? { name, hero } : { name })) {
+    nameError.textContent = 'Your name could not be saved. Check browser storage and try again.';
+    return;
+  }
   if (naming.dataset.afterwards === 'builder') {
     // Straight into the builder on a first run, because a name with no face
     // is not a character yet.
@@ -55,6 +60,8 @@ $('naming-form').addEventListener('submit', (e) => {
     return;
   }
   naming.hidden = true;
+  $('app').inert = false;
+  $('rename').focus();
   render();
 });
 
@@ -198,7 +205,11 @@ function renderLevels(current) {
     input.value = String(d.level);
     input.checked = d.level === current.level;
     input.addEventListener('change', () => {
-      saveProfile({ difficulty: d.level });
+      if (!saveProfile({ difficulty: d.level })) {
+        render();
+        $('lede').textContent = 'Could not save the new level. Check browser storage and try again.';
+        return;
+      }
       // Reload: the Level is read once per page (src/space/level.js), and the
       // lessons list and its films must switch wording with it.
       location.reload();

@@ -250,3 +250,9 @@ button.danger:hover { border-color: #ff9a8a; background: #2a1c20; }
 .lesson:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .lesson.is-seen { border-color: rgba(99, 210, 155, .5); }
 .lesson.is-locked { opacity: .5; cursor: default; }
+
+/* The first-run form must scroll on short landscape screens. */
+#naming { overflow: auto; place-content: safe center; padding: 12px; }
+#naming-form { max-width: calc(100vw - 24px); }
+#name-input { min-width: 0; }
+#greeting { overflow-wrap: anywhere; }

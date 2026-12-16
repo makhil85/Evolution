@@ -4,50 +4,10 @@
 // (id, type: 'choice'|'text', title, prompt, choices:[{text,correct}] or
 // answers:[...], hint, visual:{rows}, reward), so this chapter's question
 // bank (questions.space.js, another agent's file) and Chapter 3's are
-// interchangeable data. checkAnswer/normalizeText below are intentionally a
-// close copy of Chapter 3's — a second, independent implementation of "how
-// do we grade an answer" so this module never needs to import Chapter 3's
-// hud.js (banned) while still honouring the one behaviour that matters:
-// wrong answers cost nothing, and a hint always follows.
-
+// interchangeable data. Use the same pure grader as the question bank.
+import { checkAnswer } from '../../game/questions.js';
 import { el } from './domUtil.js';
 import { skipButton } from '../../play/grownUp.js';
-
-const PURE_NUMBER = /^\d+(?:\.\d+)?$/;
-
-function normalizeText(value) {
-  if (value === null || value === undefined) return '';
-  return String(value)
-    .toLowerCase()
-    .replace(/[‘’“”]/g, '')
-    .replace(/[,\-_]/g, '')
-    .replace(/[.!?;:]+$/g, '')
-    .replace(/\s+/g, '')
-    .trim();
-}
-
-function checkAnswer(q, given) {
-  if (!q) return false;
-  if (q.type === 'choice') {
-    const choices = Array.isArray(q.choices) ? q.choices : [];
-    if (given && typeof given === 'object') return choices.includes(given) && given.correct === true;
-    const asIndex = typeof given === 'number' ? given : Number(String(given).trim());
-    if (Number.isInteger(asIndex) && asIndex >= 0 && asIndex < choices.length) return choices[asIndex].correct === true;
-    const norm = normalizeText(given);
-    if (!norm) return false;
-    return choices.some((c) => c.correct === true && normalizeText(c.text) === norm);
-  }
-  const answers = Array.isArray(q.answers) ? q.answers : [];
-  const norm = normalizeText(given);
-  if (!norm) return false;
-  for (const accepted of answers) {
-    const target = normalizeText(accepted);
-    if (!target) continue;
-    if (norm === target) return true;
-    if (PURE_NUMBER.test(norm) && PURE_NUMBER.test(target) && Number(norm) === Number(target)) return true;
-  }
-  return false;
-}
 
 /** Stable per-question shuffle seed, so a reopened question keeps its order. */
 function hashSeed(str) {

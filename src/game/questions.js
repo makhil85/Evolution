@@ -580,20 +580,16 @@ const LEVEL4_QUESTIONS = {
     difficulty: 'Grade 3',
     stationId: 'scienceCenter',
     optional: true,
-    prompt:
-      'Rocket fuel is stored as a liquid in the tank. When it burns inside the engine, it turns into hot gas ' +
-      'that rushes out the bottom. What change of state is this?',
+    prompt: 'Water in a shallow dish dries up as water vapor enters the air. What change of state happened?',
     choices: [
       { text: 'Liquid to gas', correct: true },
       { text: 'Gas to solid' },
       { text: 'Solid to liquid' },
       { text: 'It stays a liquid the whole time' }
     ],
-    hint: 'Think about what happens to the fuel as it burns — does it become more spread out and floaty, or more packed and firm?',
-    parentHint:
-      'This is the liquid-to-gas change, much like boiling water into steam, but happening by burning instead of heating. Ask: "Is gas more like a liquid you can pour, or like packed ice?"',
-    success:
-      'Correct. Liquid fuel burns into hot gas, and that gas expands and rushes out of the engine nozzle — that rushing gas is exactly what pushes the rocket upward.',
+    hint: 'What state was the water in at first? What state is water vapor?',
+    parentHint: 'Evaporation changes liquid water into a gas. It is still water.',
+    success: 'Correct. Liquid water evaporates into water vapor, a gas.',
     doneMessage: 'A wall gauge ticks over from "LIQUID" to "GAS", and a technician passes Zara a couple of gems as thanks.',
     reward: { xp: 15, resources: { gems: 2 }, bonus: true }
   },
@@ -792,7 +788,7 @@ export function getQuestion(id) {
  *
  * Deliberately generous: a nine-year-old typing "1,500 cm", "1500cm" or
  * " 1500 CM " has answered the question, and punishing the formatting is the
- * fastest way to make a child give up. Commas and hyphens go (so "1,500" and
+ * fastest way to make a child give up. Grouping commas and word hyphens go (so "1,500" and
  * "twenty-three" match their plain forms), all whitespace goes (L1's rule), and
  * trailing sentence punctuation goes.
  *
@@ -804,7 +800,9 @@ export function normalizeText(value) {
   return String(value)
     .toLowerCase()
     .replace(/[‘’“”]/g, '')
-    .replace(/[,\-_]/g, '')
+    .replace(/−/g, '-')
+    .replace(/(?<=[a-z])-(?=[a-z])/g, '')
+    .replace(/\b\d{1,3}(?:,\d{3})+(?![\d,])/g, group => group.replaceAll(',', ''))
     .replace(/[.!?;:]+$/g, '')
     .replace(/\s+/g, '')
     .trim();
@@ -834,6 +832,7 @@ export function checkAnswer(question, given) {
     if (given && typeof given === 'object') return choices.includes(given) && given.correct === true;
 
     // A bare number (or numeric string) is an index into the rendered list.
+    if (given == null || String(given).trim() === '') return false;
     const asIndex = typeof given === 'number' ? given : Number(String(given).trim());
     if (Number.isInteger(asIndex) && asIndex >= 0 && asIndex < choices.length) {
       return choices[asIndex].correct === true;

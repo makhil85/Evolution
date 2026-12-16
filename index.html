@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="data:,">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Evolution — Level 4</title>
+    <title>Evolution — Science Adventures</title>
     <link rel="stylesheet" href="/src/launcher/launcher.css" />
   </head>
   <body>
@@ -12,7 +12,7 @@
       <header id="top">
         <p class="eyebrow">Science Adventures <span id="difficulty"></span></p>
         <h1 id="greeting">Evolution</h1>
-        <p class="lede" id="lede">Three chapters. Build your scientist, then start at the beginning.</p>
+        <p class="lede" id="lede">Seven chapters. Build your scientist, then start at the beginning.</p>
       </header>
 
       <section id="level-pick" aria-label="Difficulty">
@@ -37,7 +37,7 @@
     </main>
 
     <!-- First run: name her before anything else. -->
-    <div id="naming" hidden>
+    <div id="naming" role="dialog" aria-modal="true" aria-label="Name your scientist" hidden>
       <form id="naming-form">
         <div id="hero-pick">
           <h2>Girl or boy?</h2>

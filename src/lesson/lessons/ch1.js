@@ -98,7 +98,7 @@ export const LESSON_1A = {
   narrator: NARRATOR,
   films: [
     {
-      title: ['The shadow on the Moon', 'The Moon’s shadow'],
+      title: ['The shadow on the Moon', 'Earth’s shadow on the Moon'],
       beats: [
         { dur: 2, cap: ['Long ago, in ancient Greece, Aristotle watched an eclipse of the Moon.', 'Long ago, in Greece, people watched the Moon.'] },
         { dur: 4, cap: ['The Sun, the Earth and the Moon lined up, and the Earth’s shadow crept across the Moon.', 'The Earth’s shadow slid over the Moon.'] },

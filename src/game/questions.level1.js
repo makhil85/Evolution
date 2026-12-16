@@ -299,7 +299,7 @@ export const LEVEL1_QUESTIONS = {
   bonus_shape: {
     subject: 'Shape and air',
     difficulty: 'Level 1 • predict',
-    prompt: 'Four rockets have different noses. Which slides through air best?',
+    prompt: 'Three rockets have different noses. Which slides through air best?',
     choices: [
       { text: 'Flat square nose' },
       { text: 'Smooth pointed nose', correct: true },
@@ -316,7 +316,7 @@ export const LEVEL1_QUESTIONS = {
   bonus_forces: {
     subject: 'Balanced forces',
     difficulty: 'Level 1 • thinking',
-    prompt: 'Two teams pull a rope equally hard. What happens?',
+    prompt: 'A still rope gets equal pulls in opposite directions. What happens?',
     choices: [
       { text: 'Moves left' },
       { text: 'Does not move', correct: true },
@@ -326,7 +326,7 @@ export const LEVEL1_QUESTIONS = {
     parentHint:
       'Balanced forces produce no change in motion. The rope being still does not mean no force — '
       + 'it means the forces are equal, which is a genuinely deep idea.',
-    success: 'Correct. Equal pulls cancel out. Nothing moves!',
+    success: 'Correct. The rope stays still.',
     doneMessage: 'The board says READY. Spare circuits for you.',
   },
 

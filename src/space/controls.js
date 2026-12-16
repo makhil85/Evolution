@@ -20,6 +20,7 @@ const TYPING = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 export function createControls({ bus, element }) {
   const down = createHeldKeys(); // a lost keyup must not leave the engine on
   let modal = false;
+  let pointer = null;
 
   /** Sampled by the physics loop. Same object every time - read, don't keep. */
   const input = { thrust: 0, turn: 0, strafe: 0, precision: false, steady: false };
@@ -45,7 +46,7 @@ export function createControls({ bus, element }) {
   }
 
   function onKeyDown(e) {
-    if (modal || isTyping(e)) return;
+    if (!enabled || modal || isTyping(e)) return;
     const k = e.code;
     down.add(k, e.repeat);
     if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault(); // no page scroll
@@ -60,10 +61,13 @@ export function createControls({ bus, element }) {
   function onBlur() {
     // Alt-tab with W held would otherwise leave the engine on forever.
     down.clear();
+    if (pointer !== null) endDrag(pointer);
+    mouse.dx = mouse.dy = mouse.wheel = 0;
   }
 
   function onPointerDown(e) {
-    if (modal || e.button !== 0 && e.button !== 2) return;
+    if (!enabled || modal || pointer !== null || e.button !== 0 && e.button !== 2) return;
+    pointer = e.pointerId;
     mouse.dragging = true;
     mouse.lastX = e.clientX;
     mouse.lastY = e.clientY;
@@ -71,7 +75,7 @@ export function createControls({ bus, element }) {
   }
 
   function onPointerMove(e) {
-    if (!mouse.dragging) return;
+    if (!mouse.dragging || pointer !== e.pointerId) return;
     mouse.dx += e.clientX - mouse.lastX;
     mouse.dy += e.clientY - mouse.lastY;
     mouse.lastX = e.clientX;
@@ -79,12 +83,18 @@ export function createControls({ bus, element }) {
   }
 
   function onPointerUp(e) {
+    endDrag(e.pointerId);
+  }
+
+  function endDrag(id) {
+    if (pointer !== id) return;
+    pointer = null;
     mouse.dragging = false;
-    element.releasePointerCapture?.(e.pointerId);
+    if (element.hasPointerCapture?.(id)) element.releasePointerCapture(id);
   }
 
   function onWheel(e) {
-    if (modal) return;
+    if (!enabled || modal) return;
     e.preventDefault();
     // Normalise line/page deltas so every mouse zooms at a similar rate.
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
@@ -98,12 +108,13 @@ export function createControls({ bus, element }) {
   element.addEventListener('pointermove', onPointerMove);
   element.addEventListener('pointerup', onPointerUp);
   element.addEventListener('pointercancel', onPointerUp);
+  element.addEventListener('lostpointercapture', onPointerUp);
   element.addEventListener('wheel', onWheel, { passive: false });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const offModal = bus.on('ui-modal', (open) => {
     modal = !!open;
-    if (modal) { down.clear(); mouse.dragging = false; }
+    if (modal) onBlur();
   });
 
   let enabled = true;
@@ -145,7 +156,7 @@ export function createControls({ bus, element }) {
      */
     press(code, on) {
       if (on) {
-        if (modal || down.has(code)) return;
+        if (!enabled || modal || down.has(code)) return;
         down.add(code);
         oneShot(code);
       } else {
@@ -153,7 +164,7 @@ export function createControls({ bus, element }) {
       }
     },
     /** Surface scenes and cutscenes turn flight input off without a modal. */
-    setEnabled(v) { enabled = !!v; if (!enabled) down.clear(); },
+    setEnabled(v) { enabled = !!v; if (!enabled) onBlur(); },
     isDown(code) { return !modal && enabled && down.has(code); },
     dispose() {
       window.removeEventListener('keydown', onKeyDown);
@@ -164,6 +175,7 @@ export function createControls({ bus, element }) {
       element.removeEventListener('pointermove', onPointerMove);
       element.removeEventListener('pointerup', onPointerUp);
       element.removeEventListener('pointercancel', onPointerUp);
+      element.removeEventListener('lostpointercapture', onPointerUp);
       element.removeEventListener('wheel', onWheel);
       offModal?.();
     },

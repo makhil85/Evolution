@@ -292,6 +292,16 @@ for (const id of ['c5_uranus_tilt', 'c5_pluto', 'c5_neptune_1846']) {
 // Catching up (lesson 5AA) is in the lesson file; the bank has no such question.
 
 // --- report -----------------------------------------------------------------------
+// Exercise the same pure grader used by the village and flight cards.
+const lengthQuestion = { type: 'text', answers: ['12', '12 cm', 'twelve'] };
+for (const wrong of ['-12', '−12 cm', '1-2', '1,2', '1_2']) {
+  check('reject malformed or negative length ' + wrong, !checkSpaceAnswer(lengthQuestion, wrong));
+}
+check('grouped numbers with units', checkSpaceAnswer({ type: 'text', answers: ['1500 cm'] }, '1,500 CM'));
+check('hyphenated number words', checkSpaceAnswer({ type: 'text', answers: ['twenty one'] }, 'twenty-one'));
+const firstCorrect = { type: 'choice', choices: [{ text: 'Yes', correct: true }, { text: 'No' }] };
+check('blank is not choice zero', !checkSpaceAnswer(firstCorrect, '  ') && checkSpaceAnswer(firstCorrect, 0));
+
 const failed = results.filter((r) => !r.ok);
 for (const r of failed) console.log(`FAIL  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
 console.log(`${SPACE_QUESTION_ORDER.length} + ${Object.keys(CH5_QUESTIONS).length} (ch5) questions, ${results.length} checks, ${failed.length} failed`);

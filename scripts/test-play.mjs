@@ -813,5 +813,57 @@ ok(!isPlayModalOpen(), 'input lock is a no-op in node');
   globalThis.localStorage = realStore; globalThis.requestAnimationFrame = realRaf; globalThis.location = realLoc;
 }
 
+// A cutscene or lost pointer must not leave a turn or thrust queued.
+{
+  const { createControls } = await import('../src/space/controls.js');
+  const { resetEverything } = await import('../src/launcher/profile.js');
+  const host = new EventTarget();
+  const canvas = new EventTarget();
+  const data = new Map(['rocket_village_ch6_quests_L1', 'rocket_village_ch6_quests_L4',
+    'rocket_village_hud_details', 'other_game'].map(key => [key, '1']));
+  const mocks = { window: host, document: new EventTarget(),
+    addEventListener: host.addEventListener.bind(host), removeEventListener: host.removeEventListener.bind(host),
+    localStorage: { getItem: key => data.get(key) ?? null, removeItem: key => data.delete(key) } };
+  const before = Object.getOwnPropertyDescriptors(globalThis);
+  try {
+    for (const [key,value] of Object.entries(mocks)) Object.defineProperty(globalThis,key,{configurable:true,value});
+    resetEverything();
+    eq([...data.keys()], ['other_game'], 'reset clears both quest lists and HUD preference only for Evolution');
+    const events = [];
+    let modal;
+    const controls = createControls({ element: canvas, bus: {
+      on: (_,fn) => { modal = fn; }, emit: name => events.push(name),
+    } });
+    const pointer = (type,id,x) => canvas.dispatchEvent(Object.assign(new Event(type),
+      { pointerId:id, button:0, clientX:x, clientY:0 }));
+    pointer('pointerdown',1,10);
+    pointer('pointermove',2,90);
+    eq(controls.takeMouse().dx,0,'second finger cannot drag the camera');
+    pointer('pointermove',1,30);
+    eq(controls.takeMouse().dx,20,'first finger controls the camera');
+    pointer('lostpointercapture',1,30);
+    ok(!controls.takeMouse().dragging,'lost capture stops dragging');
+    pointer('pointerdown',1,10);
+    pointer('pointermove',1,30);
+    host.dispatchEvent(new Event('blur'));
+    eq(controls.takeMouse(),{dx:0,dy:0,wheel:0,dragging:false},'blur discards pending camera motion');
+    controls.setEnabled(false);
+    controls.press('Space',true);
+    host.dispatchEvent(Object.assign(new Event('keydown'), { code:'KeyC' }));
+    controls.setEnabled(true);
+    ok(!controls.sample().fire && !events.length,'disabled flight ignores touch thrust and camera keys');
+    controls.press('Space',true);
+    ok(controls.sample().fire,'flight recovers after cutscene');
+    modal(true); modal(false);
+    ok(!controls.sample().fire,'question releases thrust');
+    controls.dispose();
+  } finally {
+    for (const key of Object.keys(mocks)) {
+      if (before[key]) Object.defineProperty(globalThis,key,before[key]);
+      else delete globalThis[key];
+    }
+  }
+}
+
 console.log(`test-play: ${passed} passed, ${failures.length} failed`);
 if (failures.length) process.exit(1);

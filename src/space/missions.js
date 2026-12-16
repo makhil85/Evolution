@@ -30,7 +30,7 @@
 // questions are asked again at the next step boundary, so every question is
 // still met before the finale.
 import { BODIES, STORE_KEYS, SHIP, UPGRADES, CALM_S, QUIET_S } from './contracts.js';
-import { t } from './level.js';
+import { LEVEL, t } from './level.js';
 import { bodyState } from './orbits.js';
 import { questionForBeat, getSpaceQuestion } from './questions.space.js';
 import { heroName } from './hud/hud.js';
@@ -64,14 +64,7 @@ const ACT_TITLES = IS_CH7 ? CH7_ACT_TITLES : IS_CH6 ? CH6_ACT_TITLES : IS_CH5 ? 
 
 // --- helpers ----------------------------------------------------------------
 
-function difficulty() {
-  try {
-    const p = JSON.parse(localStorage.getItem('rocket_village_profile') || 'null');
-    return p?.difficulty === 1 ? 1 : 4;
-  } catch { return 4; }
-}
-
-const SAVE_KEY = STORE_KEYS[difficulty()];
+const SAVE_KEY = STORE_KEYS[LEVEL];
 
 function loadSave() {
   try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { return null; }
