@@ -187,7 +187,7 @@ function fit() {
   camera.position.set(0, 1.05, 3.4);
   camera.lookAt(0, 0.78, 0);
 }
-addEventListener('resize', fit);
+new ResizeObserver(fit).observe(host);
 
 // --- controls ---------------------------------------------------------------
 
