@@ -62,9 +62,9 @@ const { inModalTurn } = await vite.ssrLoadModule('/src/space/hud/modalQueue.js')
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail });
-const tick = (missions, sec, steer = false, game) => {
+const tick = (missions, sec, steer = false, game, paused = false) => {
   // Advance in 0.1 s slices, as the frame loop does (kidSteering is set by main.js).
-  for (let i = 0; i < Math.round(sec / 0.1); i++) { game.kidSteering = steer; missions.tickCalm(0.1, false); }
+  for (let i = 0; i < Math.round(sec / 0.1); i++) { game.kidSteering = steer; missions.tickCalm(0.1, paused); }
 };
 // The stub question takes 5 ms on screen, so a flush waits a little longer than that.
 const flush = () => new Promise((r) => setTimeout(r, 25));
@@ -217,6 +217,29 @@ const readyButtons = () => bodyChildren.filter((el) => el.className === 'sp-read
   tick(missions, 7, false, game); // 13 s hands off: asked
   await p; await flush();
   check('asked once she has let go for QUIET_S', done && asked.length === 1, `asked ${asked.join(',')}`);
+}
+
+// --- 2b. introductory flight questions have a bounded, safe wait ---------
+{
+  const { game, asked } = makeGame({ soi: 'earth' });
+  const missions = createMissions(game); game.missions = missions;
+  missions.ask('wingsFolded');
+  await flush();
+  tick(missions, 21, true, game); await flush();
+  check('intro question stays closed during 21 s of held input', asked.length === 0);
+  tick(missions, 60, true, game, true); await flush();
+  check('paused time does not advance intro question wait', asked.length === 0);
+  tick(missions, 9, true, game); await flush();
+  check('intro question opens at 30 s even if input remains held', asked.length === 1);
+}
+{
+  const { game, asked } = makeGame({ soi: 'earth' });
+  const missions = createMissions(game); game.missions = missions;
+  missions.ask('cabinFloat');
+  await flush();
+  tick(missions, 21, true, game);
+  tick(missions, 1.1, false, game); await flush();
+  check('intro question opens after a brief stop after 21 s', asked.length === 1);
 }
 
 // --- 3. questions never overlap ----------------------------------------------

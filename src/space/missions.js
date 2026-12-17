@@ -262,9 +262,9 @@ export function createMissions(game) {
    *  on foot (a walk, a cabin) she has stopped walking for IDLE_MS (readGate), so a question
    *  asked as she walks waits for her to stop. Resolves true when quiet, false when a jump
    *  gave the wait up. */
-  function untilQuiet() {
+  function untilQuiet({ intro = false } = {}) {
     if (game.activeScene ? isIdle(IDLE_MS) : quiet >= QUIET_S) return Promise.resolve(true);
-    return new Promise((resolve) => { quietWaits.push({ resolve, since: performance.now() }); });
+    return new Promise((resolve) => { quietWaits.push({ resolve, since: performance.now(), activeSec: 0, intro }); });
   }
 
   /** A jump gives up every calm and quiet wait the old step is in: they resolve
@@ -364,7 +364,7 @@ export function createMissions(game) {
   async function ask(beat, my = gen) {
     const q = questionForBeat(beat);
     if (!q || my !== gen) return;
-    await untilQuiet();
+    await untilQuiet({ intro: beat === 'wingsFolded' || beat === 'cabinFloat' });
     if (my !== gen) return;
     const res = await hud.askQuestion(personalise(q));
     if (my !== gen) return;
@@ -532,12 +532,14 @@ export function createMissions(game) {
       // Not quiet while she steers, drags the view (mouse) or presses any key (readGate's clock).
       if (!paused) quiet = (game.kidSteering || idleMs() < HANDS_ON_MS) ? 0 : quiet + dt;
       if (quietWaits.length) {
+        if (!paused) quietWaits.forEach((w) => { w.activeSec += dt; });
         // On foot: she has stopped walking for IDLE_MS, or, after WALK_WAIT_CAP_MS, at the
         // first short natural stop (the HUD's rule for words, critic 2026-10-09).
         const now = performance.now();
         const ready = (w) => (game.activeScene
           ? isIdle(IDLE_MS) || (now - w.since >= WALK_WAIT_CAP_MS && isIdle(NATURAL_STOP_MS))
-          : quiet >= QUIET_S);
+          : quiet >= QUIET_S || (!paused && w.intro && w.activeSec >= 30) ||
+            (!paused && w.intro && w.activeSec >= 20 && quiet >= NATURAL_STOP_MS / 1000));
         const rs = quietWaits.filter(ready);
         if (rs.length) {
           quietWaits = quietWaits.filter((w) => !rs.includes(w));

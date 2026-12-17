@@ -70,6 +70,14 @@ export function createQuestionModal(host) {
       let cardFinish = () => {};
 
       const card = host.open((root) => {
+        // The introductory flight questions can open while Space is still held
+        // after the bounded hands-off wait. Ignore only repeated Space events
+        // so the held flight control cannot activate a choice; fresh presses
+        // remain available for normal keyboard use.
+        const introFlight = question.beat === 'wingsFolded' || question.beat === 'cabinFloat';
+        if (introFlight) root.addEventListener('keydown', (e) => {
+          if (e.code === 'Space' && e.repeat) { e.preventDefault(); e.stopPropagation(); }
+        });
         root.appendChild(el('div', 'sp-modal__eyebrow', [question.subject, question.difficulty].filter(Boolean).join(' · ') || 'Question'));
         root.appendChild(el('h3', 'sp-modal__title', question.title || 'Question'));
         root.appendChild(el('p', 'sp-modal__body', question.prompt || ''));
