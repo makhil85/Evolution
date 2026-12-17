@@ -13,6 +13,7 @@
 // game through the bus's 'ui-modal'. Test hook while open:
 // window.__design = { open, state(), answer(), answerAll() }.
 import { el, openLayer } from '../../play/ui.js';
+import { checkAnswer } from '../../game/questions.js';
 import { t } from '../level.js';
 import { injectStyles } from '../../lesson/card.js';
 import { label, arrow, circle, rect, span, STAGE_W, STAGE_H } from '../../lesson/draw.js';
@@ -173,7 +174,7 @@ export const DESIGN_STEPS = [
   },
 ];
 
-const norm = (s) => String(s).trim().toLowerCase().replace(/,/g, '').replace(/\s+/g, ' ');
+
 
 /** @returns {Promise<{tries:number[]}>} */
 export function playDesignBoard({ bus = null } = {}) {
@@ -206,7 +207,17 @@ export function playDesignBoard({ bus = null } = {}) {
   let closed = false; let finishFn;
   const promise = new Promise((r) => { finishFn = r; });
   const layer = openLayer(card, {
-    onKey(e) { if ((e.key === 'Enter' || e.key === 'ArrowRight') && !nextBtn.hidden) { e.preventDefault(); next(); } },
+    onKey(e) {
+      if (e.isComposing || (e.key !== 'Enter' && e.key !== 'ArrowRight')) return;
+      // openLayer captures keys before the input can see them.
+      if (!nextBtn.hidden) {
+        e.preventDefault();
+        if (!e.repeat) next();
+      } else if (e.key === 'Enter' && e.target === choices.querySelector('input')) {
+        e.preventDefault();
+        if (!e.repeat) choices.querySelector('button').click();
+      }
+    },
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
@@ -224,9 +235,14 @@ export function playDesignBoard({ bus = null } = {}) {
       const input = el('input', 'ls-choice');
       input.type = 'text'; input.inputMode = 'numeric'; input.placeholder = t('Type a number', 'Type a number');
       const go = el('button', 'ls-btn', t('Check', 'Check')); go.type = 'button';
-      const check = () => grade(q.answers.map(norm).includes(norm(input.value)), go);
+      const check = () => {
+        if (done) return;
+        if (!input.value.trim()) { input.focus(); return; }
+        grade(checkAnswer(q, input.value), go);
+        if (done) { input.readOnly = true; go.disabled = true; nextBtn.focus(); }
+        else { input.focus(); input.select(); }
+      };
       go.addEventListener('click', check);
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.stopPropagation(); check(); } });
       choices.append(input, go);
       setTimeout(() => { try { input.focus(); } catch { /* closed */ } }, 0);
     } else {
