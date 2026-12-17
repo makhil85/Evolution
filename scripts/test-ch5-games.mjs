@@ -123,6 +123,33 @@ ok('steering stays inside the run', () => {
   for (let i = 0; i < 600; i++) stepRun(run, 1 / 60, { turn: 1, thrust: 1, fire: false });
   assert.ok(run.ship.x <= 12 && run.ship.y <= 6);
 });
+ok('reversing leaves every wall immediately while steering along it still works', () => {
+  for (const sign of [-1, 1]) {
+    const run = createRun('easy');
+    for (let i = 0; i < 80; i++) stepRun(run, 1 / 60, { ...idle(), turn: sign });
+    const edge = run.ship.x;
+    stepRun(run, 1 / 60, { ...idle(), turn: sign, thrust: sign });
+    assert.equal(run.ship.x, edge);
+    assert.ok(run.ship.y * sign > 0);
+    for (let i = 0; i < 60; i++) stepRun(run, 1 / 60, { ...idle(), turn: sign, thrust: sign });
+    const top = run.ship.y;
+    stepRun(run, 1 / 60, { ...idle(), turn: -sign, thrust: -sign });
+    assert.ok(Math.abs(run.ship.x) < Math.abs(edge));
+    assert.ok(Math.abs(run.ship.y) < Math.abs(top));
+  }
+});
+ok('an idle run times out exactly once on its last 60 Hz tick', () => {
+  for (const level of Object.values(LEVELS)) {
+    const run = createRun(level.id);
+    for (let i = 1; i < level.time * 60; i++) stepRun(run, 1 / 60, idle());
+    assert.equal(run.over, false);
+    const events = stepRun(run, 1 / 60, idle());
+    assert.deepEqual(events.filter(e => e.type === 'end'), [{ type: 'end', met: false }]);
+    assert.equal(run.t, level.time);
+    assert.deepEqual(stepRun(run, 1 / 60, { ...idle(), fire: true }), []);
+    assert.equal(run.shots, 0);
+  }
+});
 ok('a clumsy player (fire only, no steering) passes Easy but not Medium or Hard', () => {
   const fireOnly = () => ({ turn: 0, thrust: 0, fire: true });
   const met = (level) => [...Array(40).keys()].filter((i) => play(level, fireOnly, (i + 1) * 104729).res.met).length;

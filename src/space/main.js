@@ -1480,10 +1480,15 @@ function tick(realDt, render = true) {
     if (input.thrust || input.turn || input.strafe || input.steady || (mouse.dragging && (mouse.dx || mouse.dy))) noteInput();
     activeScene.tick(realDt, input, modalOpen ? { dx: 0, dy: 0, wheel: 0, dragging: false } : mouse, modalOpen);
     missions.tickCalm(realDt, modalOpen || game.paused || game.frozen);
-    touch.update({ onFoot: true, cinematic: false, autoAim: game.mode.autoAim });
+    touch.update({ onFoot: true, cinematic: false, autoAim: game.mode.autoAim, ringRun: !!activeScene.ringRun });
     // On foot the flight panels and switches go (hud.css, body.sp-on-foot); the mission card and toasts stay.
     document.body.classList.toggle('sp-on-foot', !!activeScene.onFoot);
-    if (render) composer.render();
+    // Ring Run needs a stable view for aiming. Render its opaque scene directly
+    // to avoid intermittent black frames in the multisample/bloom path.
+    if (render) {
+      if (activeScene.ringRun) renderer.render(activeScene.scene, activeScene.camera);
+      else composer.render();
+    }
     return;
   }
 

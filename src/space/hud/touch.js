@@ -90,7 +90,7 @@ export function createTouchPad(root, { controls }) {
   // --- right thumb: actions ------------------------------------------------
   const actions = el('div', 'sp-touch__actions');
   // Space fires now (lead 2026-10-07), so the AIM / JUMP button holds Q: in
-  // flight it steadies and aims; on foot it jumps (input.steady).
+  // flight it steadies and aims; on foot it jumps and in Ring Run it fires (input.steady).
   const aim = hold(button('is-aim', 'AIM', 'Aim'), 'KeyQ');
   const use = hold(button('is-use', 'E', t('Use: claw, dock, pick up', 'Grab')), 'KeyE');
   actions.append(use, aim);
@@ -104,14 +104,15 @@ export function createTouchPad(root, { controls }) {
     /**
      * Relabel for the moment (JUMP on foot, STEADY when the ship won't aim
      * itself) and hide during cut-scenes. Cheap: only touches the DOM on change.
-     * @param {{ onFoot: boolean, cinematic: boolean, autoAim: boolean }} st
+     * @param {{ onFoot: boolean, cinematic: boolean, autoAim: boolean, ringRun?: boolean }} st
      */
     update(st) {
-      const aimLabel = st.onFoot ? 'JUMP' : st.autoAim ? 'AIM' : 'STEADY';
+      const aimLabel = st.ringRun ? 'FIRE' : st.onFoot ? 'JUMP' : st.autoAim ? 'AIM' : 'STEADY';
       const key = `${aimLabel}|${st.cinematic}|${st.onFoot}`;
       if (key === last) return;
       last = key;
       aim.labelEl.textContent = aimLabel;
+      aim.setAttribute('aria-label', aimLabel[0] + aimLabel.slice(1).toLowerCase());
       pad.classList.toggle('is-hidden', !!st.cinematic);
       pad.classList.toggle('is-on-foot', !!st.onFoot);
     },

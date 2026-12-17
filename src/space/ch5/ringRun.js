@@ -1,5 +1,5 @@
-// The ring run (Chapter 5): she flies inside Saturn's rings, blasting white
-// ice (water) and grey rock (metal and stone) to reach the level's goal. A
+// The ring run (Chapter 5): she flies inside Saturn's rings, blasting blue
+// ice (water) and orange rock (metal and stone) to reach the level's goal. A
 // mini-scene on main.js's runScene contract; the rules are in ringRunLogic.js.
 //
 // Arrows or WASD steer (left/right, up/down), Space fires. Big rocks crack
@@ -15,7 +15,11 @@ import { createRun, stepRun, result, botInput, goalMet, skipRun } from './ringRu
 const R = 2400; // Saturn's radius in the scene (only the look matters)
 const STEP = 1 / 60;
 
-function iceGeometry(seed, r, big) {
+// A missed chunk must clear the camera before reaching its near plane.
+// Keep incoming targets full size, including their entire collision window.
+export const ringPassScale = zBehind => 1 - THREE.MathUtils.smoothstep(zBehind, 0, 6);
+
+export function iceGeometry(seed, r, big) {
   const geo = new THREE.IcosahedronGeometry(1, big ? 2 : 1);
   const p = geo.attributes.position;
   let s = seed;
@@ -43,7 +47,7 @@ function iceGeometry(seed, r, big) {
 // bloom threshold (RENDER.bloom.threshold, linear), so a shot can't bloom across
 // the screen.
 export const BOLT_GAIN = 1.4; // the bolt's cyan, lit for the eye and not for bloom (3 blooms the whole screen)
-export const PART_COLOURS = Object.freeze({ ice: 0xd8f4ff, rock: 0xc8b49a, crack: 0xffb060, bump: 0xb0a8a0, goal: 0xbff5a0 });
+export const PART_COLOURS = Object.freeze({ ice: 0x4befff, rock: 0xff8a3d, crack: 0xffb060, bump: 0xb0a8a0, goal: 0xbff5a0 });
 const BOLT_MAX = 8; // a shot lives 1.3 s and the gun fires every 0.22 s: six at most
 const PART_MAX = 256; // burst parts alive at once (16 per big blast, 10 per small one)
 const PART_LIFE = 0.9;
@@ -97,7 +101,7 @@ export function createFx(scene) {
           p.life -= dt;
           p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt + speed * dt;
           // Shrinks to nothing over its life (no alpha: an opaque material per look, so no transparent sort or new material).
-          _p.set(p.x, p.y, p.z); _s.setScalar(Math.max(0, p.life / PART_LIFE));
+          _p.set(p.x, p.y, p.z); _s.setScalar(Math.max(0, p.life / PART_LIFE) * ringPassScale(p.z - 1.2));
           _m.compose(_p, _q, _s); parts.setMatrixAt(i, _m);
         } else hide(parts, i);
       }
@@ -136,30 +140,45 @@ function buildPanel(goal, onSkip) {
   div.className = 'sp-hud rr-panel';
   div.style.zIndex = '30'; // under the HUD's own dialogue and toasts (z 40)
   div.innerHTML = `
-    <div class="sp-panel rr-bar" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:22px;padding:8px 20px;border-radius:999px;font-size:calc(12px * var(--hud-scale));font-weight:800;white-space:nowrap">
-      <span>🧊 <b class="tabular rr-ice">0</b> / ${goal.ice}</span><span>🪨 <b class="tabular rr-rock">0</b> / ${goal.rock}</span><span>⏱ <b class="tabular rr-time">0</b></span><span>💥 <b class="tabular rr-bumps">0</b></span><span class="rr-gun">🔫</span>
-      <span class="rr-jam" hidden style="color:var(--sp-bad);font-weight:900">🔒 ${lvl('Gun jammed', 'Wait...')}</span>
+    <div class="sp-panel rr-bar">
+      <span class="rr-blue">◆ Ice <b class="tabular rr-ice">0</b> / ${goal.ice}</span>
+      <span class="rr-orange">⬟ Rock <b class="tabular rr-rock">0</b> / ${goal.rock}</span>
+      <span><b class="tabular rr-time">0</b>s</span>
+      <span>Bumps <b class="tabular rr-bumps">0</b></span>
     </div>
+    <div class="rr-jam" hidden role="status">${lvl('Cannon cooling', 'Wait a moment')}</div>
     <div class="rr-big" style="position:absolute;top:36%;left:0;right:0;text-align:center;font-size:calc(40px * var(--hud-scale));font-weight:900;color:var(--sp-text);text-shadow:0 3px 14px rgba(0,0,0,.7);opacity:0;transition:opacity .25s"></div>
     <div class="sp-panel rr-tip" style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);max-width:min(640px,92vw);text-align:center;font-size:calc(12.3px * var(--hud-scale));line-height:1.35"></div>`;
+  document.body.classList.add('in-ring-run');
+  const aim = document.createElement('div');
+  aim.style.cssText = 'position:absolute;left:0;top:0;width:24px;height:24px;border:2px solid #85faff;border-radius:50%;box-shadow:0 0 0 2px #091427,inset 0 0 0 1px #091427;pointer-events:none;display:grid;place-items:center';
+  aim.innerHTML = '<i style="width:4px;height:4px;background:#fff;border-radius:50%;box-shadow:0 0 0 1px #071124"></i>';
+  div.appendChild(aim);
   document.body.appendChild(div);
   const q = (c) => div.querySelector(c);
+  const ice = q('.rr-ice'), rock = q('.rr-rock'), time = q('.rr-time'), bumps = q('.rr-bumps');
+  const jam = q('.rr-jam');
+  const count = (node, value) => {
+    if (node.textContent !== String(value)) node.textContent = value;
+  };
   const skip = skipButton(onSkip, 'sp-btn sp-btn--ghost');
   if (skip) {
     skip.style.cssText = 'position:absolute;left:14px;bottom:14px;padding:8px 14px;font-size:calc(11px * var(--hud-scale))';
     div.appendChild(skip);
   }
   return {
+    aim(x, y, jam) {
+      aim.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)';
+      aim.style.borderColor = jam ? '#ffb559' : '#85faff';
+    },
     set(run) {
-      const ice = q('.rr-ice'); const rock = q('.rr-rock');
-      ice.textContent = run.got.ice; rock.textContent = run.got.rock;
-      ice.style.color = run.got.ice >= goal.ice ? 'var(--sp-good)' : ''; rock.style.color = run.got.rock >= goal.rock ? 'var(--sp-good)' : '';
-      q('.rr-time').textContent = Math.max(0, Math.ceil(run.level.time - run.t));
-      q('.rr-bumps').textContent = run.bumps;
-      // While the gun is jammed after a bump, say so on the bar (greyed gun: no shots).
-      const jam = q('.rr-jam'); const jammed = run.ship.stun > 0;
-      jam.hidden = !jammed;
-      q('.rr-gun').style.opacity = jammed ? 0.35 : 1;
+      count(ice, run.got.ice);
+      count(rock, run.got.rock);
+      count(time, Math.max(0, Math.ceil(run.level.time - run.t)));
+      count(bumps, run.bumps);
+      ice.parentElement.classList.toggle('rr-met', run.got.ice >= goal.ice);
+      rock.parentElement.classList.toggle('rr-met', run.got.rock >= goal.rock);
+      jam.hidden = run.ship.stun <= 0;
     },
     big(text, color = '') { const b = q('.rr-big'); b.textContent = text || ''; b.style.color = color || 'var(--sp-text)'; b.style.opacity = text ? 1 : 0; },
     tip(text) { const e = q('.rr-tip'); e.textContent = text || ''; e.style.display = text ? '' : 'none'; },
@@ -167,13 +186,13 @@ function buildPanel(goal, onSkip) {
     pop(x, y, text, color = 'var(--sp-cool-glass)') {
       const s = document.createElement('div');
       s.textContent = text;
-      s.style.cssText = `position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,-50%);color:${color};font-size:calc(14px * var(--hud-scale));font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.7);transition:transform 1s ease-out,opacity 1s ease-out`;
+      s.style.cssText = `position:absolute;left:${x}px;top:${y - 24}px;background:#071124dc;padding:3px 8px;border-radius:9px;transform:translate(-50%,-50%);color:${color};font-size:calc(14px * var(--hud-scale));font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.7);transition:transform 1s ease-out,opacity 1s ease-out`;
       div.appendChild(s);
       requestAnimationFrame(() => { s.style.transform = 'translate(-50%,-160%)'; s.style.opacity = 0; });
       setTimeout(() => { s.remove(); }, 1100);
     },
     hideSkip() { if (skip) skip.hidden = true; },
-    remove() { div.remove(); },
+    remove() { document.body.classList.remove('in-ring-run'); div.remove(); },
   };
 }
 
@@ -185,10 +204,10 @@ function buildPanel(goal, onSkip) {
 export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   const { shipView } = game;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x02030a);
+  scene.background = new THREE.Color(0x070e24);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 2e5);
 
-  const sunDir = new THREE.Vector3(0.55, 0.35, 0.75).normalize();
+  const sunDir = new THREE.Vector3(0.72, 0.55, 0.55).normalize();
   scene.add(new THREE.AmbientLight(0x8090b0, 0.55));
   const sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
   sun.position.copy(sunDir);
@@ -199,10 +218,10 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   const satMat = new THREE.MeshStandardMaterial({ color: 0xe8d6b0, roughness: 1 });
   const saturn = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 40), satMat);
   saturn.scale.y = 0.9;
-  const center = new THREE.Vector3(-1.85 * R, -0.14 * R, -0.6 * R);
+  const center = new THREE.Vector3(-1.18 * R, -0.16 * R, -1.86 * R);
   saturn.position.copy(center);
   scene.add(saturn);
-  loader.load(TEXTURE_BASE + BODIES.saturn.tex.map, (tx) => { tx.colorSpace = THREE.SRGBColorSpace; satMat.map = tx; satMat.color.set(0xffffff); satMat.needsUpdate = true; });
+  const planetTex = loader.load(TEXTURE_BASE + BODIES.saturn.tex.map, (tx) => { tx.colorSpace = THREE.SRGBColorSpace; satMat.map = tx; satMat.color.set(0xffffff); satMat.needsUpdate = true; });
   const ringTex = loader.load(TEXTURE_BASE + BODIES.saturn.tex.ring);
   ringTex.wrapS = THREE.ClampToEdgeWrapping;
   // Capped under the bloom threshold (1.25): see rings.js uPeak.
@@ -217,14 +236,16 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   scene.add(rings.mesh);
 
   // Stars.
+  let stars;
   {
-    const n = 1500; const pos = new Float32Array(n * 3);
+    const n = 3400; const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3().randomDirection().multiplyScalar(9e4);
       pos.set([v.x, Math.abs(v.y) * 0.9 + 2000, v.z], i * 3);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 1.6, sizeAttenuation: false })));
+    stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 1.5, sizeAttenuation: false }));
+    scene.add(stars);
   }
 
   // No ring dust (lead, 2026-10-06): thousands of tiny points streaming past
@@ -240,10 +261,11 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   shipView.group.quaternion.identity();
   shipView.group.scale.setScalar(0.32); // the logic's hit radius fits a ship this size
 
-  const iceMatSmall = new THREE.MeshStandardMaterial({ color: 0xe9f4ff, roughness: 0.55, metalness: 0, flatShading: true, emissive: 0x4a86c0, emissiveIntensity: 0.7 });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 0.95, flatShading: true });
+  const iceMatSmall = new THREE.MeshStandardMaterial({ color: 0x39eaff, roughness: 0.55, metalness: 0, flatShading: true, emissive: 0x0087ce, emissiveIntensity: 0.7 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0xff7533, emissive: 0x6d2305, roughness: 0.95, flatShading: true });
   // Big rocks: one material per crack count, glowing hotter with each hit.
-  const bigMats = Array.from({ length: 6 }, (_, k) => new THREE.MeshStandardMaterial({ color: 0x6f6b68, roughness: 0.95, flatShading: true, emissive: 0xff7a2a, emissiveIntensity: k * 0.35 }));
+  const bigMats = Array.from({ length: 6 }, (_, k) => new THREE.MeshStandardMaterial({ color: 0xed5d1f, roughness: 0.95, flatShading: true, emissive: 0xff7a2a, emissiveIntensity: 0.08 + k * 0.28 }));
+  const edge = new THREE.MeshBasicMaterial({ color: 0x071124, side: THREE.BackSide });
   const meshes = new Map();
   const fx = createFx(scene);
 
@@ -270,7 +292,7 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
         const rock = e.kind === 'rock';
         fx.burst(e.x, e.y, e.z, e.big ? 16 : 10, rock ? PART_COLOURS.rock : PART_COLOURS.ice);
         const [sx, sy] = screenOf(e.x, e.y, e.z);
-        panel.pop(sx, sy, rock ? `+${e.rock} 🪨` : '+1 🧊', rock ? '#e8d2b0' : '#9fe8ff');
+        panel.pop(sx, sy, rock ? `+${e.rock} 🪨` : '+1 🧊', rock ? '#ffbb78' : '#9fe8ff');
       } else if (e.type === 'crack') {
         fx.burst(e.x, e.y, e.z, 5, PART_COLOURS.crack);
         const [sx, sy] = screenOf(e.x, e.y, e.z);
@@ -279,19 +301,21 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
         fx.burst(e.x, e.y, e.z, 8, e.big ? PART_COLOURS.bump : PART_COLOURS.ice);
         // The gun jams for a moment after a bump (level.stun): say why she can't fire.
         const [sx, sy] = screenOf(e.x, e.y, e.z);
-        panel.pop(sx, sy, lvl('Ouch! Gun jammed', 'Ouch! Wait'), 'var(--sp-bad)');
+        panel.pop(sx, sy, lvl('Bump!', 'Bump!'), 'var(--sp-bad)');
       }
     }
   }
 
+  let bank = 0, pitch = 0;
   function sync(dt) {
     const s = run.ship;
-    // The ship: where she is, banking into turns, kicked back by each shot.
-    // The camera rides most of the kick with her, so she stays in the same
-    // place on screen: it used to jump 3x the kick towards the lens on every
-    // shot (the flicker) and, firing non-stop, out of the picture.
+    // Hold the horizon level and recoil on the ship alone. Smooth the
+    // bank so hitting a travel limit never snaps the wings upright.
+    const blend = 1 - Math.exp(-12 * dt);
+    bank += (-s.vx * 0.019 - bank) * blend;
+    pitch += (s.vy * 0.01 - pitch) * blend;
     shipNode.position.set(s.x, s.y, s.z);
-    shipNode.rotation.set(Math.max(-0.3, Math.min(0.3, s.vy * 0.012)), 0, Math.max(-0.6, Math.min(0.6, -s.vx * 0.025)));
+    shipNode.rotation.set(pitch, 0, bank);
     shipView.setThrottle(0.7);
     shipView.setTurn(s.vx / 22);
     shipView.update(dt);
@@ -302,21 +326,29 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
       let m = meshes.get(c.id);
       if (!m) {
         m = new THREE.Mesh(iceGeometry(c.shape + 1, c.r, c.big), c.big ? bigMats[0] : c.rock ? rockMat : iceMatSmall);
+        const outline = new THREE.Mesh(m.geometry, edge);
+        outline.scale.setScalar(1.13);
+        m.add(outline);
         scene.add(m);
         meshes.set(c.id, m);
       }
       if (c.big) m.material = bigMats[Math.min(bigMats.length - 1, c.cracked || 0)];
       m.position.set(c.x, c.y, c.z);
+      const scale = ringPassScale(c.z - s.z);
+      m.visible = scale > 0;
+      m.scale.setScalar(scale);
       m.rotation.set(c.spin, c.spin * 0.7, 0);
     }
     for (const [id, m] of meshes) if (!live.has(id)) { scene.remove(m); m.geometry.dispose(); meshes.delete(id); }
     // Shots and burst parts (pooled, see createFx).
     fx.setBolts(run.bolts);
     fx.step(dt, run.level.speed);
-    // Chase camera: behind and a little above, leaning with her.
-    camera.position.set(s.x * 0.7, s.y * 0.7 + 3.6, 12.5 + s.z * 0.8);
-    camera.up.set(-s.vx * 0.004, 1, 0).normalize();
-    camera.lookAt(s.x * 0.85, s.y * 0.8 + 0.6, -30);
+    // Parallel tracking keeps Saturn in view while steering in either axis.
+    camera.position.set(s.x * 0.75, s.y * 0.75 + 3.6, 14);
+    camera.lookAt(camera.position.x, camera.position.y - 3.1, -30);
+    camera.updateMatrixWorld();
+    const [ax, ay] = screenOf(s.x, s.y, -65);
+    panel.aim(ax, ay, s.stun > 0);
     // (No full-screen red flash on a hit: flashing the whole background read
     // as the screen flickering. The bump counter on the panel says it.)
     panel.set(run);
@@ -355,15 +387,16 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   }
 
   return {
+    ringRun: true,
     scene,
     camera,
     debug,
     start() {
       const L = run.level;
-      const tip = lvl(`Space fires · get ${L.goal.ice} ice 🧊 and ${L.goal.rock} rock 🪨 · big rocks take ${L.bigHits} hits`,
+      const tip = lvl(`Arrows to steer · hold Space to fire · big rocks take ${L.bigHits} hits`,
         `Space to shoot. Get ${L.goal.ice} ice and ${L.goal.rock} rock!`);
       // Stays up for its reading time (lead 2026-10-09), not a fixed 4 s.
-      panel.tip(tip);
+      panel.tip(document.querySelector('.sp-hud.is-touch') ? lvl('Steer with the arrows · hold FIRE to shoot', 'Use the arrows. Hold FIRE!') : tip);
       setTimeout(() => panel.tip(''), readMs(tip));
       // Compile the shot and burst shaders now, so the first shot or hit doesn't
       // stall a frame on the GPU's shader compile.
@@ -381,7 +414,11 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
       shipView.setTurn(0);
       for (const m of meshes.values()) m.geometry.dispose();
       fx.dispose();
-      [iceMatSmall, rockMat, ...bigMats, satMat, ringTex].forEach((x) => x.dispose());
+      saturn.geometry.dispose();
+      planetTex.dispose();
+      stars.geometry.dispose();
+      stars.material.dispose();
+      [edge, iceMatSmall, rockMat, ...bigMats, satMat, ringTex].forEach((x) => x.dispose());
       rings.dispose?.();
     },
   };

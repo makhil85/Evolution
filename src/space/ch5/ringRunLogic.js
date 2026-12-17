@@ -106,14 +106,22 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function stepRun(run, dt, input) {
   const ev = [];
   if (run.over) return ev;
-  run.t += dt;
   const { ship, level } = run;
+  // Fixed 1/60 s steps can add up a few picoseconds short of the deadline.
+  // End on that tick, and never simulate beyond the remaining time.
+  dt = Math.min(dt, level.time - run.t);
+  run.t += dt;
+  if (level.time - run.t < 1e-9) run.t = level.time;
 
   // Steering: arrows set the sideways speed she eases towards.
   ship.vx += (input.turn * STEER - ship.vx) * Math.min(1, STEER_ACC * dt);
   ship.vy += (input.thrust * STEER * 0.7 - ship.vy) * Math.min(1, STEER_ACC * dt);
   ship.x = clamp(ship.x + ship.vx * dt, -BOX.w, BOX.w);
   ship.y = clamp(ship.y + ship.vy * dt, -BOX.h, BOX.h);
+  // Drop only motion into a wall. Keep sliding along it and let a reversal
+  // move the ship away on the next tick, even after a long hold.
+  if (Math.abs(ship.x) === BOX.w && ship.x * ship.vx > 0) ship.vx = 0;
+  if (Math.abs(ship.y) === BOX.h && ship.y * ship.vy > 0) ship.vy = 0;
   // Recoil: a shot gives her a little backward speed; her engine eases her back.
   ship.z += ship.vz * dt;
   ship.vz += (-ship.z * 6 - ship.vz * 4) * dt;
