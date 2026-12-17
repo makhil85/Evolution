@@ -978,7 +978,20 @@ body.in-ring-run .sp-touch__actions { right: 16px; }
   padding: 6px 14px; background: #351607; color: #ffcd93;
   border-radius: 12px; font-weight: 800;
 }
-body.in-ring-run .sp-hud.is-touch ~ .rr-panel .rr-tip { top: 110px; bottom: auto !important; }
+body.in-ring-run .sp-retry { top: auto; bottom: 112px; right: 16px; }
+body.in-ring-run:has(.sp-hud.is-touch) .rr-tip {
+  top: 62px; bottom: auto !important; width: max-content; padding: 5px 10px;
+}
+@media (max-height: 480px) {
+  body.in-ring-run .sp-touch__dpad {
+    grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 52px); gap: 5px;
+  }
+  body.in-ring-run .sp-touch__actions .is-aim { width: 68px; height: 68px; }
+  .rr-panel .rr-big { font-size: 26px !important; }
+}
+@media (max-width: 670px) {
+  body.in-ring-run:has(.sp-hud.is-touch) .rr-tip { top: 80px; }
+}
 @media (max-width: 670px) {
   .sp-hud .rr-bar { top: 44px; padding: 8px; gap: 8px; font-size: 12px; }
   .rr-panel .rr-jam { top: 82px; }

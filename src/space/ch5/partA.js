@@ -22,7 +22,9 @@ async function playRingRun(game) {
     const pick = await hud.choose({
       eyebrow: t('Ring run', 'Ring run'),
       title: t('How thick is the ice?', 'How much ice?'),
-      body: t('Space fires. Line up on blue ice (water) and orange rock (metal). A bump jams your gun, and big rocks need a true aim.', 'Space to shoot. Line up on the ice and rock. A bump jams your gun.'),
+      body: hud.root?.classList.contains('is-touch')
+        ? t('Steer with the arrows. Hold FIRE to shoot blue ice and orange rock. A bump jams your gun.', 'Use the arrows. Hold FIRE to shoot ice and rock.')
+        : t('Space fires. Line up on blue ice (water) and orange rock (metal). A bump jams your gun, and big rocks need a true aim.', 'Space to shoot. Line up on the ice and rock. A bump jams your gun.'),
       options: Object.values(LEVELS).map((L) => ({
         id: L.id, label: L.label, tag: L.id === level ? t('Suggested', 'Try this') : '',
         blurb: `${L.blurb} ${t(`Goal: ${L.goal.ice} ice, ${L.goal.rock} rock.`, `Get ${L.goal.ice} ice, ${L.goal.rock} rock.`)}`,

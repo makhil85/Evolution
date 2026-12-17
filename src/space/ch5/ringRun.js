@@ -163,7 +163,7 @@ function buildPanel(goal, onSkip) {
   };
   const skip = skipButton(onSkip, 'sp-btn sp-btn--ghost');
   if (skip) {
-    skip.style.cssText = 'position:absolute;left:14px;bottom:14px;padding:8px 14px;font-size:calc(11px * var(--hud-scale))';
+    skip.style.cssText = 'position:absolute;left:14px;top:6px;padding:8px 14px;font-size:calc(11px * var(--hud-scale))';
     div.appendChild(skip);
   }
   return {
@@ -186,7 +186,7 @@ function buildPanel(goal, onSkip) {
     pop(x, y, text, color = 'var(--sp-cool-glass)') {
       const s = document.createElement('div');
       s.textContent = text;
-      s.style.cssText = `position:absolute;left:${x}px;top:${y - 24}px;background:#071124dc;padding:3px 8px;border-radius:9px;transform:translate(-50%,-50%);color:${color};font-size:calc(14px * var(--hud-scale));font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.7);transition:transform 1s ease-out,opacity 1s ease-out`;
+      s.style.cssText = `position:absolute;white-space:nowrap;left:clamp(80px, ${x}px, 100% - 80px);top:max(104px, ${y - 24}px);background:#071124dc;padding:3px 8px;border-radius:9px;transform:translate(-50%,-50%);color:${color};font-size:calc(14px * var(--hud-scale));font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.7);transition:transform 1s ease-out,opacity 1s ease-out`;
       div.appendChild(s);
       requestAnimationFrame(() => { s.style.transform = 'translate(-50%,-160%)'; s.style.opacity = 0; });
       setTimeout(() => { s.remove(); }, 1100);
@@ -344,7 +344,8 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
     fx.setBolts(run.bolts);
     fx.step(dt, run.level.speed);
     // Parallel tracking keeps Saturn in view while steering in either axis.
-    camera.position.set(s.x * 0.75, s.y * 0.75 + 3.6, 14);
+    const tracking = camera.aspect < 1 ? 1 - 0.25 * camera.aspect : 0.75;
+    camera.position.set(s.x * tracking, s.y * 0.75 + 3.6, 14);
     camera.lookAt(camera.position.x, camera.position.y - 3.1, -30);
     camera.updateMatrixWorld();
     const [ax, ay] = screenOf(s.x, s.y, -65);

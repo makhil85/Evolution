@@ -50,7 +50,7 @@ export function createRetry(game) {
     card.remove();
     card = null;
     if (!anyCardOpen() && !game.hud?.map?.isOpen?.()) {
-      btn.focus({ preventScroll: true });
+      if (!document.body.classList?.contains('in-ring-run')) btn.focus({ preventScroll: true });
       game.bus?.emit?.('ui-modal', false);
     }
   }

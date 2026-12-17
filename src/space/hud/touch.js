@@ -36,7 +36,7 @@ function wantTouch() {
  * @param {HTMLElement} root  the HUD root
  * @param {{ controls: object, bus: object }} opts
  */
-export function createTouchPad(root, { controls }) {
+export function createTouchPad(root, { controls, bus }) {
   const enabled = wantTouch();
   const pad = el('div', 'sp-touch');
   if (!enabled) {
@@ -56,10 +56,37 @@ export function createTouchPad(root, { controls }) {
     return b;
   }
 
+  // controls.js clears key state on interruptions. Drop the corresponding
+  // touch IDs too, or a missed pointerup can keep the next press held.
+  const releases = [];
+  const releaseAll = () => { for (const release of releases) release(); };
+  let modal = false;
+  window.addEventListener('blur', releaseAll);
+  window.addEventListener('pagehide', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  bus?.on?.('ui-modal', open => {
+    modal = !!open;
+    if (modal) releaseAll();
+  });
+
   /** A button that holds `code` down while any finger is on it. */
   function hold(btn, code) {
     const fingers = new Set();
+    const release = () => {
+      controls.press(code, false);
+      btn.classList.remove('is-down');
+    };
+    releases.push(() => {
+      if (!fingers.size) return;
+      const ids = [...fingers];
+      fingers.clear();
+      for (const id of ids) {
+        if (btn.hasPointerCapture?.(id)) btn.releasePointerCapture(id);
+      }
+      release();
+    });
     btn.addEventListener('pointerdown', (e) => {
+      if (modal || document.hidden) return;
       e.preventDefault();
       try { btn.setPointerCapture?.(e.pointerId); } catch { /* not a live pointer */ }
       fingers.add(e.pointerId);
@@ -68,10 +95,7 @@ export function createTouchPad(root, { controls }) {
     });
     const lift = (e) => {
       if (!fingers.delete(e.pointerId)) return;
-      if (!fingers.size) {
-        controls.press(code, false);
-        btn.classList.remove('is-down');
-      }
+      if (!fingers.size) release();
     };
     btn.addEventListener('pointerup', lift);
     btn.addEventListener('pointercancel', lift);
@@ -110,6 +134,7 @@ export function createTouchPad(root, { controls }) {
       const aimLabel = st.ringRun ? 'FIRE' : st.onFoot ? 'JUMP' : st.autoAim ? 'AIM' : 'STEADY';
       const key = `${aimLabel}|${st.cinematic}|${st.onFoot}`;
       if (key === last) return;
+      if (last) releaseAll();
       last = key;
       aim.labelEl.textContent = aimLabel;
       aim.setAttribute('aria-label', aimLabel[0] + aimLabel.slice(1).toLowerCase());
