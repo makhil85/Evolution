@@ -799,6 +799,7 @@ export function getQuestion(id) {
 export function normalizeText(value) {
   if (value === null || value === undefined) return '';
   return String(value)
+    .trim()
     .toLowerCase()
     .replace(/[‘’“”]/g, '')
     .replace(/−/g, '-')
@@ -809,7 +810,17 @@ export function normalizeText(value) {
     .trim();
 }
 
-const PURE_NUMBER = /^\d+(?:\.\d+)?$/;
+// Compare the written decimal and unit as one pair. The Moon jump accepts
+// 180 cm and 1.8 m, but swapping their units changes the answer.
+function answerKey(value) {
+  const text = normalizeText(value);
+  const number = /^(\d+)(?:\.(\d+))?([a-z%][a-z0-9²³/]*)?$/.exec(text);
+  if (!number) return text;
+  // Avoid rounding a near miss through Number().
+  const whole = number[1].replace(/^0+(?=\d)/, '');
+  const fraction = (number[2] || '').replace(/0+$/, '');
+  return whole + (fraction ? '.' + fraction : '') + (number[3] || '');
+}
 
 /**
  * Pure answer check. No state, no side effects, no scoring — a wrong answer is
@@ -832,29 +843,25 @@ export function checkAnswer(question, given) {
     const choices = Array.isArray(q.choices) ? q.choices : [];
     if (given && typeof given === 'object') return choices.includes(given) && given.correct === true;
 
-    // A bare number (or numeric string) is an index into the rendered list.
-    if (given == null || String(given).trim() === '') return false;
-    const asIndex = typeof given === 'number' ? given : Number(String(given).trim());
-    if (Number.isInteger(asIndex) && asIndex >= 0 && asIndex < choices.length) {
-      return choices[asIndex].correct === true;
+    // The HUD passes clicked labels as strings. Match a numeric label before
+    // trying a string index. Number arguments remain indices.
+    if (typeof given === 'string') {
+      const norm = normalizeText(given);
+      if (!norm) return false;
+      const match = choices.find(c => normalizeText(c.text) === norm);
+      if (match) return match.correct === true;
+      if (!/^\d+$/.test(given.trim())) return false;
+      given = Number(given);
     }
-
-    const norm = normalizeText(given);
-    if (!norm) return false;
-    return choices.some((c) => c.correct === true && normalizeText(c.text) === norm);
+    return Number.isInteger(given) && given >= 0 && given < choices.length &&
+      choices[given].correct === true;
   }
 
   // type:'text'
   const answers = Array.isArray(q.answers) ? q.answers : [];
-  const norm = normalizeText(given);
-  if (!norm) return false;
-  for (const accepted of answers) {
-    const target = normalizeText(accepted);
-    if (!target) continue;
-    if (norm === target) return true;
-    if (PURE_NUMBER.test(norm) && PURE_NUMBER.test(target) && Number(norm) === Number(target)) return true;
-  }
-  return false;
+  if (typeof given !== 'string' && typeof given !== 'number') return false;
+  const norm = answerKey(given);
+  return !!norm && answers.some(accepted => answerKey(accepted) === norm);
 }
 
 /**

@@ -166,6 +166,45 @@ export function createMissions(game) {
   const deferred = new Set(save.deferred || []);
   const answered = new Set(save.answered || []);
 
+  // An empty checkpoint is an explicit first-act start. A missing key
+  // (null), stale act or damaged snapshot must never erase a good save.
+  function restoreCheckpoint(keys) {
+    restarting = true;
+    try {
+      const storage = gameStorage();
+      for (const key of keys) {
+        const raw = storage.getItem(key);
+        if (raw === null) continue;
+        if (raw === '') {
+          if (steps[index].act !== steps[0].act) continue;
+          storage.removeItem(SAVE_KEY);
+          break;
+        }
+        let copy;
+        try { copy = JSON.parse(raw); } catch { continue; }
+        if (!copy || typeof copy !== 'object' || Array.isArray(copy)) continue;
+        if (copy.stepId != null) {
+          if (!steps.some(step => step.id === copy.stepId)) continue;
+        } else if (!Number.isInteger(copy.stepIndex) || copy.stepIndex < 0 || copy.stepIndex >= steps.length) {
+          continue;
+        }
+        const target = resolveStepIndex(copy, steps);
+        if (target > index || steps[target].act !== steps[index].act) continue;
+        if (['deferred', 'answered', 'upgrades', 'samples', 'route'].some(
+          field => copy[field] != null && !Array.isArray(copy[field])
+        )) continue;
+        // main.js resumes a flight by copying the ship and its simulation clock.
+        if (target > 0 && (!['x', 'z', 'vx', 'vz', 'angle', 'fuel', 't'].every(
+          field => Number.isFinite(copy.ship?.[field])
+        ) || !Object.hasOwn(BODIES, copy.ship.soi))) continue;
+        storage.setItem(SAVE_KEY, raw);
+        break;
+      }
+    } catch { /* Storage unavailable. Reload the active save unchanged. */ }
+    location.reload();
+  }
+
+
   function persist() {
     // Merge, never replace: other writers (acts/util.js markSaveComplete) keep
     // flags like `complete` in the same blob, and the launcher reads them.
@@ -477,26 +516,14 @@ export function createMissions(game) {
      * act - the save from then is put back and the page reloads into it.
      */
     restartAct() {
-      restarting = true;
-      try {
-        const cp = gameStorage().getItem(ACT_KEY);
-        if (cp) gameStorage().setItem(SAVE_KEY, cp);
-        else gameStorage().removeItem(SAVE_KEY);
-      } catch { /* private mode */ }
-      location.reload();
+      restoreCheckpoint([ACT_KEY]);
     },
     /**
      * Retry (lead: "if the trajectory went very wrong, escape and try again"):
      * back to the save from just after her last question, else the act's start.
      */
     retryFromCheckpoint() {
-      restarting = true;
-      try {
-        const cp = gameStorage().getItem(CKPT_KEY) || gameStorage().getItem(ACT_KEY);
-        if (cp) gameStorage().setItem(SAVE_KEY, cp);
-        else gameStorage().removeItem(SAVE_KEY);
-      } catch { /* private mode */ }
-      location.reload();
+      restoreCheckpoint([CKPT_KEY, ACT_KEY]);
     },
     /** True once she has got past the very first step (so the opening has been seen). */
     hasProgress() { return index > 0; },
