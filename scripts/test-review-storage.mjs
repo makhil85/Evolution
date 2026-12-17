@@ -19,7 +19,17 @@ const save = 'level3_rocket_village_v2';
 normal.setItem(profile, JSON.stringify({name:'Mira',difficulty:4}));
 normal.setItem(save,'original');
 const {gameStorage} = await import('../src/gameStorage.js');
+function link(href, origin = 'https://game.test') {
+  return { origin, getAttribute: () => href, setAttribute: (_, value) => { href = value; } };
+}
+location.origin = 'https://game.test';
+const links = [link('index.html'), link('chapter3.html?play=1#top'),
+  link('index.html', 'https://elsewhere.test'), link('#local')];
+globalThis.document = { querySelectorAll: () => links, addEventListener() {} };
 const {resetEverything, loadProfile, saveProfile, unlockAll, chapterStatus} = await import('../src/launcher/profile.js');
+delete globalThis.document;
+assert.deepEqual(links.map(a => a.getAttribute()), ['index.html?unlock=all',
+  'chapter3.html?play=1&unlock=all#top', 'index.html', '#local']);
 assert.equal(loadProfile().name,'Mira');
 assert.equal(chapterStatus().every(c => !c.locked),true);
 location.search = '';

@@ -1,3 +1,4 @@
+import { keepUnlock } from '../launcher/profile.js';
 // The launch: drives the verified flight simulation and shows it.
 //
 // The numbers on screen are the SIMULATION's, not an animation's. rocket.js
@@ -51,7 +52,7 @@ function showContinueToChapter4() {
   if (document.getElementById('rvContinueCh4')) return;
   const a = document.createElement('a');
   a.id = 'rvContinueCh4';
-  a.href = 'chapter4.html';
+  a.href = keepUnlock('chapter4.html');
   a.textContent = 'Continue to Chapter 4: Voyage to Europa →';
   Object.assign(a.style, {
     position: 'fixed', left: '50%', bottom: '9vh', transform: 'translateX(-50%)', zIndex: '99998',

@@ -436,6 +436,7 @@ async function main() {
     })(),
     onJump(id) {
       const f = new URLSearchParams(location.search);
+      f.delete('solved'); f.delete('reset');
       f.set('jumpTo', id); f.set('play', '');
       location.search = f.toString();
     },

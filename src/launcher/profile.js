@@ -201,12 +201,15 @@ export function keepUnlock(href) {
 /** Once per page: clicks on links to the game's pages keep ?unlock=all. */
 function installUnlockLinks() {
   if (typeof document === 'undefined' || !unlockAll()) return;
-  document.addEventListener('click', (e) => {
-    const a = e.target?.closest?.('a[href]');
+  function prepare(a) {
     if (!a || a.origin !== location.origin) return;
-    const kept = keepUnlock(a.getAttribute('href'));
-    if (kept !== a.getAttribute('href')) a.setAttribute('href', kept);
-  }, true);
+    const href = a.getAttribute('href');
+    const kept = keepUnlock(href);
+    if (kept !== href) a.setAttribute('href', kept);
+  }
+  // Copy link and Open in new tab can read the URL without dispatching click.
+  document.querySelectorAll('a[href]').forEach(prepare);
+  document.addEventListener('click', e => prepare(e.target?.closest?.('a[href]')), true);
 }
 installUnlockLinks();
 

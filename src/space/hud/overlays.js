@@ -1,3 +1,4 @@
+import { keepUnlock } from '../../launcher/profile.js';
 // Every OTHER blocking card the HUD can show, sharing the one modalHost:
 // "Did you know?" facts, story dialogue, the upgrade shop, the controls
 // help screen, the end card, and the pause menu. Each function fills the
@@ -287,7 +288,7 @@ export function createOverlays(host) {
 
         const actions = el('div', 'sp-modal__actions');
         const back = el('a', 'sp-btn sp-btn--ghost', 'Back to chapters');
-        back.href = 'index.html';
+        back.href = keepUnlock('index.html');
         back.style.pointerEvents = 'auto';
         back.style.textDecoration = 'none';
         back.style.display = 'inline-block';
@@ -317,7 +318,7 @@ export function createOverlays(host) {
           pauseMenu({ onResume, onMode, onRetry }).then(resolve);
         });
         const back = el('a', 'sp-btn sp-btn--ghost', 'Back to chapters');
-        back.href = 'index.html';
+        back.href = keepUnlock('index.html');
         back.style.pointerEvents = 'auto';
         back.style.textDecoration = 'none';
         back.style.display = 'inline-block';
