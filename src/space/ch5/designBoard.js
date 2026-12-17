@@ -214,6 +214,7 @@ export function playDesignBoard({ bus = null } = {}) {
 
   function show(i) {
     ix = i; tries = 0; done = false;
+    stage.scrollTop = 0;
     const q = DESIGN_STEPS[i];
     prompt.textContent = pick(q.prompt);
     choices.textContent = ''; choices.classList.remove('is-done');
@@ -244,6 +245,7 @@ export function playDesignBoard({ bus = null } = {}) {
     if (!right && tries < 2) {
       btn.classList?.add('is-wrong'); if (btn.tagName === 'BUTTON' && btn.classList.contains('ls-choice')) btn.disabled = true;
       fb.className = 'ls-feedback is-warn'; fb.textContent = t('Not quite. Think again!', 'Try again!'); fb.hidden = false;
+      stage.scrollTop = stage.scrollHeight;
       return;
     }
     done = true; triesLog.push(tries);
@@ -254,6 +256,7 @@ export function playDesignBoard({ bus = null } = {}) {
     parts = ix + 1; grow = 0; // the blueprint gains its part
     nextBtn.textContent = ix === DESIGN_STEPS.length - 1 ? t('Find the rock!', 'Find the rock!') : 'Next';
     nextBtn.hidden = false; nextBtn.classList.add('is-ready');
+    stage.scrollTop = stage.scrollHeight;
   }
   function next() {
     if (!done) return;

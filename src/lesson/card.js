@@ -148,6 +148,35 @@ const CSS = `
 .ls-card.is-asking .ls-talk { display: none; }
 @keyframes ls-ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(86,212,255,.55); } 50% { box-shadow: 0 0 0 7px rgba(86,212,255,0); } }
 @media (max-width: 900px) { .ls-card.is-asking .ls-stage { grid-template-columns: 1fr; } }
+/* The ship blueprint and question share a screen for all five design steps.
+ * Reserve room for Next even when feedback wraps or a keyboard takes space. */
+@media (orientation: landscape) and (max-height: 760px) {
+  .ls-card[data-game="design-ship"] {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    max-height: calc(100dvh - 32px);
+    padding: 12px 16px;
+  }
+  [data-game="design-ship"].ls-card .ls-stage {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px;
+    margin-top: 0;
+  }
+  [data-game="design-ship"].ls-card .ls-canvas { height: min(38vh, 215px); }
+  [data-game="design-ship"] .ls-choices { margin-top: 6px; gap: 6px; }
+  [data-game="design-ship"] .ls-choice { min-width: 0; padding: 6px 10px; }
+  [data-game="design-ship"] .ls-feedback { padding: 6px 10px; margin-top: 6px; }
+  [data-game="design-ship"] .ls-actions { margin-top: 6px; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .ls-card[data-game="design-ship"] { grid-template-rows: auto minmax(0, 1fr) auto; }
+  [data-game="design-ship"] .pl-eyebrow, [data-game="design-ship"] .ls-who { display: none; }
+  [data-game="design-ship"] .pl-title { font-size: 18px; margin: 0 0 4px; }
+  [data-game="design-ship"] .ls-prompt { font-size: 15px; line-height: 1.25; }
+  [data-game="design-ship"] .ls-choices.is-done .ls-choice:not(.is-right):not(input) { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .ls-btn.is-ready { animation: none; } }
 `;
 
