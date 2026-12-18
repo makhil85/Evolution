@@ -74,10 +74,12 @@ export function createQuestionModal(host) {
         // after the bounded hands-off wait. Ignore only repeated Space events
         // so the held flight control cannot activate a choice; fresh presses
         // remain available for normal keyboard use.
-        const introFlight = question.beat === 'wingsFolded' || question.beat === 'cabinFloat';
+        const introFlight = question.beat === 'wingsFolded' || question.beat === 'cabinFloat' || question.beat === 'firstOrbit';
         if (introFlight) root.addEventListener('keydown', (e) => {
-          if (e.code === 'Space' && e.repeat) { e.preventDefault(); e.stopPropagation(); }
-        });
+          if (e.repeat && ['Space', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
+            e.preventDefault(); e.stopPropagation();
+          }
+        }, true);
         root.appendChild(el('div', 'sp-modal__eyebrow', [question.subject, question.difficulty].filter(Boolean).join(' · ') || 'Question'));
         root.appendChild(el('h3', 'sp-modal__title', question.title || 'Question'));
         root.appendChild(el('p', 'sp-modal__body', question.prompt || ''));

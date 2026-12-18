@@ -1505,7 +1505,8 @@ function tick(realDt, render = true) {
   // stops it early. Lead request: Easy should be start/stop only.
   const liveBurn = burnPlan && ship.t - (burnPlan.seenAt ?? -Infinity) < 0.5 ? burnPlan : null;
   // Space fires the main engine too (lead 2026-10-07), like W.
-  const flyThrust = input.fire && input.thrust >= 0 ? 1 : input.thrust;
+  const earlyEarthTutorial = !game.autopilot?.on && ['a1_arrive', 'a1_float', 'a1_orbit'].includes(game.missions?.step?.id);
+  const flyThrust = earlyEarthTutorial ? 0 : (input.fire && input.thrust >= 0 ? 1 : input.thrust);
   let wantThrust = flyThrust;
   if (liveBurn && game.mode.autoAim && !paused) {
     if (flyThrust > 0) liveBurn.latched = true;
@@ -1523,7 +1524,7 @@ function tick(realDt, render = true) {
   // the liftoff step (escape); a step with nothing to fly keeps her parked.
   if (ship.landedOn && thrust > 0 && !game.escapeStep
     && (game.landTarget === ship.landedOn || (!game.transferTarget && !game.captureTarget && !game.landTarget))) thrust = 0;
-  const physInput = { thrust, turn: input.turn, strafe: input.strafe, precision: input.precision, steady: input.steady };
+  const physInput = { thrust, turn: input.turn, strafe: earlyEarthTutorial ? 0 : input.strafe, precision: input.precision, steady: input.steady };
   // Gentle thrusters while capturing at a small moon: full thrust there
   // changes her speed by 4 u/s every second, and the whole "in orbit" range
   // is under 1 u/s wide (playtest, Europa). Landing keeps full thrust (she

@@ -241,6 +241,15 @@ const readyButtons = () => bodyChildren.filter((el) => el.className === 'sp-read
   tick(missions, 1.1, false, game); await flush();
   check('intro question opens after a brief stop after 21 s', asked.length === 1);
 }
+{
+  const { game, asked } = makeGame({ soi: 'earth' });
+  const missions = createMissions(game); game.missions = missions;
+  missions.ask('firstOrbit'); await flush();
+  tick(missions, 21, true, game); await flush();
+  check('first-orbit question stays closed during held input', asked.length === 0);
+  tick(missions, 9, true, game); await flush();
+  check('first-orbit question opens at the bounded intro threshold', asked.length === 1);
+}
 
 // --- 3. questions never overlap ----------------------------------------------
 {

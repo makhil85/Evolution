@@ -364,7 +364,7 @@ export function createMissions(game) {
   async function ask(beat, my = gen) {
     const q = questionForBeat(beat);
     if (!q || my !== gen) return;
-    await untilQuiet({ intro: beat === 'wingsFolded' || beat === 'cabinFloat' });
+    await untilQuiet({ intro: beat === 'wingsFolded' || beat === 'cabinFloat' || beat === 'firstOrbit' });
     if (my !== gen) return;
     const res = await hud.askQuestion(personalise(q));
     if (my !== gen) return;

@@ -102,7 +102,7 @@ export function act1Steps(game) {
     {
       id: 'a1_arrive', act: 1,
       title: 'Above the sky',
-      objective: 'Listen to Mission Control.',
+      objective: 'The ship circles Earth on its own. Turn to look around.',
       async enter() {
         shipView.setWingsFolded(false, true);
         await hud.showDialogue([
@@ -114,7 +114,7 @@ export function act1Steps(game) {
         await wait(2600);
       },
       beat: 'wingsFolded',
-      after() { hud.toast(t('Wings folded. Thrusters online. Turn the ship to steer it.', 'Wings folded away! Now you can turn.'), { kind: 'good' }); },
+      after() { hud.toast(t('Watch for two sunrises as the ship circles Earth.', 'Look for two sunrises!'), { kind: 'good' }); },
     },
     {
       id: 'a1_float', act: 1,
@@ -141,7 +141,7 @@ export function act1Steps(game) {
       title: 'Your first orbits',
       // Two laps before the sunrise question (lead 2026-10-07: slow the
       // early questions down, let her enjoy the view first).
-      objective: t('Ride two laps round Earth. Don’t fire the engine. Just watch the sunrises.', 'Go around Earth two times. Don’t press Space. Just watch!'),
+      objective: t('The ship is flying itself around Earth. Turn to look around, and watch two laps of sunrises.', 'The ship flies itself! Turn to look around and watch two laps.'),
       markers: ['earth'],
       enter() { lapStart(); game.target = 'moon'; },
       check(ctx, states) { return lapped(states, 2); },
