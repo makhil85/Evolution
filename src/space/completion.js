@@ -10,6 +10,8 @@ export function markSaveComplete(game) {
     const save = JSON.parse(gameStorage().getItem(key) || '{}') || {};
     save.complete = true;
     save.stats = {
+      ...(save.stats || {}),
+      ...(game.stats || {}),
       timeMinutes: Math.round((game.ship?.t || 0) / 60),
       fuelSaved: Math.round((game.stats?.fuelSaved || 0) * 10) / 10,
       samples: (game.samples || []).length,
