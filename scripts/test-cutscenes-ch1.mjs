@@ -289,6 +289,9 @@ try {
     for (let i = 0; i < 30; i++) await fl.step();
     assert.equal(shownCaption(), 'Dawn over the sea.', 'the caption is up before the skip');
     await new Promise((r) => setTimeout(r, 1100));   // skips arm after a second
+    for (const fn of handlers.keydown || []) fn({ type: 'keydown', repeat: true, key: ' ', preventDefault() {}, stopPropagation() {} });
+    await frame(); await frame();
+    assert.ok(!fl.isDone(), 'holding a key keeps the film playing');
     for (const fn of handlers.keydown || []) fn({ type: 'keydown', key: ' ', preventDefault() {}, stopPropagation() {} });
     await frame(); await frame();
     assert.ok(fl.isDone(), 'the skip ended the film');

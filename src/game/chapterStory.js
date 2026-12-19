@@ -333,7 +333,7 @@ export function createChapterStory({ camera, chasePose, getAvatar, getPlayerPos,
         // Any key or click skips, once the first second has passed.
         let armed = false;
         setTimeout(() => { armed = true; }, 1000);
-        const onSkip = (e) => { if (!armed) return; e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); finish(); };
+        const onSkip = (e) => { if (!armed || (e.type === 'keydown' && e.repeat)) return; e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); finish(); };
         addEventListener('keydown', onSkip, true);
         addEventListener('pointerdown', onSkip, true);
 
@@ -442,8 +442,11 @@ export function createChapterStory({ camera, chasePose, getAvatar, getPlayerPos,
           };
           const onKey = (e) => {
             if (!card.isConnected || !card.classList.contains('is-on')) return;
-            if (e.key === 'Enter' && goBtn) { e.preventDefault(); e.stopPropagation(); done('next'); }
-            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done('stay'); }
+            if (e.key !== 'Enter' && e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.repeat) return;
+            done(e.key === 'Escape' || e.target === stayBtn || !goBtn ? 'stay' : 'next');
           };
           goBtn?.addEventListener('click', () => done('next'));
           stayBtn.addEventListener('click', () => done('stay'));
@@ -462,7 +465,7 @@ export function createChapterStory({ camera, chasePose, getAvatar, getPlayerPos,
       if (hint) document.body.appendChild(hint);
       let armed = false;
       setTimeout(() => { armed = true; }, 1000);
-      const skipFilm = (e) => { if (!armed || holder?.takesInput?.(e)) return; e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); endRun(); };
+      const skipFilm = (e) => { if (!armed || (e.type === 'keydown' && e.repeat) || holder?.takesInput?.(e)) return; e.stopPropagation(); if (e.type === 'keydown') e.preventDefault(); endRun(); };
       addEventListener('keydown', skipFilm, true);
       addEventListener('pointerdown', skipFilm, true);
       return (async () => {

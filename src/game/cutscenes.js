@@ -208,6 +208,7 @@ function cinematicOff(h) {
 /** Any key or click skips, but only after about a second (as in chapterStory). */
 function skipListener(onSkip) {
   const fn = (e) => {
+    if (e.type === 'keydown' && e.repeat) return;
     e.stopPropagation();
     if (e.type === 'keydown') e.preventDefault();
     onSkip();

@@ -136,7 +136,7 @@ export function waitForSkip(armAfterMs, onArm) {
   const promise = new Promise((r) => { resolveSkip = r; });
   const t = setTimeout(() => { armed = true; onArm?.(); }, armAfterMs);
   const onKey = (e) => {
-    if (!armed) return;
+    if (!armed || e.repeat) return;
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); resolveSkip(); }
   };
   const onClick = () => { if (armed) resolveSkip(); };

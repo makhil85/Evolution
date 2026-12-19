@@ -69,8 +69,8 @@ globalThis.removeEventListener = (type, fn) => {
 globalThis.requestAnimationFrame = () => 0;
 globalThis.innerWidth = 800;
 globalThis.innerHeight = 600;
-const pressKey = () => {
-  for (const l of [...listeners]) if (l.type === 'keydown') l.fn({ type: 'keydown', key: 'a', stopPropagation() {}, preventDefault() {} });
+const pressKey = (repeat = false) => {
+  for (const l of [...listeners]) if (l.type === 'keydown') l.fn({ type: 'keydown', key: 'a', repeat, stopPropagation() {}, preventDefault() {} });
 };
 
 let passed = 0;
@@ -313,6 +313,9 @@ await (async () => {
   await later();
   ok('a key in the first second does not skip', () => assert.ok(!settled));
   await new Promise((r) => setTimeout(r, 1050));
+  pressKey(true);
+  await later();
+  assert.ok(!order.includes('film-end'), 'holding a key keeps the story playing');
   pressKey();
   await later();
   await later();
@@ -339,6 +342,9 @@ await (async () => {
   });
   story.update(1 / 30);
   await new Promise((r) => setTimeout(r, 1050)); // skips arm after 1 s
+  pressKey(true);
+  await later();
+  assert.ok(!order.includes('film-end'), 'holding a key keeps the story playing');
   pressKey();
   await later();
   ok('ending: a key ends the film, and the complete card is still on its way', () => {

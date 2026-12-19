@@ -204,7 +204,7 @@ async function main() {
       };
       const cont = { shownAt: null, answeredAt: null };
       const contEl = () => created.slice(base).find((el) => el.className === 'c7-continue');
-      let contSince = null;
+      let contSince = null, held = false;
       let frames = 0;
       while (game.cinematic && frames < 60 * 150) {
         game.cinematic.apply(DT, camera, STATES);
@@ -218,6 +218,10 @@ async function main() {
         if (b && b.style.display !== 'none') {
           contSince ??= clock;
           cont.shownAt ??= clock;
+          if (!held && clock - contSince >= 0.25) {
+            held = true;
+            for (const h of handlers.filter((x) => x.type === 'keydown')) h.fn({ code: 'Space', repeat: true, preventDefault() {} });
+          }
           if (cont.answeredAt === null && clock - contSince >= 4) {
             if (answer === 'click') { cont.answeredAt = clock; for (const fn of b._listeners.click || []) fn({ stopPropagation() {} }); }
             else { cont.answeredAt = clock; for (const h of handlers.filter((x) => x.type === 'keydown')) h.fn({ code: 'Space', preventDefault() {} }); }
