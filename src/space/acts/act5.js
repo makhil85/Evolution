@@ -75,6 +75,7 @@ export function act5Steps(game) {
 
         markSaveComplete(game);
         await hud.showEnd({
+          nextChapter: 5,
           name: undefined, // showEnd falls back to heroName() itself
           route: ['Earth', 'Moon', 'Mars', 'Asteroid Belt', 'Ceres', 'Jupiter', 'Europa'],
           samples: game.samples,

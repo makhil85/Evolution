@@ -286,16 +286,21 @@ export function createOverlays(host) {
         creditLines.forEach((l) => credits.appendChild(el('div', null, l)));
         root.appendChild(credits);
 
-        const actions = el('div', 'sp-modal__actions');
-        const back = el('a', 'sp-btn sp-btn--ghost', 'Back to chapters');
+        const actions = el('div', 'sp-modal__actions sp-end__actions');
+        const back = el('a', data.nextChapter ? 'sp-btn sp-btn--ghost' : 'sp-btn', 'Back to chapters');
         back.href = keepUnlock('index.html');
         back.style.pointerEvents = 'auto';
         back.style.textDecoration = 'none';
         back.style.display = 'inline-block';
-        const again = el('button', 'sp-btn', 'Fly again');
+        const again = el('button', 'sp-btn sp-btn--ghost', 'Close results');
         again.type = 'button';
         again.addEventListener('click', () => { host.close(); resolve('again'); });
         actions.append(back, again);
+        if ([5, 6, 7].includes(data.nextChapter)) {
+          const next = el('a', 'sp-btn', `Chapter ${data.nextChapter} →`);
+          next.href = keepUnlock(`chapter${data.nextChapter}.html`); next.style.textDecoration = 'none'; next.style.pointerEvents = 'auto';
+          actions.append(next);
+        }
         root.appendChild(actions);
       }, { wide: true });
     });

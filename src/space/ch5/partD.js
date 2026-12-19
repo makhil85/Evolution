@@ -15,6 +15,7 @@ export function partDSteps(game) {
       async enter() {
         markSaveComplete(game);
         await hud.showEnd({
+          nextChapter: 6,
           eyebrow: t('Chapter 5 complete', 'Chapter 5 done!'),
           title: t('To the edge of the Sun’s family!', 'You reached the edge!'),
           note: t('To be continued in Chapter 6: back in the asteroid belt, we build a ship for the stars.', 'To be continued in Chapter 6: we build a ship for the stars!'),

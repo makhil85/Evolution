@@ -145,6 +145,7 @@ export function partESteps(game) {
         const f = loadRoute().flight;
         const r = routeById(loadRoute().plan?.route || 'sun');
         await hud.showEnd({
+          nextChapter: 7,
           eyebrow: t('Chapter 6 complete', 'Chapter 6 done!'),
           title: t('On our way to the stars!', 'Off to the stars!'),
           note: t(`To be continued... cruising at ${CRUISE_PERCENT}% of light speed towards another star.`, 'To be continued...'),
