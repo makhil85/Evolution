@@ -125,7 +125,7 @@ export class Hud {
     this._buildToasts();
 
     this._modalHost = createModalHost(this.root, { bus: this._pauseBus('card') });
-    this._question = createQuestionModal(this._modalHost);
+    this._question = createQuestionModal(this._modalHost, ok => this.bus.emit('graded', ok));
     this._overlays = createOverlays(this._modalHost);
     this.map = createMap(this.root, { bus: this._pauseBus('map') });
     // Always-on top-down inset (bottom-right); click it for the full map.

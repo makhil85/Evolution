@@ -288,6 +288,7 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   function onEvents(ev) {
     for (const e of ev) {
       debug.events.push(e.type);
+      game.bus?.emit('ring-sound', e);
       if (e.type === 'blast') {
         const rock = e.kind === 'rock';
         fx.burst(e.x, e.y, e.z, e.big ? 16 : 10, rock ? PART_COLOURS.rock : PART_COLOURS.ice);

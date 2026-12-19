@@ -219,36 +219,21 @@ const readyButtons = () => bodyChildren.filter((el) => el.className === 'sp-read
   check('asked once she has let go for QUIET_S', done && asked.length === 1, `asked ${asked.join(',')}`);
 }
 
-// --- 2b. introductory flight questions have a bounded, safe wait ---------
-{
-  const { game, asked } = makeGame({ soi: 'earth' });
-  const missions = createMissions(game); game.missions = missions;
-  missions.ask('wingsFolded');
-  await flush();
-  tick(missions, 21, true, game); await flush();
-  check('intro question stays closed during 21 s of held input', asked.length === 0);
-  tick(missions, 60, true, game, true); await flush();
-  check('paused time does not advance intro question wait', asked.length === 0);
-  tick(missions, 9, true, game); await flush();
-  check('intro question opens at 30 s even if input remains held', asked.length === 1);
-}
-{
-  const { game, asked } = makeGame({ soi: 'earth' });
-  const missions = createMissions(game); game.missions = missions;
-  missions.ask('cabinFloat');
-  await flush();
-  tick(missions, 21, true, game);
-  tick(missions, 1.1, false, game); await flush();
-  check('intro question opens after a brief stop after 21 s', asked.length === 1);
-}
-{
-  const { game, asked } = makeGame({ soi: 'earth' });
-  const missions = createMissions(game); game.missions = missions;
-  missions.ask('firstOrbit'); await flush();
-  tick(missions, 21, true, game); await flush();
-  check('first-orbit question stays closed during held input', asked.length === 0);
-  tick(missions, 9, true, game); await flush();
-  check('first-orbit question opens at the bounded intro threshold', asked.length === 1);
+// --- 2b. opening questions use fresh active time at every step ---------------
+for (const beat of ['wingsFolded', 'cabinFloat', 'firstOrbit']) {
+  for (const steering of [false, true]) {
+    const { game, asked } = makeGame({ soi: 'earth' });
+    const missions = createMissions(game); game.missions = missions;
+    tick(missions, 30, false, game); // earlier idle time must not skip practice
+    missions.ask(beat); await flush();
+    tick(missions, 7.8, steering, game); tick(missions, 60, steering, game, true);
+    await flush();
+    check(beat + ' waits for active flight', asked.length === 0);
+    tick(missions, 0.4, steering, game); await flush();
+    check(beat + ' allows a turn to finish', asked.length === (steering ? 0 : 1));
+    tick(missions, 2, steering, game); await flush();
+    check(beat + ' opens once by the deadline', asked.length === 1);
+  }
 }
 
 // --- 3. questions never overlap ----------------------------------------------

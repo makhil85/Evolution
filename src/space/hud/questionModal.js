@@ -54,7 +54,7 @@ function renderVisual(container, visual) {
 /** Tries per question (lead rule, all chapters). */
 export const MAX_TRIES = 2;
 
-export function createQuestionModal(host) {
+export function createQuestionModal(host, onGrade = () => {}) {
   /**
    * @param {object} question
    * @returns {Promise<{correct: boolean, attempts: number}>}
@@ -76,7 +76,7 @@ export function createQuestionModal(host) {
         // remain available for normal keyboard use.
         const introFlight = question.beat === 'wingsFolded' || question.beat === 'cabinFloat' || question.beat === 'firstOrbit';
         if (introFlight) root.addEventListener('keydown', (e) => {
-          if (e.repeat && ['Space', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
+          if (e.repeat && ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
             e.preventDefault(); e.stopPropagation();
           }
         }, true);
@@ -152,6 +152,7 @@ export function createQuestionModal(host) {
         function grade(graded, sourceButton) {
           if (answered || failed) return;
           const ok = checkAnswer(question, graded);
+          onGrade(ok);
           if (!ok) {
             attempts += 1;
             if (sourceButton) {

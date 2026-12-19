@@ -10,18 +10,21 @@
 // than an error.
 
 /** Master volume. Children's game, likely no headphones: keep it modest. */
+import { gameStorage } from '../gameStorage.js';
 const MASTER_GAIN = 0.32;
+const SOUND_KEY = 'evolution_sound';
 
 export class Audio {
   constructor() {
     this.ctx = null;
     this.master = null;
     this.enabled = true;
+    try { this.enabled = gameStorage()?.getItem(SOUND_KEY) !== 'off'; } catch { /* session only */ }
     this.lastFootstep = 0;
 
     // The first gesture unlocks playback. Once is enough.
     const unlock = () => {
-      this.ensure();
+      if (!this.enabled || !this.ensure()) return;
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
     };
@@ -36,9 +39,9 @@ export class Audio {
     }
     const Ctor = window.AudioContext || window.webkitAudioContext;
     if (!Ctor) return null;
-    this.ctx = new Ctor();
+    try { this.ctx = new Ctor(); } catch { return null; }
     this.master = this.ctx.createGain();
-    this.master.gain.value = MASTER_GAIN;
+    this.master.gain.value = this.enabled ? MASTER_GAIN : 0;
     this.master.connect(this.ctx.destination);
     return this.ctx;
   }
@@ -47,6 +50,17 @@ export class Audio {
   setEnabled(on) {
     this.enabled = on;
     if (this.master) this.master.gain.value = on ? MASTER_GAIN : 0;
+  }
+
+  ring({ type, kind }) {
+    if (!this.ready) return;
+    if (type === 'shot') this.tone(720, { dur: 0.10, gain: 0.12, sweepTo: 250 });
+    if (type === 'blast' && kind === 'ice') {
+      this.tone(988, { dur: 0.19, gain: 0.14 });
+      this.tone(1480, { dur: 0.15, gain: 0.09, at: 0.045 });
+    } else if (type === 'blast' || type === 'crack') {
+      this.tone(205, { type: 'triangle', dur: 0.16, gain: 0.21, sweepTo: 72 });
+    } else if (type === 'bump') this.wrong();
   }
 
   /** One shaped oscillator note. The building block for most of these. */
@@ -201,3 +215,30 @@ export class Audio {
 }
 
 export const audio = new Audio();
+
+// The same switch follows the player through all seven chapters.
+if (globalThis.document?.getElementById?.('rvBackToChapters')) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'rvSound';
+  button.style.cssText = 'position:fixed;top:8px;right:116px;z-index:99999;color:#effaff;background:#15161c;border:1px solid #51647d;border-radius:18px;padding:6px 10px;font:700 13px system-ui;cursor:pointer';
+  const refresh = () => {
+    button.textContent = audio.enabled ? 'Sound on' : 'Sound off';
+    button.setAttribute('aria-pressed', String(audio.enabled));
+  };
+  button.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.stopPropagation();
+      if (e.repeat) e.preventDefault();
+    }
+  });
+  button.addEventListener('click', () => {
+    audio.setEnabled(!audio.enabled);
+    if (audio.enabled && audio.ensure()) audio.tone(660, { gain: 0.13 });
+    try { gameStorage()?.setItem(SOUND_KEY, audio.enabled ? 'on' : 'off'); } catch { /* session only */ }
+    refresh();
+    button.blur();
+  });
+  refresh();
+  document.body.appendChild(button);
+}

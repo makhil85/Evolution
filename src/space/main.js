@@ -1,3 +1,4 @@
+import { audio } from '../game/audio.js';
 import { gameStorage } from '../gameStorage.js';
 // Chapter 4 - Voyage to Europa. The loop that joins the parts.
 //
@@ -122,6 +123,8 @@ fit();
 // --- world --------------------------------------------------------------------
 
 const bus = createBus();
+bus.on('graded', ok => ok ? audio.correct() : audio.wrong());
+bus.on('ring-sound', event => audio.ring(event));
 const bodies = createBodies({ scene, renderer, camera });
 const sky = createSky({ scene, renderer });
 const belt = createBelt({ scene, renderer });
@@ -1445,11 +1448,27 @@ let rewindClock = 0;
 let saveClock = 0;
 let last = performance.now();
 let warpState = { warpAllowed: true, reason: null };
+let tutorialAspect = 0;
+let practiceScale = 1;
+let practiceStep = null;
+let practiceBoost = 0;
+let practicePressed = false;
+let practiceShots = 0;
+let practiceTurn = false;
+let wasFiring = false;
+const practiceHint = document.createElement('div');
+practiceHint.className = 'sp-practice-hint';
+practiceHint.hidden = true;
+document.body.appendChild(practiceHint);
 
+// Keep physics substeps unchanged. Count foreground time separately so
+// slower rendering does not stretch a ten-second tutorial into a long wait.
+document.addEventListener('visibilitychange', () => { last = performance.now(); });
 function frame(now) {
-  const realDt = Math.min(0.1, (now - last) / 1000);
+  const elapsed = Math.max(0, (now - last) / 1000);
+  const realDt = Math.min(0.1, elapsed);
   last = now;
-  tick(realDt);
+  tick(realDt, true, Math.min(elapsed, 1));
   requestAnimationFrame(frame);
 }
 
@@ -1463,7 +1482,7 @@ function prof(name, t0) {
   e.total += d; e.n++;
 }
 
-function tick(realDt, render = true) {
+function tick(realDt, render = true, practiceDt = realDt) {
   // F / the button: everything stops where it is until she says carry on.
   freeze.update();
   // Real seconds played, for the end card (saved with the stats).
@@ -1506,7 +1525,37 @@ function tick(realDt, render = true) {
   const liveBurn = burnPlan && ship.t - (burnPlan.seenAt ?? -Infinity) < 0.5 ? burnPlan : null;
   // Space fires the main engine too (lead 2026-10-07), like W.
   const earlyEarthTutorial = !game.autopilot?.on && ['a1_arrive', 'a1_float', 'a1_orbit'].includes(game.missions?.step?.id);
-  const flyThrust = earlyEarthTutorial ? 0 : (input.fire && input.thrust >= 0 ? 1 : input.thrust);
+  const tutorialStep = earlyEarthTutorial ? game.missions.step.id : null;
+  const practicing = earlyEarthTutorial && !game.cinematic && ship.soi === 'earth';
+  const showHint = practicing && !paused;
+  if (practiceHint.hidden === showHint) practiceHint.hidden = !showHint;
+  if (practicing !== document.body.classList.contains('earth-practice')) document.body.classList.toggle('earth-practice', practicing);
+  const pressed = input.fire || input.thrust > 0;
+  if (tutorialStep !== practiceStep) {
+    const instruction = game.missions.step?.objective || '';
+    practiceHint.textContent = document.querySelector('.sp-hud.is-touch')
+      ? instruction.replace('Space', '▲') : instruction;
+    practiceStep = tutorialStep;
+    practiceBoost = practiceShots = 0;
+    practiceTurn = false;
+  }
+  if (!practicing || paused) practiceBoost = 0;
+  else if ((input.tapped || (pressed && !practicePressed)) && practiceShots < 2 && ship.fuel > 0) {
+    // Two small impulses per exercise. Holding Space never becomes a continuous burn.
+    practiceShots++;
+    practiceBoost = 0.27;
+    const v = relativeSpeed(game.states);
+    const along = v.vx * Math.cos(ship.angle) + v.vz * Math.sin(ship.angle);
+    practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Your rocket slows down.'
+      : along > 0.5 * v.speed ? 'Boost! Now turn around with the arrows.'
+        : 'Sideways push! Watch your path bend.';
+    if (practiceShots === 2) practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Now watch your speed.' : 'Two boosts done. Watch your path!';
+  } else if (input.turn && !practiceTurn && !pressed) {
+    practiceTurn = true;
+    if (practiceShots < 2) practiceHint.textContent = 'Turning changes your aim. Fire backward to brake!';
+  }
+  practicePressed = pressed;
+  const flyThrust = earlyEarthTutorial ? Number(practiceBoost > 0) : (input.fire && input.thrust >= 0 ? 1 : input.thrust);
   let wantThrust = flyThrust;
   if (liveBurn && game.mode.autoAim && !paused) {
     if (flyThrust > 0) liveBurn.latched = true;
@@ -1524,7 +1573,7 @@ function tick(realDt, render = true) {
   // the liftoff step (escape); a step with nothing to fly keeps her parked.
   if (ship.landedOn && thrust > 0 && !game.escapeStep
     && (game.landTarget === ship.landedOn || (!game.transferTarget && !game.captureTarget && !game.landTarget))) thrust = 0;
-  const physInput = { thrust, turn: input.turn, strafe: earlyEarthTutorial ? 0 : input.strafe, precision: input.precision, steady: input.steady };
+  const physInput = { thrust, turn: input.turn, strafe: earlyEarthTutorial ? 0 : input.strafe, precision: input.precision, steady: earlyEarthTutorial ? false : input.steady };
   // Gentle thrusters while capturing at a small moon: full thrust there
   // changes her speed by 4 u/s every second, and the whole "in orbit" range
   // is under 1 u/s wide (playtest, Europa). Landing keeps full thrust (she
@@ -1541,7 +1590,7 @@ function tick(realDt, render = true) {
   const landSteer = landSteerOn() && input.turn === 0;
   aimToggle.update();
   let aimHoldFlame = false; // Easy holds the engine while it swings round: show a small flame then
-  if ((game.mode.autoAim || landSteer) && !game.manualAim && game.warpIndex === 0 && (input.steady || xferSteer || landSteer) && aimAngle !== null && !ship.landedOn) {
+  if (!earlyEarthTutorial && (game.mode.autoAim || landSteer) && !game.manualAim && game.warpIndex === 0 && (input.steady || xferSteer || landSteer) && aimAngle !== null && !ship.landedOn) {
     // Easy mode: hold Space and the ship turns itself to where the step wants
     // it pointed. A damped P-controller on the heading error; the physics'
     // own "steady" damping is switched off so the two don't fight.
@@ -1601,10 +1650,14 @@ function tick(realDt, render = true) {
     const pathClear = !ship.landedOn && !!game.prediction && !game.prediction.impact;
     const _ts = performance.now();
     const paceDt = realDt * FLIGHT_PACE * (slowMoNow() ? SLOW_MO : 1);
+    if (practiceBoost > 0) physInput.burnBudget = { remaining: practiceBoost, aim: null };
     const res = stepWorld(ship, physInput, paceDt, WARP_LEVELS[game.warpIndex], { warpSafeRadii: WARP_SAFE_RADII * game.mode.warpSafeScale, safeBody, pathClear, target: game.target, autopilot: !!game.autopilot?.on, boost: !!game.warpBoost, cruise: OUTER });
     prof('step', _ts);
+    if (practiceBoost > 0) practiceBoost = Math.max(0, practiceBoost - res.dvUsed);
     if (burnPlan && physInput.burnBudget && res.dvUsed) burnPlan.delivered += res.dvUsed;
     game.firing = physInput.thrust > 0 && !ship.landedOn; // debug: lab/xferwatch.js
+    if (game.firing && !wasFiring && ship.fuel > 0 && !game.cinematic) audio.exhaust();
+    wasFiring = game.firing;
     warpState = res;
     if (!res.warpAllowed && game.warpIndex > 0) {
       game.warpIndex = 0;
@@ -1672,11 +1725,27 @@ function tick(realDt, render = true) {
   // Time warp: the camera holds its direction (her path and the planet
   // beside her both sweep round once per orbit in a second or two). The
   // autopilot's turns are followed gently. Both ease back afterwards.
+  const wide = practicing && flightCam.mode === 'chase';
+  if (wide && tutorialAspect !== camera.aspect) {
+    flightCam.frameEarthTutorial(camera.aspect);
+    tutorialAspect = camera.aspect;
+  } else if (!wide && tutorialAspect) {
+    if (flightCam.mode === 'chase') flightCam.resetZoom();
+    tutorialAspect = 0;
+  }
   flightCam.update({
+    earth: wide ? { x: states.earth.x - ship.x, z: states.earth.z - ship.z } : null,
     dt: realDt, yaw: shipView.group.rotation.y,
     hold: game.warpIndex > 0, follow: game.autopilot?.on ? 0.9 : 2.4,
     mouse: modalOpen ? { dx: 0, dy: 0, wheel: 0, dragging: false } : mouse,
   });
+  // Only the display model grows in overview. Physics remains in world units.
+  if (wide || practiceScale !== 1) {
+    const scale = Math.max(1, flightCam.distance * 0.085);
+    practiceScale = wide ? scale : !game.cinematic && flightCam.mode === 'chase'
+      ? Math.min(practiceScale, scale) : 1;
+    shipView.group.scale.setScalar(SHIP.flightScale * practiceScale);
+  }
   // Aboard, the chase view is of the starship. Before any cinematic takes over, so a
   // cutscene blends from it (not from her rocket's old view).
   if (game.aboardStarship) frameStarship(camera);
@@ -1708,7 +1777,7 @@ function tick(realDt, render = true) {
   }
 
   // Zoomed out, the ship is sub-pixel: an orange arrow keeps her findable.
-  shipBeacon.visible = flightCam.distance > 12 && !game.aboardStarship;
+  shipBeacon.visible = !wide && flightCam.distance > 12 && !game.aboardStarship;
   shipBeacon.scale.setScalar(flightCam.distance * 0.035);
   shipBeacon.rotation.y = shipView.group.rotation.y;
 
@@ -1779,7 +1848,7 @@ function tick(realDt, render = true) {
 
   prof('scene', _tb);
   const _tm = performance.now();
-  missions.update(realDt, states, paused);
+  missions.update(realDt, states, paused, practiceDt);
   prof('missions', _tm);
 
   // HUD.
@@ -1806,7 +1875,7 @@ function tick(realDt, render = true) {
     // Chapter 5's cruise runs faster than the top button says: show it.
     warp: OUTER && warpState.warp > WARP_LEVELS[game.warpIndex] ? warpState.warp : WARP_LEVELS[game.warpIndex],
     // The camera view button's name (instruments.js).
-    cameraMode: flightCam.mode,
+    cameraMode: wide ? 'earth' : flightCam.mode,
     autopilotOn: !!game.autopilot?.on,
     autopilotWarpMax: game.autopilotWarpMax,
     warpAllowed: warpState.warpAllowed,
@@ -1851,7 +1920,7 @@ function tick(realDt, render = true) {
   });
   prof('hud', _th);
   const _tk = performance.now();
-  buildMarkers(states);
+  if (wide) hud.setMarkers([]); else buildMarkers(states);
   prof('markers', _tk);
 
   const _tr = performance.now();

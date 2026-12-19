@@ -160,6 +160,7 @@ export function createMissions(game) {
   // pause runs), so each is a list entry, not one slot a second call would
   // overwrite (the first promise would then never settle).
   let calms = []; // [{ left, resolve }] calm pauses, counted down in game seconds
+  let sinceAnswer = Infinity; // unpaused flight time, independent of warp
   let quiet = 0; // seconds since she last steered, dragged the view or walked (see tickCalm)
   let quietWaits = []; // [{ resolve, since }] questions waiting for hands-off flying (or walking)
   const ready = { cancel: null }; // the Ready button's wait (readyToLeave), so a jump can take it down
@@ -263,7 +264,7 @@ export function createMissions(game) {
    *  asked as she walks waits for her to stop. Resolves true when quiet, false when a jump
    *  gave the wait up. */
   function untilQuiet({ intro = false } = {}) {
-    if (game.activeScene ? isIdle(IDLE_MS) : quiet >= QUIET_S) return Promise.resolve(true);
+    if (!intro && (game.activeScene ? isIdle(IDLE_MS) : quiet >= QUIET_S)) return Promise.resolve(true);
     return new Promise((resolve) => { quietWaits.push({ resolve, since: performance.now(), activeSec: 0, intro }); });
   }
 
@@ -364,25 +365,35 @@ export function createMissions(game) {
   async function ask(beat, my = gen) {
     const q = questionForBeat(beat);
     if (!q || my !== gen) return;
-    await untilQuiet({ intro: beat === 'wingsFolded' || beat === 'cabinFloat' || beat === 'firstOrbit' });
+    const intro = ['wingsFolded', 'cabinFloat', 'firstOrbit'].includes(beat);
+    // Chapter 4 bonus questions need room after the last answer, too.
+    if (!OUTER && !game.activeScene && !intro && sinceAnswer < 7) {
+      await calmFor(7 - sinceAnswer);
+      if (my !== gen) return;
+    }
+    await untilQuiet({ intro });
     if (my !== gen) return;
     const res = await hud.askQuestion(personalise(q));
     if (my !== gen) return;
+    sinceAnswer = 0;
     if (res.correct) {
       answered.add(q.id);
       deferred.delete(q.id);
       if (q.reward?.resources) {
         for (const [k, v] of Object.entries(q.reward.resources)) game.resources[k] = (game.resources[k] || 0) + v;
       }
-      if (q.doneMessage) hud.toast(personalise(q).doneMessage, { kind: 'good', ms: 4500 });
+      // The next practice prompt already teaches this. A second read-pause
+      // here would freeze the rocket mid-turn for up to ten more seconds.
+      if (!intro && q.doneMessage) hud.toast(personalise(q).doneMessage, { kind: 'good', ms: 4500 });
     } else {
       deferred.add(q.id);
       hud.toast('No problem. Mission Control will ask you again later.', { kind: 'info', ms: 3000 });
     }
   }
 
-  async function askDeferred(my = gen) {
-    for (const id of [...deferred]) {
+  async function askDeferred(my = gen, pending = deferred) {
+    for (const id of [...pending]) {
+      if (!deferred.has(id)) continue;
       if (my !== gen) return;
       const q = getSpaceQuestion(id);
       if (q) await ask(q.beat, my);
@@ -455,6 +466,7 @@ export function createMissions(game) {
     try {
       // A task done in the world (a step with a check: an orbit, a landing, a
       // puzzle): tick it off, then a calm moment before any question.
+      const priorDeferred = new Set(deferred);
       const hasQuestion = !!(step.beat || step.bonusBeats?.length);
       if (step.check && hasQuestion) {
         showStep(true);
@@ -470,7 +482,11 @@ export function createMissions(game) {
       }
       await step.after?.(game);
       if (my !== gen) return;
-      if (deferred.size) { await askDeferred(my); if (my !== gen) return; }
+      if (deferred.size) {
+        // A newly deferred card waits for the next step instead of reopening immediately.
+        await askDeferred(my, OUTER || index === steps.length - 1 ? deferred : priorDeferred);
+        if (my !== gen) return;
+      }
     } catch (e) {
       console.error('mission complete', step.id, e);
     }
@@ -528,18 +544,23 @@ export function createMissions(game) {
     /** True once she has got past the very first step (so the opening has been seen). */
     hasProgress() { return index > 0; },
     /** Count down a calm pause (also called while a walk scene runs). */
-    tickCalm(dt, paused) {
+    tickCalm(dt, paused, practiceDt = dt) {
       // Not quiet while she steers, drags the view (mouse) or presses any key (readGate's clock).
+      const practiceTime = globalThis.document?.hidden ? 0 : practiceDt;
+      if (!paused) sinceAnswer += dt;
       if (!paused) quiet = (game.kidSteering || idleMs() < HANDS_ON_MS) ? 0 : quiet + dt;
       if (quietWaits.length) {
-        if (!paused) quietWaits.forEach((w) => { w.activeSec += dt; });
+        if (!paused) quietWaits.forEach((w) => { w.activeSec += w.intro ? practiceTime : dt; });
         // On foot: she has stopped walking for IDLE_MS, or, after WALK_WAIT_CAP_MS, at the
         // first short natural stop (the HUD's rule for words, critic 2026-10-09).
         const now = performance.now();
-        const ready = (w) => (game.activeScene
+        // Never borrow quiet time from the previous film or card. Give a
+        // pilot eight seconds to play, plus up to two to finish a turn.
+        const ready = (w) => w.intro
+          ? !paused && w.activeSec >= 8 && (quiet >= 0.65 || w.activeSec >= 10)
+          : (game.activeScene
           ? isIdle(IDLE_MS) || (now - w.since >= WALK_WAIT_CAP_MS && isIdle(NATURAL_STOP_MS))
-          : quiet >= QUIET_S || (!paused && w.intro && w.activeSec >= 30) ||
-            (!paused && w.intro && w.activeSec >= 20 && quiet >= NATURAL_STOP_MS / 1000));
+          : quiet >= QUIET_S);
         const rs = quietWaits.filter(ready);
         if (rs.length) {
           quietWaits = quietWaits.filter((w) => !rs.includes(w));
@@ -554,8 +575,8 @@ export function createMissions(game) {
         if (c.left <= 0) { calms.splice(i, 1); c.resolve(); }
       }
     },
-    update(dt, states, paused) {
-      this.tickCalm(dt, paused);
+    update(dt, states, paused, practiceDt = dt) {
+      this.tickCalm(dt, paused, practiceDt);
       if (paused || busy || !entered) return;
       stepTime += dt;
       const step = steps[index];
@@ -578,6 +599,7 @@ export function createMissions(game) {
       // held the card queue, so the new step's dialogue waited behind it for good.
       // The jump abandons the queue and the old step's flow (gen), then starts.
       gen++;
+      sinceAnswer = Infinity;
       busy = false;
       resetModalTurns();
       dropOldFlow();

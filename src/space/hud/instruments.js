@@ -39,6 +39,7 @@ function buildBar(toneFn) {
 
 /** The camera's view names (camera.js modes), as the button says them. */
 const VIEW_NAMES = {
+  earth: () => 'Earth orbit',
   chase: () => t('Behind the ship', 'Behind her'),
   orbit: () => t('Free look', 'Look round'),
   top: () => t('Top view', 'From above'),
@@ -324,7 +325,7 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
 
     // Speed -----------------------------------------------------------
     if (changed('speed', state.speed) || changed('speedRel', state.speedRelativeTo)) {
-      speedNum.textContent = fmtNum(state.speed, state.speed < 10 ? 1 : 0);
+      speedNum.textContent = fmtNum(state.speed, state.cameraMode === 'earth' || state.speed < 10 ? 1 : 0);
       speedRel.textContent = state.speedRelativeTo ? `${t('relative to', 'compared with')} ${bodyLabel(state.speedRelativeTo)}` : t('relative to the Sun', 'compared with the Sun');
     }
     if (changed('alt', state.altitude)) {

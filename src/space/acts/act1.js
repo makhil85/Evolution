@@ -102,7 +102,7 @@ export function act1Steps(game) {
     {
       id: 'a1_arrive', act: 1,
       title: 'Above the sky',
-      objective: 'We circle Earth automatically. Turn to look around!',
+      objective: t('Tap Space to fire. Turn with the arrows!', 'Tap Space. Turn with the arrows!'),
       async enter() {
         shipView.setWingsFolded(false, true);
         await hud.showDialogue([
@@ -114,12 +114,11 @@ export function act1Steps(game) {
         await wait(2600);
       },
       beat: 'wingsFolded',
-      after() { hud.toast(t('Watch for two sunrises as the ship circles Earth.', 'Look for two sunrises!'), { kind: 'good' }); },
     },
     {
       id: 'a1_float', act: 1,
       title: 'Floating',
-      objective: t('Everything in the cabin is floating...', 'Everything is floating!'),
+      objective: t('Try turning. Which way do you keep moving?', 'Turn. Can you see your path?'),
       async enter(ctx) {
         // The zero-g moment, staged in her real cockpit (cinematics.js): she
         // floats up out of her seat with a pencil, a notebook and a water drop
@@ -138,13 +137,11 @@ export function act1Steps(game) {
     },
     {
       id: 'a1_orbit', act: 1,
-      title: 'Your first orbits',
-      // Two laps before the sunrise question (lead 2026-10-07: slow the
-      // early questions down, let her enjoy the view first).
-      objective: t('The ship circles Earth automatically. Look for two sunrises in two laps.', 'Watch two sunrises as we circle Earth twice!'),
+      title: 'Turn and brake',
+      objective: t('Turn against your path. Tap Space to slow down!', 'Turn around. Tap Space to slow down!'),
       markers: ['earth'],
-      enter() { lapStart(); game.target = 'moon'; },
-      check(ctx, states) { return lapped(states, 2); },
+      // The question timer supplies the practice window. No lap gate.
+      enter() { game.target = 'moon'; },
       beat: 'firstOrbit',
     },
     {

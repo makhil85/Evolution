@@ -17,7 +17,7 @@
 // look-around that eases back after a moment, so a child who drags and lets go
 // isn't left flying backwards.
 import * as THREE from 'three';
-import { CHASE_CAMERA } from './contracts.js';
+import { BODIES, CHASE_CAMERA } from './contracts.js';
 
 const MODES = ['chase', 'orbit', 'top'];
 const RECENTRE_AFTER = 1.6;   // seconds of no dragging before chase eases back
@@ -76,6 +76,14 @@ export function createFlightCamera({ camera, baseFov }) {
       if (instant) distance = targetDistance;
     },
     resetZoom() { targetDistance = CHASE_LEN; },
+    // Frame both the globe and the 1.6-radius practice orbit. Leave space
+    // for the rocket and the mission bar, even in portrait orientation.
+    frameEarthTutorial(aspect) {
+      const halfFov = THREE.MathUtils.degToRad(baseFov * 0.5);
+      const width = Math.max(0.25, Math.min(1, aspect));
+      targetDistance = BODIES.earth.radius * 2.15 / (Math.tan(halfFov) * width);
+      distance = targetDistance;
+    },
     /** Slingshot exit, big burns: a brief widening of the view. */
     kick(fovDelta = 8) { fovKick = Math.max(fovKick, fovDelta); },
     shake(amount = 0.15) { shake = Math.max(shake, amount); },
@@ -90,7 +98,7 @@ export function createFlightCamera({ camera, baseFov }) {
      * The chase view stays straight behind her (lead, 2026-10-06); it no
      * longer turns toward a nearby planet by itself.
      */
-    update({ dt, yaw, mouse, hold = false, follow = 2.4 }) {
+    update({ dt, yaw, mouse, earth = null, hold = false, follow = 2.4 }) {
       if (mouse.wheel) {
         targetDistance = THREE.MathUtils.clamp(targetDistance * Math.exp(mouse.wheel * 0.0012), MIN_DIST, MAX_DIST);
       }
@@ -135,7 +143,19 @@ export function createFlightCamera({ camera, baseFov }) {
         tmpLook.set(0, 0, 0);
       }
 
-      look.lerp(tmpLook, 1 - Math.exp(-dt * 10));
+      // Stable map orientation shows the difference between nose and path.
+      // Mouse drag and wheel still allow a closer look.
+      if (earth && mode === 'chase') {
+        const pitch = THREE.MathUtils.clamp(1.27 + pitchOffset, 0.65, 1.55);
+        tmpLook.set(earth.x, 0, earth.z);
+        tmpPos.set(Math.sin(yawOffset) * Math.cos(pitch), Math.sin(pitch),
+          Math.cos(yawOffset) * Math.cos(pitch)).multiplyScalar(distance).add(tmpLook);
+        look.copy(tmpLook);
+      } else {
+        // A globe-centred look point is many ship lengths from the origin.
+        // Bring it back inside the chase distance as we leave the overview.
+        look.clampLength(0, distance * 0.65).lerp(tmpLook, 1 - Math.exp(-dt * 10));
+      }
       camera.position.copy(tmpPos);
       if (shake > 0.0005) {
         // A smooth sway by time, not per-frame noise: it looks the same at any frame rate. Three slow sines per

@@ -33,7 +33,9 @@ export function createControls({ bus, element }) {
   }
 
   /** The one-shot action a key fires when it goes down (not while held). */
+  let tapped = false;
   function oneShot(k) {
+    if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') tapped = true;
     if (k === 'Digit1' || k === 'Digit2' || k === 'Digit3' || k === 'Digit4') {
       bus.emit('warp-request', Number(k.slice(5)) - 1);
     } else if (k === 'KeyE') {
@@ -60,6 +62,7 @@ export function createControls({ bus, element }) {
 
   function onBlur() {
     // Alt-tab with W held would otherwise leave the engine on forever.
+    tapped = false;
     down.clear();
     if (pointer !== null) endDrag(pointer);
     mouse.dx = mouse.dy = mouse.wheel = 0;
@@ -132,6 +135,8 @@ export function createControls({ bus, element }) {
       // Lead 2026-10-07: Space fires the engine (easier for a child than W;
       // W still works). It still steadies the spin and, on foot, jumps; Q
       // steadies without firing.
+      input.tapped = on && tapped;
+      tapped = false;
       input.fire = on && down.has('Space');
       input.steady = on && (down.has('Space') || down.has('KeyQ'));
       input.thrust = (fwd ? 1 : 0) - (back ? 1 : 0);
