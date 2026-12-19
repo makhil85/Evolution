@@ -15,7 +15,7 @@
 //     a girl of about nine, not a mascot.
 //   - A face drawn in thin layers that wrap the sculpted skull: almond eyes
 //     with iris, pupil, catchlights, lids, a lash line and a crease; tapered,
-//     arched brows; a shaped nose; lips with a cupid's bow; a soft blush.
+//     arched brows; a tiny nose; a curved smile; a soft blush.
 //   - Hair made of tapered strands laid over a scalp shell, so every style
 //     reads as hair rather than as a helmet.
 //   - A wardrobe: lab coat, school uniform, summer dress, flight suit, hoodie,
@@ -28,7 +28,7 @@
 // still build: every old id is still here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createBones, boneIndex } from './rig.js';
+import { createBones, boneIndex, bodyY } from './rig.js';
 import { sampleAllClips, toThreeClip } from './clips.js';
 import { HERO_KIND } from '../launcher/hero.js';
 
@@ -40,7 +40,7 @@ const TAU = Math.PI * 2;
  */
 export const OPTIONS = {
   // Girl or boy (lead 2026-10-05): the first choice. A boy starts from
-  // BOY_LOOK below and gets a plainer eye line and lips; every other option
+  // BOY_LOOK below and gets a plainer eye line; every other option
   // stays open to both.
   hero: {
     label: 'Girl or boy',
@@ -317,11 +317,11 @@ const HEAD_SY = 1.26;
 const HEAD_Y = 1.352;
 
 const HEAD_WIDTH = [
-  [-1.00, 0.14], [-0.90, 0.27], [-0.76, 0.43], [-0.56, 0.62], [-0.35, 0.78],
+  [-1.00, 0.14], [-0.90, 0.34], [-0.76, 0.54], [-0.56, 0.73], [-0.35, 0.85],
   [-0.12, 0.90], [0.15, 0.95], [0.45, 0.92], [0.72, 0.79], [1.00, 0.32],
 ];
 const HEAD_FRONT = [
-  [-1.00, 0.26], [-0.90, 0.48], [-0.76, 0.66], [-0.56, 0.80], [-0.35, 0.88],
+  [-1.00, 0.26], [-0.90, 0.56], [-0.76, 0.72], [-0.56, 0.84], [-0.35, 0.90],
   [-0.12, 0.93], [0.15, 0.93], [0.45, 0.90], [0.72, 0.77], [1.00, 0.30],
 ];
 const HEAD_BACK = [
@@ -333,7 +333,7 @@ const HEAD_SQUARE = [
   [-0.05, 0.10], [0.30, 0.05], [1.00, 0.00],
 ];
 
-/** Piecewise-linear lookup, smoothstepped so the profile has no visible kink. */
+/** Shared tangents keep the cheek and chin profile smooth across samples. */
 function curveAt(table, u) {
   if (u <= table[0][0]) return table[0][1];
   const last = table[table.length - 1];
@@ -343,7 +343,11 @@ function curveAt(table, u) {
     if (u <= u1) {
       const [u0, v0] = table[i - 1];
       const t = (u - u0) / (u1 - u0);
-      return v0 + (v1 - v0) * (t * t * (3 - 2 * t));
+      const [ua, va] = table[Math.max(0, i - 2)];
+      const [ub, vb] = table[Math.min(table.length - 1, i + 1)];
+      const a = (v1 - va) * (u1 - u0) / (u1 - ua);
+      const b = (vb - v0) * (u1 - u0) / (ub - u0);
+      return v0 + t * (a + t * (3 * (v1 - v0) - 2 * a - b + t * (a + b - 2 * (v1 - v0))));
     }
   }
   return last[1];
@@ -586,9 +590,7 @@ function rampY(stops) {
  * Build the figure. Returns one merged geometry with vertex colours and skin
  * weights, in model units (about 1.5 tall; callers normalise the height).
  *
- * Bone rest positions (rig.js): hips 0.62, spine 0.78, chest 0.98, neck 1.15,
- * head 1.30; shoulders (+-0.175, 1.10), elbows 0.89, wrists 0.70; hips
- * (+-0.085, 0.60), knees 0.30, ankles 0.045. The body is built round them.
+ * Joint centres and mesh share the same height map after skinning weights are assigned.
  *
  * @param {Record<string,string>} choices  ids from OPTIONS; missing keys default
  */
@@ -740,8 +742,8 @@ export function buildGirlGeometry(choices = {}) {
    * zip, a bib. Drawn as its own thin layer (not vertex colours), so its
    * edges are crisp lines rather than a staircase across the body's faces.
    */
-  const torsoPanel = (pts, color, push = 0.0024) => {
-    const g = subdivide(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([px, py]) => new THREE.Vector2(px, py))), 2), 4);
+  const torsoPanel = (pts, color, push = 0.0024, levels = 4) => {
+    const g = subdivide(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([px, py]) => new THREE.Vector2(px, py))), 2), levels);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -836,6 +838,20 @@ export function buildGirlGeometry(choices = {}) {
 
   // --- garments with their own shape ------------------------------------------
   const hipsW = 'hips';
+  // Small sunburst patch on the two starting outfits.
+  if (o === 'labcoat' || o === 'hoodie') {
+    const y = o === 'labcoat' ? 0.875 : 0.935;
+    const x = o === 'labcoat' ? -0.038 : 0;
+    const r = o === 'labcoat' ? 0.028 : 0.043;
+    const patch = (n, inner) => Array.from({ length: n }, (_, i) => {
+      const a = TAU * i / n;
+      const size = r * (i % 2 ? inner : 1);
+      return [x + size * Math.sin(a), y + size * Math.cos(a)];
+    });
+    torsoPanel(patch(12, 1), 0x103c69, 0.003, 2);
+    torsoPanel(patch(8, 0.32), 0xffc447, 0.0045, 2);
+  }
+
   /** A skirt or coat tail hanging from the hips. */
   const hang = (profile, color, { segs = 56, open = 0, radial = null, sz = 0.84, inner = null, rows = 14 } = {}) => {
     const opts = { sz, radial, phiStart: open, phiLength: TAU - open * 2, rows };
@@ -854,9 +870,9 @@ export function buildGirlGeometry(choices = {}) {
 
   if (o === 'labcoat') {
     // The coat's tails, open at the front, with pockets and lapels.
-    hang([[0.143, 0.672], [0.150, 0.60], [0.164, 0.50], [0.178, 0.40]], cloth, { open: 0.32, sz: 0.82 });
+    hang([[0.143, 0.672], [0.150, 0.60], [0.164, 0.55], [0.175, 0.46]], cloth, { open: 0.32, sz: 0.82 });
     for (const side of [-1, 1]) {
-      add(roundedBox(0.05, 0.045, 0.01, 0.004), shade(cloth, 0.93), side * 0.098, 0.53, 0.133, { y: side * -0.55 }, hipsW);
+      add(roundedBox(0.05, 0.045, 0.01, 0.004), shade(cloth, 0.93), side * 0.098, 0.555, 0.133, { y: side * -0.55 }, hipsW);
       add(new THREE.BoxGeometry(0.014, 0.19, 0.006), shade(cloth, 0.92),
         side * 0.036, 1.03, 0.095, { z: side * 0.33 }, 'chest');
     }
@@ -960,10 +976,10 @@ export function buildGirlGeometry(choices = {}) {
   const headY = HEAD_Y;
   // The cheeks are warmer than the rest of the face: painted into the skull's
   // own vertices as a soft falloff, which never shows an edge.
-  const BLUSH_C = mix(skin, 0xf07a86, BOY ? 0.08 : 0.2);
+  const BLUSH_C = mix(skin, 0xff6f76, BOY ? 0.33 : 0.43);
   const headSkin = (x, y, z) => {
     if (z < 0) return skin;
-    const d = Math.min(...[-1, 1].map((sd) => Math.hypot((x - sd * 0.058) / 0.024, (y - headY + 0.036) / 0.016)));
+    const d = Math.min(...[-1, 1].map((sd) => Math.hypot((x - sd * 0.062) / 0.033, (y - headY + 0.041) / 0.021)));
     return d < 1 ? mix(skin, BLUSH_C, smooth(1 - d)) : skin;
   };
   add(sculptHead(new THREE.SphereGeometry(HEAD_R, 48, 36), 1, HEAD_SY), headSkin, 0, headY, 0, null, 'head');
@@ -983,7 +999,9 @@ export function buildGirlGeometry(choices = {}) {
   const decal = (pts, color, push, opts = {}) => asLayer(() => decalRaw(pts, color, push, opts));
   const decalRaw = (pts, color, push, { bulge = 0, cx = 0, cy = 0, rx = 1 } = {}) => {
     const shape = new THREE.Shape(pts.map(([px, py]) => new THREE.Vector2(px, py)));
-    const g = new THREE.ShapeGeometry(shape, 1);
+    // Sample across the eye, too. Perimeter-only triangles cut through the cheek.
+    const plane = new THREE.ShapeGeometry(shape, 1);
+    const g = bulge ? subdivide(plane, rx >= 0.018 ? 2 : 1) : plane;
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const px = pos.getX(i);
@@ -1025,10 +1043,8 @@ export function buildGirlGeometry(choices = {}) {
 
   const EYE_X = 0.046;
   const EYE_Y = -0.010;
-  const EYE_W = 0.0225;   // half-width of the opening
-  const EYE_H = 0.014;   // half-height of the opening at its tallest
-  const LIP = mix(skin, 0xc4474f, BOY ? 0.24 : 0.5);
-  const LIP_DARK = mix(skin, 0x6b2228, 0.55);
+  const EYE_W = 0.030;   // half-width of the opening
+  const EYE_H = 0.022;   // half-height of the opening at its tallest
   const LASH = mix(hair, 0x120b08, 0.7);
   const BROW = mix(hair, 0x1a120d, 0.25);
 
@@ -1044,25 +1060,26 @@ export function buildGirlGeometry(choices = {}) {
     };
     const lower = (t) => {
       const x = ex + side * (-EYE_W + 2 * EYE_W * t);
-      return [x, EYE_Y + 0.0018 * t - EYE_H * 0.62 * Math.pow(Math.sin(Math.PI * t), 1.1)];
+      return [x, EYE_Y + 0.0018 * t - EYE_H * 0.74 * Math.pow(Math.sin(Math.PI * t), 1.1)];
     };
     const opening = [];
     for (let i = 0; i <= 16; i++) opening.push(upper(i / 16));
     for (let i = 15; i >= 1; i--) opening.push(lower(i / 16));
 
     // Sclera, slightly domed like an eyeball.
-    decal(opening, 0xf3eeea, 0.0010, { bulge: 0.0016, cx: ex, cy: EYE_Y, rx: EYE_W });
+    decal(opening, 0xfffcfa, 0.0015, { bulge: 0.0016, cx: ex, cy: EYE_Y, rx: EYE_W });
     // Iris with a darker rim and lighter centre, pupil, two catchlights.
-    const irisC = [ex + side * 0.0012, EYE_Y + 0.0012];
-    const IR = 0.0115;
+    const irisC = [ex - side * 0.0010, EYE_Y + 0.0022];
+    const IR = 0.018;
     const irisColor = (x, y) => {
       const d = Math.hypot(x - irisC[0], y - (headY + irisC[1])) / IR;
-      return d > 0.82 ? shade(iris, 0.55) : mix(iris, shade(iris, 1.35), Math.max(0, 0.55 - d) * 1.2);
+      const lower = (headY + irisC[1] - y) / IR;
+      return d > 0.84 ? shade(iris, 0.36) : mix(iris, 0xffbb58, Math.max(0, lower) * 0.67);
     };
-    decal(ellipsePts(irisC[0], irisC[1], IR, IR, 22), irisColor, 0.0024, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
-    decal(ellipsePts(irisC[0], irisC[1], 0.0056, 0.0056, 14), 0x0c0908, 0.0030, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
-    decal(ellipsePts(irisC[0] - side * 0.0028, irisC[1] + 0.0032, 0.0024, 0.0024, 10), 0xffffff, 0.0036, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
-    decal(ellipsePts(irisC[0] + side * 0.0026, irisC[1] - 0.0028, 0.0008, 0.0008, 8), 0xf2f2f2, 0.0036, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
+    decal(ellipsePts(irisC[0], irisC[1], IR, IR, 22), irisColor, 0.0037, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
+    decal(ellipsePts(irisC[0], irisC[1], 0.0105, 0.0125, 20), 0x170f23, 0.0044, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
+    decal(ellipsePts(irisC[0] - 0.006, irisC[1] + 0.0075, 0.0046, 0.0046, 14), 0xffffff, 0.0055, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
+    decal(ellipsePts(irisC[0] + 0.006, irisC[1] - 0.006, 0.0019, 0.0019, 10), 0xf2f2f2, 0.0055, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
 
     // Lids: skin bands above and below the opening that trim the iris where
     // it runs past the lid line, as a real lid covers the top of the iris.
@@ -1082,7 +1099,7 @@ export function buildGirlGeometry(choices = {}) {
       const [px, py] = upper(1);
       const k = (t - 0.92) / 0.08;
       return [px + side * 0.004 * k, py + 0.0026 * k];
-    }, (t) => 0.0011 + (BOY ? 0.0012 : 0.0026) * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.1)) * (0.5 + t)), LASH, 0.0046);
+    }, (t) => 0.0016 + (BOY ? 0.0024 : 0.0040) * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.1)) * (0.5 + t)), LASH, 0.0046);
     for (let i = 0; i < (BOY ? 0 : 4); i++) {
       const t = 0.55 + i * 0.12;
       const [px, py] = upper(t);
@@ -1096,88 +1113,29 @@ export function buildGirlGeometry(choices = {}) {
       shade(skin, 0.83), 0.0041);
 
     // Brows: tapered, arched, a clear gap between them.
-    const brow = (t) => [side * (0.016 + 0.046 * t), EYE_Y + 0.024 + 0.0075 * Math.sin(Math.PI * Math.min(1, t * 0.82 + 0.05)) - 0.0035 * t];
+    const brow = (t) => [side * (0.016 + 0.046 * t), EYE_Y + 0.032 + 0.0075 * Math.sin(Math.PI * Math.min(1, t * 0.82 + 0.05)) - 0.0035 * t];
     decal(bandPts(brow, (t) => 0.0056 * (1 - t) + 0.0016), BROW, 0.0018);
 
   }
 
-  // Nose: a height field laid over the face. At its edge it is flush with the
-  // skin, so it grows out of the face instead of being stuck on: a soft
-  // bridge, a rounded tip, two small wings, and nostrils painted underneath.
-  {
-    const NX = 0.026;
-    const NY0 = -0.062;
-    const NY1 = 0.004;
-    const g = new THREE.PlaneGeometry(NX * 2, NY1 - NY0, 36, 48);
-    const pos = g.attributes.position;
-    const gauss = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
-    const height = (x, y) => {
-      const t = Math.max(0, Math.min(1, (EYE_Y + 0.004 - y) / 0.04));   // 0 at the brow line, 1 at the tip
-      const bridge = (0.0016 + 0.0062 * t * t) * Math.exp(-((x / (0.0045 + 0.0024 * t)) ** 2)) * smooth((EYE_Y + 0.008 - y) / 0.012);
-      const tip = 0.0085 * gauss(x, y, 0, EYE_Y - 0.037, 0.0078, 0.0066);
-      const wings = 0.0046 * (gauss(x, y, 0.0102, EYE_Y - 0.0405, 0.0046, 0.0040) + gauss(x, y, -0.0102, EYE_Y - 0.0405, 0.0046, 0.0040));
-      const under = y < EYE_Y - 0.041 ? Math.max(0, 1 - (EYE_Y - 0.041 - y) / 0.006) : 1;   // tuck in under the tip
-      const edge = smooth(Math.min(1, (NX - Math.abs(x)) / 0.006)) * smooth(Math.min(1, (y - NY0) / 0.006)) * smooth(Math.min(1, (NY1 - y) / 0.008));
-      return Math.max(bridge * (y > EYE_Y - 0.038 ? 1 : under), tip * under, wings * under) * edge;
-    };
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i) + (NY0 + NY1) / 2;
-      pos.setXYZ(i, x, headY + y, faceZ(x, y) - 0.0014 + height(x, y) * 1.15);
+  // A tiny nose and a curved, open smile stay readable at village scale.
+  decal(bandPts(t => [0.009 * (t - 0.5), -0.048 + 0.002 * t * t],
+    t => 0.002 * Math.sin(Math.PI * t)), shade(skin, 0.62), 0.0018);
+  const smile = (width, top, bottom, color, push) => {
+    const pts = [];
+    for (let i = 0; i <= 24; ++i) {
+      const t = i / 12 - 1;
+      pts.push([width * t, -0.068 - top * (1 - t * t)]);
     }
-    const NOSTRIL = shade(skin, 0.7);
-    const noseColor = (x, y) => {
-      const dy = y - headY;
-      for (const sd of [-1, 1]) {
-        if ((((x - sd * 0.0064) / 0.0021) ** 2 + ((dy - (EYE_Y - 0.0442)) / 0.0010) ** 2) < 1) return NOSTRIL;
-      }
-      return skin;
-    };
-    asLayer(() => add(g, noseColor, 0, 0, 0, null, 'head'));
-  }
-
-  // A soft shadow under the nose, where the philtrum starts.
-
-  // Lips: an upper lip with a cupid's bow, a fuller lower lip, the line
-  // between, and a small highlight.
-  const MOUTH_Y = -0.077;
-  const MW = 0.021;
-  // A slight smile: every lip edge lifts toward the corners (a parabola, so
-  // the middle stays put and the corners turn up). Kept small - a gentle,
-  // friendly look, not a grin.
-  const SMILE = 0.0065;
-  const lift = (x) => SMILE * (x / MW) ** 2;
-  const smiled = (pts) => pts.map(([px, py]) => [px, py + lift(px)]);
-  const upperLip = [];
-  for (let i = 0; i <= 20; i++) {
-    const t = (i / 20) * 2 - 1;                 // -1 .. 1 across
-    const bow = 0.0042 - 0.0018 * Math.exp(-(t * t) / 0.02) + 0.0008 * Math.exp(-((Math.abs(t) - 0.32) ** 2) / 0.02);
-    upperLip.push([t * MW, MOUTH_Y + bow * (1 - t * t) ** 0.55]);
-  }
-  for (let i = 20; i >= 0; i--) {
-    const t = (i / 20) * 2 - 1;
-    upperLip.push([t * MW * 0.98, MOUTH_Y - 0.0006 * (1 - t * t)]);
-  }
-  decal(smiled(upperLip), shade(LIP, 0.92), 0.0022, { bulge: 0.0014, cx: 0, cy: MOUTH_Y + 0.002, rx: MW });
-  const lowerLip = [];
-  for (let i = 0; i <= 20; i++) {
-    const t = (i / 20) * 2 - 1;
-    lowerLip.push([t * MW * 0.98, MOUTH_Y - 0.0006 * (1 - t * t)]);
-  }
-  for (let i = 20; i >= 0; i--) {
-    const t = (i / 20) * 2 - 1;
-    lowerLip.push([t * MW * 0.9, MOUTH_Y - 0.0074 * (1 - t * t) ** 0.7]);
-  }
-  decal(smiled(lowerLip), LIP, 0.0024, { bulge: 0.0022, cx: 0, cy: MOUTH_Y - 0.004, rx: MW });
-  decal(bandPts((t) => { const x = (t * 2 - 1) * MW * 1.04; return [x, MOUTH_Y - 0.0006 * (1 - (t * 2 - 1) ** 2) + 0.0012 * (t * 2 - 1) ** 4 + lift(x)]; }, (t) => 0.0011 * (1 - 0.5 * Math.abs(t * 2 - 1))),
-    LIP_DARK, 0.0040);
-  decal(ellipsePts(0.003, MOUTH_Y - 0.0038, 0.004, 0.0011, 10), mix(LIP, 0xffffff, 0.35), 0.0048);
-  // Smile tucks: a short soft crease curling up at each corner of the mouth.
-  for (const side of [-1, 1]) {
-    const x0 = side * MW * 1.02;
-    decal(bandPts((t) => [x0 + side * 0.0022 * t, MOUTH_Y + lift(x0) + 0.0006 + 0.0022 * t * t], (t) => 0.0009 * (1 - 0.6 * t), 6),
-      shade(skin, 0.8), 0.0030);
-  }
+    for (let i = 23; i > 0; --i) {
+      const t = i / 12 - 1;
+      pts.push([width * t, -0.068 - bottom * (1 - t * t)]);
+    }
+    decal(pts, color, push);
+  };
+  smile(0.026, 0.004, 0.019, 0x602134, 0.0022);
+  smile(0.022, 0.005, 0.009, 0xfff4eb, 0.0033);
+  decal(ellipsePts(0, -0.083, 0.010, 0.0027), 0xf67b83, 0.0033);
 
   // Freckles across the nose and cheeks.
   if (c.freckles === 'some') {
@@ -1437,24 +1395,24 @@ export function buildGirlGeometry(choices = {}) {
   if (c.glasses !== 'none') {
     const z = faceZ(EYE_X, EYE_Y) + 0.010;
     if (c.glasses === 'round') {
-      for (const side of [-1, 1]) add(new THREE.TorusGeometry(0.022, 0.0028, 6, 22), frame, side * EYE_X, headY + EYE_Y, z, null, 'head');
+      for (const side of [-1, 1]) add(new THREE.TorusGeometry(0.032, 0.0028, 6, 22), frame, side * EYE_X, headY + EYE_Y, z, null, 'head');
     } else if (c.glasses === 'square') {
       for (const side of [-1, 1]) {
         const cx = side * EYE_X;
-        for (const dy of [-0.016, 0.017]) add(new THREE.BoxGeometry(0.046, 0.0045, 0.005), frame, cx, headY + EYE_Y + dy, z, null, 'head');
-        for (const dx of [-0.0225, 0.0225]) add(new THREE.BoxGeometry(0.0045, 0.037, 0.005), frame, cx + dx, headY + EYE_Y, z, null, 'head');
+        for (const dy of [-0.022, 0.026]) add(new THREE.BoxGeometry(0.066, 0.0045, 0.005), frame, cx, headY + EYE_Y + dy, z, null, 'head');
+        for (const dx of [-0.032, 0.032]) add(new THREE.BoxGeometry(0.0045, 0.052, 0.005), frame, cx + dx, headY + EYE_Y, z, null, 'head');
       }
     } else {
       for (const side of [-1, 1]) {
-        add(new THREE.TorusGeometry(0.025, 0.006, 6, 20), frame, side * EYE_X, headY + EYE_Y, z - 0.002, null, 'head');
-        add(new THREE.CylinderGeometry(0.027, 0.027, 0.014, 18, 1, true), frame, side * EYE_X, headY + EYE_Y, z - 0.009, { x: Math.PI / 2 }, 'head');
+        add(new THREE.TorusGeometry(0.033, 0.005, 6, 20), frame, side * EYE_X, headY + EYE_Y, z - 0.002, null, 'head');
+        add(new THREE.CylinderGeometry(0.035, 0.035, 0.014, 18, 1, true), frame, side * EYE_X, headY + EYE_Y, z - 0.009, { x: Math.PI / 2 }, 'head');
       }
       // The strap, round the back of the head from temple to temple.
       const strap = [];
       for (let k = 0; k <= 16; k++) strap.push(headPoint(1.25 + (k / 16) * (TAU - 2.5), -0.02, 1.15));
       add(strandGeo(strap, { w0: 0.012, w1: 0.012, th: 0.005, sides: 4, seg: 2, tipTaper: 0.02 }), frame, 0, 0, 0, null, 'head');
     }
-    add(new THREE.BoxGeometry(0.018, 0.0035, 0.004), frame, 0, headY + EYE_Y + 0.004, z - 0.001, null, 'head');
+    add(new THREE.BoxGeometry(0.032, 0.0035, 0.004), frame, 0, headY + EYE_Y + 0.004, z - 0.001, null, 'head');
     for (const side of [-1, 1]) {
       add(new THREE.BoxGeometry(0.0035, 0.0035, 0.085), frame, side * 0.1, headY + EYE_Y + 0.006, 0.058, { y: side * 0.32 }, 'head');
     }
@@ -1525,7 +1483,7 @@ export function buildGirlGeometry(choices = {}) {
     const y = mp.getY(i);
     const amount = smooth(Math.min(1, Math.max(0, (y - 1.13) / 0.12)));
     mp.setXYZ(i, mp.getX(i) * (1 + 0.23 * amount),
-      y + (y - 1.2) * 0.09 * amount, mp.getZ(i) * (1 + 0.16 * amount));
+      bodyY(y) + (y - 1.2) * 0.09 * amount, mp.getZ(i) * (1 + 0.16 * amount));
   }
   merged.computeVertexNormals();
   return merged;

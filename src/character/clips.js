@@ -16,6 +16,8 @@
 // that limb forward, and a Z rotation swings it out to the side - +Z lifts the
 // LEFT arm, -Z the right.
 import * as THREE from 'three';
+import { BONE_REST } from './rig.js';
+const HIP_HEIGHT = BONE_REST.hips[1];
 
 const TAU = Math.PI * 2;
 
@@ -226,7 +228,7 @@ function rollPose(u) {
   // ride that high above the ground while she rolls.
   const ball = 0.26;
   // Upside down, her curled back is below the hips, so they ride higher then.
-  const hipY = -0.62 * tuck + ball * tuck + 0.2 * (1 - Math.cos(turn)) / 2;
+  const hipY = -HIP_HEIGHT * tuck + ball * tuck + 0.2 * (1 - Math.cos(turn)) / 2;
   return {
     rot: {
       hips: [turn, 0, 0],
@@ -297,8 +299,8 @@ function handstandPose(u) {
   const f = smooth((u - 0.08) / 0.22) * (1 - smooth((u - 0.7) / 0.22));
   const hold = smooth((u - 0.3) / 0.08) * (1 - smooth((u - 0.62) / 0.08));
   const th = Math.PI * f;                 // body pitch: 0 standing, PI upside down
-  const L = 0.94;                         // hips to fingertips, arms overhead
-  const REST = 0.62;                      // hip height standing
+  const L = 2 * BONE_REST.armL[1] - HIP_HEIGHT - BONE_REST.handL[1] + 0.06;                         // hips to fingertips, arms overhead
+  const REST = HIP_HEIGHT;                      // hip height standing
   const contact = 1.9;                    // pitch at which the hands meet the ground
   const handZ = 0.55;                     // where the hands land, ahead of her feet
   let hy;
@@ -407,8 +409,8 @@ function splitsPose(u) {
       handL: [0, 0, 0.3 * hold * Math.sin(u * TAU * 4)],
       handR: [0, 0, -0.3 * hold * Math.sin(u * TAU * 4)],
     },
-    // Hips from standing height (0.62) down to sitting on the ground.
-    pos: { hips: [0, -0.52 * down + bob, 0] },
+    // Hips from standing height down to sitting on the ground.
+    pos: { hips: [0, (0.10 - HIP_HEIGHT) * down + bob, 0] },
   };
 }
 
@@ -420,8 +422,8 @@ function backWalkoverPose(u) {
   const armsUp = smooth(u / 0.1) * (1 - smooth((u - 0.8) / 0.08));
   const over = smooth((u - 0.08) / 0.64);            // 0 standing .. 1 landed
   const phi = TAU * over;                            // backward pitch, one full turn
-  const L = 0.94;                                    // hips to fingertips, arms overhead
-  const REST = 0.62;
+  const L = 2 * BONE_REST.armL[1] - HIP_HEIGHT - BONE_REST.handL[1] + 0.06;                                    // hips to fingertips, arms overhead
+  const REST = HIP_HEIGHT;
   const contact = 1.9;
   const handZ = 0.45;                                // hands land this far behind her
   // First half (arching back onto the hands) as the handstand, mirrored

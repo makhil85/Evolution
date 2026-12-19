@@ -22,6 +22,14 @@ import * as THREE from 'three';
  * Parent-relative offsets, in the units girl.js models in (she is ~1.5 tall).
  * Order is the joint order in the exported .glb; do not reorder casually.
  */
+// Apply the same continuous height map to the authored mesh and joint centres.
+// Keep boots, neck and head fixed. Move the hip crease up by 9 cm.
+export function bodyY(y) {
+  if (y <= 0.10 || y >= 1.15) return y;
+  return y + 0.09 * (y < 0.62 ? (y - 0.10) / 0.52 : (1.15 - y) / 0.53);
+}
+
+const authoredHeight = {};
 export const BONES = [
   { name: 'root', parent: null, offset: [0, 0, 0] },
   { name: 'hips', parent: 'root', offset: [0, 0.62, 0] },
@@ -46,7 +54,11 @@ export const BONES = [
   { name: 'thighR', parent: 'hips', offset: [-0.085, -0.02, 0] },
   { name: 'shinR', parent: 'thighR', offset: [0, -0.30, 0] },
   { name: 'footR', parent: 'shinR', offset: [0, -0.255, 0] },
-];
+].map(({ name, parent, offset: [x, y, z] }) => {
+  const base = parent ? authoredHeight[parent] : 0;
+  authoredHeight[name] = base + y;
+  return { name, parent, offset: [x, bodyY(base + y) - bodyY(base), z] };
+});
 
 /** name -> position in BONES, which is also the glTF joint index. */
 export const BONE_INDEX = Object.fromEntries(BONES.map((b, i) => [b.name, i]));
