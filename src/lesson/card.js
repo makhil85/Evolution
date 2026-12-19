@@ -264,6 +264,10 @@ export function playLesson(lesson, { bus = null } = {}) {
 
   const layer = openLayer(card, {
     onKey(e) {
+      if (e.repeat && (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight' || (mode === 'ask' && /^[1-3]$/.test(e.key)))) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === ' ' && mode === 'watch') { e.preventDefault(); setPaused(!paused); }
       else if ((e.key === 'Enter' || e.key === 'ArrowRight') && !nextBtn.disabled && !nextBtn.hidden) { e.preventDefault(); onNext(); }
       else if (mode === 'ask' && /^[1-3]$/.test(e.key)) choices.children[+e.key - 1]?.click();

@@ -112,26 +112,38 @@ export function playWorkshop({ bus = null } = {}) {
   actions.append(dots, doBtn, nextBtn);
   card.append(eyebrow, title, canvas, tip, actions);
 
-  let ix = 0; let k = 0; let holding = false; let fireT = 0; let T = 0;
+  let ix = 0; let k = 0; let keyboardHolding = false; let pointerHolding = false; let pointerId = null; let fireT = 0; let T = 0;
   let closed = false; let finishFn;
   const promise = new Promise((r) => { finishFn = r; });
   const layer = openLayer(card, {
     onKey(e) {
-      if (e.key === ' ') { e.preventDefault(); if (STATIONS[ix].kind === 'hold') holding = e.type !== 'keyup'; else if (e.type !== 'keyup') press(); }
-      else if ((e.key === 'Enter' || e.key === 'ArrowRight') && !nextBtn.hidden) { e.preventDefault(); next(); }
+      if (e.key === ' ') { e.preventDefault(); if (!e.repeat && STATIONS[ix].kind === 'hold') keyboardHolding = true; else if (!e.repeat && STATIONS[ix].kind !== 'hold') press(); }
+      else if ((e.key === 'Enter' || e.key === 'ArrowRight') && !nextBtn.hidden) {
+        if (e.repeat) { e.preventDefault(); return; }
+        e.preventDefault(); next();
+      }
     },
-    onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
+    onClose() { cleanup(); try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
-  const up = () => { holding = false; };
+  const up = (e) => { if (e?.key === ' ') keyboardHolding = false; };
   window.addEventListener('keyup', up);
-  doBtn.addEventListener('pointerdown', () => { if (STATIONS[ix].kind === 'hold') holding = true; else press(); });
-  doBtn.addEventListener('pointerup', up);
-  doBtn.addEventListener('pointerleave', up);
+  const stopPointer = (e) => { if (pointerId !== null && e?.pointerId !== pointerId) return; pointerHolding = false; pointerId = null; };
+  doBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || (pointerId !== null && e.pointerId !== pointerId)) return;
+    if (STATIONS[ix].kind === 'hold') { pointerHolding = true; pointerId = e.pointerId; try { doBtn.setPointerCapture(e.pointerId); } catch {} } else press();
+  });
+  doBtn.addEventListener('pointerup', stopPointer);
+  doBtn.addEventListener('pointercancel', stopPointer);
+  doBtn.addEventListener('lostpointercapture', stopPointer);
+  doBtn.addEventListener('pointerleave', stopPointer);
+  const stopAll = () => { keyboardHolding = false; pointerHolding = false; pointerId = null; };
+  const onVisibility = () => { if (document.hidden) stopAll(); };
+  window.addEventListener('blur', stopAll); window.addEventListener('pagehide', stopAll); document.addEventListener('visibilitychange', onVisibility);
   nextBtn.addEventListener('click', next);
 
   function setStation(i) {
-    ix = i; k = 0; holding = false; fireT = 0;
+    ix = i; k = 0; stopAll(); fireT = 0;
     const s = STATIONS[i];
     title.textContent = t(s.title[0], s.title[1]);
     tip.textContent = t(s.tip[0], s.tip[1]);
@@ -152,10 +164,14 @@ export function playWorkshop({ bus = null } = {}) {
     nextBtn.hidden = false; nextBtn.classList.add('is-ready');
   }
   function next() { if (ix < STATIONS.length - 1) setStation(ix + 1); else finish(); }
+  function cleanup() {
+    if (closed) return;
+    closed = true; stopAll(); window.removeEventListener('keyup', up); window.removeEventListener('blur', stopAll); window.removeEventListener('pagehide', stopAll); document.removeEventListener('visibilitychange', onVisibility);
+    if (window.__workshop === api) delete window.__workshop;
+  }
   function finish() {
     if (closed) return;
-    closed = true; layer.close(); window.removeEventListener('keyup', up);
-    if (window.__workshop === api) delete window.__workshop;
+    layer.close();
     finishFn({ stations: STATIONS.length });
   }
 
@@ -169,7 +185,7 @@ export function playWorkshop({ bus = null } = {}) {
   }
   function advance(dt) {
     const s = STATIONS[ix];
-    if (s.kind === 'hold' && holding && k < 1) { k = Math.min(1, k + dt / s.secs); if (k >= 1) stationDone(); }
+    if (s.kind === 'hold' && (keyboardHolding || pointerHolding) && k < 1) { k = Math.min(1, k + dt / s.secs); if (k >= 1) stationDone(); }
     if (s.id === 'fire' && fireT > 0 && k < 1) { fireT += dt; if (fireT > 8) { k = 1; stationDone(); } }
   }
   function draw() {
@@ -191,7 +207,7 @@ export function playWorkshop({ bus = null } = {}) {
     /** Do every station at once (tests). */
     solve() { for (let j = ix; j < STATIONS.length; j++) { setStation(j); k = 1; fireT = 8.5; } finish(); return true; },
     /** Hold (or press) the current station's button for `sec` seconds of play. */
-    work(sec = 4) { const s = STATIONS[ix]; if (s.kind === 'hold') { holding = true; advance(sec); holding = false; } else { for (let j = 0; j < (s.count || 1); j++) press(); if (s.id === 'fire') advance(sec); } draw(); return this.state(); },
+    work(sec = 4) { const s = STATIONS[ix]; if (s.kind === 'hold') { keyboardHolding = true; advance(sec); keyboardHolding = false; } else { for (let j = 0; j < (s.count || 1); j++) press(); if (s.id === 'fire') advance(sec); } draw(); return this.state(); },
     next() { next(); return closed ? 'finished' : this.state(); },
     shot() { draw(); return canvas.toDataURL('image/png'); },
   };
