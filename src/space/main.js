@@ -124,6 +124,7 @@ fit();
 
 const bus = createBus();
 bus.on('graded', ok => ok ? audio.correct() : audio.wrong());
+bus.on('game-sound', kind => audio.action(kind));
 bus.on('ring-sound', event => audio.ring(event));
 const bodies = createBodies({ scene, renderer, camera });
 const sky = createSky({ scene, renderer });

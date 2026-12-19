@@ -5,6 +5,7 @@
 // answers:[...], hint, visual:{rows}, reward), so this chapter's question
 // bank (questions.space.js, another agent's file) and Chapter 3's are
 // interchangeable data. Use the same pure grader as the question bank.
+import { showFlightSketch } from './flightSketch.js';
 import { checkAnswer } from '../../game/questions.js';
 import { el } from './domUtil.js';
 import { skipButton } from '../../play/grownUp.js';
@@ -70,13 +71,11 @@ export function createQuestionModal(host, onGrade = () => {}) {
       let cardFinish = () => {};
 
       const card = host.open((root) => {
-        // The introductory flight questions can open while Space is still held
-        // after the bounded hands-off wait. Ignore only repeated Space events
-        // so the held flight control cannot activate a choice; fresh presses
-        // remain available for normal keyboard use.
-        const introFlight = question.beat === 'wingsFolded' || question.beat === 'cabinFloat' || question.beat === 'firstOrbit';
-        if (introFlight) root.addEventListener('keydown', (e) => {
-          if (e.repeat && ['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
+        // A held flight or walk key must not choose an answer or type into
+        // the next field. A new key press still works.
+        root.addEventListener('keydown', (e) => {
+          if (e.repeat && ['Space', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+            'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyE', 'KeyQ', 'KeyZ', 'KeyX'].includes(e.code)) {
             e.preventDefault(); e.stopPropagation();
           }
         }, true);
@@ -84,6 +83,7 @@ export function createQuestionModal(host, onGrade = () => {}) {
         root.appendChild(el('h3', 'sp-modal__title', question.title || 'Question'));
         root.appendChild(el('p', 'sp-modal__body', question.prompt || ''));
 
+        showFlightSketch(root, question);
         const visual = el('div', 'sp-visual');
         renderVisual(visual, question.visual);
         root.appendChild(visual);

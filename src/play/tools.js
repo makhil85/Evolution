@@ -10,6 +10,7 @@
 // Shared by Chapters 1-3 (the HUD's resource cells come from src/game/hud.js).
 // The tools are plain toon primitives parented to her `handR` bone, so they
 // follow every frame of the swing without any extra work.
+import { audio } from '../game/audio.js';
 import * as THREE from 'three';
 import { toonRamp } from '../game/toonPipeline.js';
 import { prefersReducedMotion } from './ui.js';
@@ -90,6 +91,7 @@ export function createToolHands({ getAvatar, getPlayer, height = 1.4 }) {
   /** One press of E on resource `res` at world point `at`. */
   function swing(res, at) {
     const kind = TOOL_FOR[String(res || '').toLowerCase()];
+    audio.action(['axe', 'pickaxe', 'hammer', 'wrench'].includes(kind) ? kind : 'collect');
     const player = getPlayer();
     // Face what she is working on (the controller only turns her while moving).
     if (player && at) player.rotation.y = Math.atan2(at.x - player.position.x, at.z - player.position.z);

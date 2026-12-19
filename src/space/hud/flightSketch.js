@@ -1,0 +1,39 @@
+// Brief demonstrations of the givens. No answer or extra step to dismiss.
+const earth = '<circle r="20" fill="#428ee7"/><path fill="#71e2bc" d="M-18 -6Q-9 -22 4 -17L0 -6L-6 -5L-2 3L-8 12L-12 2Z M9 0L19 -4Q20 11 6 17Z"/>';
+const moon = '<circle r="9" fill="#e5ecff"/><circle cx="-5" cy="-1" r="2.8" fill="#687493"/><circle cx="2" cy="4" r="2" fill="#acbcdc"/>';
+const orbit = '<circle r="31" fill="none" stroke="#86bde8" stroke-dasharray="3 3"/>';
+const scenes = {
+  moonOrbit: [orbit + earth + '<g class="turn"><g transform="translate(31 0)">' + moon + '</g></g>',
+    'Follow the dark crater', 'Which way does it face?'],
+  firstOrbit: [orbit + earth + '<g class="turn"><path fill="#ffd576" d="M25 -7L37 -7L31 8Z"/></g>',
+    'One lap takes 90 minutes', 'Count one sunrise per lap.'],
+  cabinFloat: ['<rect x="-37" y="-27" width="74" height="54" rx="18" fill="#275373" stroke="#accbdb" stroke-width="3"/><g class="float"><path fill="#ffc857" d="M-20 6L15 -11L19 -3L-16 14Z"/><path fill="#fff2cf" d="M-20 6L-25 14L-16 14Z"/><path stroke="#ff92aa" stroke-width="9" d="M17 -8L22 -10"/></g>',
+    'Watch the pencil', 'Gravity still pulls on it.'],
+  wingsFolded: ['<path class="wind" stroke="#85deff" stroke-width="2" stroke-linecap="round" d="M-39 -16H-4M-25 -23H12M-28 18H6M-37 12H-22"/><path fill="#cdeaff" d="M-27 4Q-25 -18 34 5L-27 7Z"/>',
+    'A wing in the sky', 'What changes in space?'],
+  marsScan: ['<circle r="24" fill="#db7253"/><path stroke="#aa4236" stroke-width="5" d="M-19 1L12 7M-9 -11L16 -8"/><g class="turn"><circle cy="-32" r="6" fill="#ffe096"/></g>',
+    'Each Mars day adds 40 min', 'How many extra hours in 36 days?'],
+};
+
+export function showFlightSketch(root, question) {
+  const data = scenes[question.beat];
+  if (!data || question.difficulty !== 'Level 4') return;
+  const [art, title, detail] = data;
+  const frame = document.createElement('div');
+  frame.style.cssText = 'margin:6px 0;border-radius:14px;background:#102442';
+  // Only the fixed drawings above enter this markup.
+  frame.innerHTML = `<svg viewBox="0 0 358 88" role="img" aria-label="${title}. ${detail}" style="display:block;width:100%;height:84px">
+    <g transform="translate(47 44)">${art}</g>
+    <text x="100" y="38" fill="#ffdb8e" font-family="system-ui" font-weight="700" font-size="16">${title}</text>
+    <text x="100" y="61" fill="#e0edff" font-family="system-ui" font-size="14">${detail}</text></svg>`;
+  root.appendChild(frame);
+  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  for (const [name, transform] of [['turn', 'rotate(360deg)'], ['float', 'translateY(-8px)'], ['wind', 'translateX(18px)']]) {
+    const part = frame.querySelector('.' + name);
+    const spin = name === 'turn';
+    part?.animate?.([{ transform: 'none' }, { transform }], {
+      duration: spin ? 4400 : 1100, iterations: spin ? 1 : 4, direction: spin ? 'normal' : 'alternate',
+      easing: spin ? 'linear' : 'ease-in-out',
+    });
+  }
+}

@@ -785,6 +785,7 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     walker.overlay.reach = 1;
     await wait(0.75);
     // Into her hand.
+    game.bus?.emit('game-sound', 'collect');
     walker.hand.attach(sample.group);
     sample.group.position.set(0, -0.08, 0.03);
     walker.overlay.reach = 0;
@@ -1019,7 +1020,9 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     if (drill.atRig && !drill.done) {
       drill.drilling = !modal && isDown('KeyE');
       if (drill.drilling) {
+        const pulse = Math.floor(drill.progress * 18);
         drill.progress = Math.min(1, drill.progress + dt / 6.5);
+        if (pulse !== Math.floor(drill.progress * 18)) game.bus?.emit('game-sound', 'pickaxe');
         cam.shake = Math.max(cam.shake, 0.35);
         const hy = terrain.heightAt(L.drill.x, L.drill.z);
         // Ice cuttings: a low fountain round the bit that piles up by the hole.

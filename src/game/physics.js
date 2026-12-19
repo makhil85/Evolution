@@ -220,6 +220,7 @@ export function createCharacterController(options) {
   let onGround = true;
   let moving = false;
   let running = false;
+  let bumped = false;
   let coyote = 0;
   let jumpBuffer = 0;
   let jumpWasHeld = false;
@@ -288,7 +289,7 @@ export function createCharacterController(options) {
         for (const solid of world) {
           if (!blocksAt(solid, feetY)) continue;
           const fixed = pushOut(solid, x, z, prevX, prevZ, radius);
-          if (fixed) { x = fixed.x; z = fixed.z; }
+          if (fixed) { x = fixed.x; z = fixed.z; bumped = true; }
         }
       }
     }
@@ -394,6 +395,7 @@ export function createCharacterController(options) {
     onGround: true,
     moving: false,
     running: false,
+    bumped: false,
   };
 
   /**
@@ -411,6 +413,7 @@ export function createCharacterController(options) {
     if (!held && jumpWasHeld) jumpCutPending = true;
     jumpWasHeld = held;
 
+    bumped = false;
     let ticks = 0;
     while (accumulator >= FIXED_DT && ticks < MAX_SUBSTEPS) {
       tick(FIXED_DT, input);
@@ -430,6 +433,7 @@ export function createCharacterController(options) {
     state.onGround = onGround;
     state.moving = moving;
     state.running = running;
+    state.bumped = bumped;
 
     if (mirrorToTarget) {
       target.velocityY = velocityY;

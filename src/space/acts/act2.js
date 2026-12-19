@@ -2,7 +2,7 @@
 // toward Mars. See missions.js for the step format.
 import { BODIES, EVENTS } from '../contracts.js';
 import { refuel } from '../physics.js';
-import { wait, altitudeAbove, angleAround, askBeat, ensureStatsTracking, fuelSafetyNet, isCaptured, loadSurfaceScene } from './util.js';
+import { wait, altitudeAbove, askBeat, ensureStatsTracking, fuelSafetyNet, isCaptured, loadSurfaceScene } from './util.js';
 import { t } from '../level.js';
 import { satelliteRig } from '../satellite.js';
 
@@ -28,8 +28,6 @@ export function act2Steps(game) {
   const satAfterRelease = () => rig.toMoonOrGone(game.missions?.saved?.satellite);
 
   let slingshotSeen = false;
-  let moonLast = null; // a2_circle's lap counter
-  let moonSwept = 0;
   game.bus.on(EVENTS.SLINGSHOT, (e) => { if (e.body === 'moon') slingshotSeen = true; });
 
   return [
@@ -67,27 +65,19 @@ export function act2Steps(game) {
         hud.toast(t('Captured! You are in orbit round the Moon.', 'You are going round the Moon!'), { kind: 'good' });
       },
     },
-    // One whole loop round the Moon before the question and the landing
-    // (lead 2026-10-07: make each goal clear - get in orbit, circle the
-    // Moon, then point back and land).
+    // A short active observation around the Moon before the question and
+    // landing; requiring a whole lap can stall at low warp.
     {
       id: 'a2_circle', act: 2,
-      title: t('Circle the Moon', 'Circle the Moon'),
-      objective: t('Goal: go once round the Moon. No need to touch Space: just watch.', 'Go round the Moon once. Just watch!'),
+      title: 'Above the Moon',
+      objective: t('Coast above the Moon. Look for a landing spot!', 'Look for a place to land!'),
+      calm: 0,
       markers: ['moon'],
-      enter() { moonLast = null; moonSwept = 0; },
       check(ctx, states, stepTime) {
         rig.frame(ctx, stepTime);
         if (game.ship.landedOn) return true; // braked straight down already
         if (game.ship.soi !== 'moon') return false;
-        const a = angleAround(game, 'moon', states);
-        if (moonLast !== null) {
-          let d = a - moonLast;
-          d = Math.atan2(Math.sin(d), Math.cos(d));
-          moonSwept += d;
-        }
-        moonLast = a;
-        return Math.abs(moonSwept) >= Math.PI * 2;
+        return stepTime >= 8;
       },
       beat: 'moonOrbit',
       bonusBeats: ['dockingLights'],

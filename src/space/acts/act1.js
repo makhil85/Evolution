@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { BODIES } from '../contracts.js';
 import { bodyState } from '../orbits.js';
 import { refuel } from '../physics.js';
-import { wait, angleAround } from './util.js';
+import { wait } from './util.js';
 import { playZeroG } from '../cinematics.js';
 import { heroName } from '../hud/hud.js';
 import { SATELLITE, satelliteState, satelliteRig, buildPanelPuzzleScene } from '../satellite.js';
@@ -40,23 +40,6 @@ function satelliteMarker(camera, origin, w, h, wx, wz) {
 
 export function act1Steps(game) {
   const { hud, shipView } = game;
-
-  // Lap counter for "ride full orbits".
-  let lapLast = null;
-  let lapSwept = 0;
-  /** True once she has swept `laps` full turns round Earth since lapStart(). */
-  function lapStart() { lapLast = null; lapSwept = 0; }
-  function lapped(states, laps) {
-    if (game.ship.soi !== 'earth') return false;
-    const a = angleAround(game, 'earth', states);
-    if (lapLast !== null) {
-      let d = a - lapLast;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      lapSwept += d;
-    }
-    lapLast = a;
-    return Math.abs(lapSwept) >= Math.PI * 2 * laps;
-  }
 
   // The satellite: one flight-scene instance (satellite.js's rig, shared with
   // act2.js, which releases it at the Moon).
@@ -237,15 +220,19 @@ export function act1Steps(game) {
         await rig.whenAttached();
       },
     },
-    // One calm lap with the satellite riding along before the flight-school
-    // lesson (lead 2026-10-07).
+    // A short active observation with the satellite riding along before the
+    // flight-school lesson. A full lap can take much longer at low warp.
     {
       id: 'a1_ride', act: 1,
-      title: 'A lap with the satellite',
-      objective: t('Enjoy one lap round Earth. The satellite’s wings charge your tank.', 'Go round Earth once with the satellite on your ship.'),
+      title: 'Watch the satellite charge',
+      objective: t('Watch the satellite charge your tank for a few seconds.', 'Watch the satellite charge your tank.'),
       markers: ['earth'],
-      enter() { lapStart(); rig.ensureAttached(); },
-      check(ctx, states, stepTime) { ridingStep(ctx, stepTime); return lapped(states, 1); },
+      enter() { rig.ensureAttached(); },
+      check(ctx, states, stepTime) {
+        ridingStep(ctx, stepTime);
+        if (game.ship.landedOn || game.ship.soi !== 'earth') return false;
+        return stepTime >= 8;
+      },
     },
     // Flight school (lead 2026-10-02): animated films on how a transfer
     // works, with a question after each, before she flies it for real.

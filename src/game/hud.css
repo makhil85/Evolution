@@ -1259,3 +1259,8 @@
   .rv-hud .rv-progress__text { font-size: 12px; }
   .rv-hud .rv-toast { font-size: 16px; }
 }
+
+/* In unlocked review the Jump button owns the bottom-left corner. */
+@media (min-width: 901px) {
+  body:has(.rv-grownup-jump) .rv-hud .rv-toasts { bottom: 56px; }
+}

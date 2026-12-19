@@ -10,6 +10,7 @@
 // than an error.
 
 /** Master volume. Children's game, likely no headphones: keep it modest. */
+import { createMusic } from './music.js';
 import { gameStorage } from '../gameStorage.js';
 const MASTER_GAIN = 0.32;
 const SOUND_KEY = 'evolution_sound';
@@ -22,6 +23,8 @@ export class Audio {
     try { this.enabled = gameStorage()?.getItem(SOUND_KEY) !== 'off'; } catch { /* session only */ }
     this.lastFootstep = 0;
 
+    this.lastAction = new Map();
+    if (typeof window === 'undefined') return;
     // The first gesture unlocks playback. Once is enough.
     const unlock = () => {
       if (!this.enabled || !this.ensure()) return;
@@ -43,6 +46,8 @@ export class Audio {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.enabled ? MASTER_GAIN : 0;
     this.master.connect(this.ctx.destination);
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.connect(this.master);
     return this.ctx;
   }
 
@@ -50,6 +55,40 @@ export class Audio {
   setEnabled(on) {
     this.enabled = on;
     if (this.master) this.master.gain.value = on ? MASTER_GAIN : 0;
+  }
+
+  musicLevel(level) {
+    if (this.musicBus) this.musicBus.gain.setTargetAtTime(level, this.ctx.currentTime, 0.04);
+  }
+
+  // Keep contact across render frames that have no physics step.
+  contact(hit, dt, scripted = false) {
+    if (hit && !scripted && !this.contactTime) this.action('bump');
+    this.contactTime = hit ? 0.12 : Math.max(0, (this.contactTime || 0) - dt);
+  }
+
+  action(kind) {
+    if (!this.ready || globalThis.document?.hidden) return;
+    const now = this.ctx.currentTime;
+    const gap = kind === 'bump' ? 0.45 : kind === 'click' ? 0.06 : 0.14;
+    if (now - (this.lastAction.get(kind) ?? -Infinity) < gap) return;
+    this.lastAction.set(kind, now);
+    if (kind === 'click') {
+      this.tone(820, { dur: 0.045, gain: 0.085, sweepTo: 490 });
+    } else if (kind === 'bump') {
+      this.tone(170, { dur: 0.17, gain: 0.24, type: 'triangle', sweepTo: 62 });
+      this.noise(0.08, { freq: 310, gain: 0.12 });
+    } else if (kind === 'axe') {
+      this.noise(0.09, { freq: 910, gain: 0.22, sweepTo: 330 });
+      this.tone(285, { dur: 0.105, gain: 0.18, type: 'triangle', sweepTo: 145 });
+    } else if (kind === 'collect') {
+      this.tone(590, { dur: 0.13, gain: 0.12, sweepTo: 960 });
+    } else {
+      const metal = kind === 'hammer' || kind === 'wrench';
+      this.noise(0.095, { freq: metal ? 2200 : 1250, gain: 0.21, sweepTo: 470 });
+      this.tone(metal ? 990 : 390, { dur: metal ? 0.22 : 0.10, gain: 0.14, type: 'triangle' });
+      this.tone(metal ? 1430 : 185, { dur: 0.09, at: 0.025, gain: 0.09 });
+    }
   }
 
   ring({ type, kind }) {
@@ -64,7 +103,7 @@ export class Audio {
   }
 
   /** One shaped oscillator note. The building block for most of these. */
-  tone(freq, { dur = 0.18, type = 'sine', gain = 0.5, at = 0, sweepTo = null, attack = 0.008 } = {}) {
+  tone(freq, { dur = 0.18, type = 'sine', gain = 0.5, at = 0, sweepTo = null, attack = 0.008, music = false } = {}) {
     if (!this.ready) return;
     const t = this.ctx.currentTime + at;
     const osc = this.ctx.createOscillator();
@@ -78,7 +117,7 @@ export class Audio {
     g.gain.exponentialRampToValueAtTime(gain, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-    osc.connect(g).connect(this.master);
+    osc.connect(g).connect(music ? this.musicBus : this.master);
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
@@ -218,27 +257,79 @@ export const audio = new Audio();
 
 // The same switch follows the player through all seven chapters.
 if (globalThis.document?.getElementById?.('rvBackToChapters')) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.id = 'rvSound';
-  button.style.cssText = 'position:fixed;top:8px;right:116px;z-index:99999;color:#effaff;background:#15161c;border:1px solid #51647d;border-radius:18px;padding:6px 10px;font:700 13px system-ui;cursor:pointer';
-  const refresh = () => {
-    button.textContent = audio.enabled ? 'Sound on' : 'Sound off';
-    button.setAttribute('aria-pressed', String(audio.enabled));
-  };
-  button.addEventListener('keydown', e => {
-    if (e.code === 'Space' || e.code === 'Enter') {
-      e.stopPropagation();
-      if (e.repeat) e.preventDefault();
+  const music = createMusic(audio, /chapter[4-7]\.html/i.test(location.pathname));
+  let wanted = false;
+  try { wanted = gameStorage()?.getItem('evolution_music') === 'on'; } catch { /* session only */ }
+  const bar = document.createElement('div');
+  bar.id = 'rvAudio';
+  const style = document.createElement('style');
+  style.textContent = `
+    #rvAudio { display:flex; gap:5px; position:fixed; top:8px; right:116px; z-index:99999 }
+    #rvAudio button { color:#effaff; background:#15161c; border:1px solid #51647d; border-radius:18px;
+      min-height:30px; padding:4px 9px; font:700 13px system-ui; cursor:pointer }
+    #rvAudio button[aria-pressed=true] { border-color:#69c8b5; color:#acf2dd }
+    #rvAudio button:focus-visible { outline:2px solid #ffb347 }
+    body:has(#rvAudio) .pl-chip { right:330px }
+    @media(max-width:980px){
+      body:has(#rvAudio) .pl-chip { right:194px }
+      #rvAudio .rv-audio-label {display:none}
+      #rvAudio button {padding:3px 6px; min-width:30px}
     }
-  });
-  button.addEventListener('click', () => {
+    @media(max-width:600px){ #rvAudio {gap:2px; right:110px} #rvAudio button {padding:3px 6px; font-size:12px}
+      #rvAudio .rv-audio-label {display:none} }
+  `;
+  document.head.appendChild(style);
+  function control(id, name, icon, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = id;
+    button.setAttribute('aria-label', name);
+    button.innerHTML = icon + ' <span class="rv-audio-label">' + name + '</span>';
+    button.addEventListener('keydown', e => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.stopPropagation();
+        if (e.repeat) e.preventDefault();
+      }
+    });
+    button.addEventListener('click', e => {
+      action();
+      if (audio.enabled) audio.ensure();
+      try {
+        gameStorage()?.setItem(SOUND_KEY, audio.enabled ? 'on' : 'off');
+        gameStorage()?.setItem('evolution_music', wanted ? 'on' : 'off');
+      } catch { /* session only */ }
+      refresh();
+      if (e.detail) button.blur();
+    });
+    bar.appendChild(button);
+    return button;
+  }
+  const soundBtn = control('rvSound', 'Sound', '◖))', () => {
     audio.setEnabled(!audio.enabled);
     if (audio.enabled && audio.ensure()) audio.tone(660, { gain: 0.13 });
-    try { gameStorage()?.setItem(SOUND_KEY, audio.enabled ? 'on' : 'off'); } catch { /* session only */ }
-    refresh();
-    button.blur();
   });
+  const musicBtn = control('rvMusic', 'Music', '♫', () => {
+    wanted = !(wanted && audio.enabled);
+    if (wanted) audio.setEnabled(true);
+  });
+  function refresh() {
+    const play = wanted && audio.enabled;
+    for (const [button, label, on] of [[soundBtn, 'Sound', audio.enabled], [musicBtn, 'Music', play]]) {
+      button.setAttribute('aria-pressed', String(on));
+      button.title = label + (on ? ' on' : ' off');
+      button.querySelector('span').textContent = button.title;
+      button.style.textDecoration = on ? '' : 'line-through';
+    }
+    music.setPlaying(play && audio.ready && !document.hidden);
+  }
+  document.body.appendChild(bar);
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('pagehide', () => music.setPlaying(false));
+  window.addEventListener('pageshow', refresh);
+  window.addEventListener('pointerdown', refresh, { once: true });
+  window.addEventListener('keydown', refresh, { once: true });
+  document.addEventListener('click', e => {
+    if (e.target.closest?.('button:enabled, [role="button"]') && !bar.contains(e.target)) audio.action('click');
+  }, true);
   refresh();
-  document.body.appendChild(button);
 }

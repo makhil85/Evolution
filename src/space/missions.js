@@ -160,6 +160,8 @@ export function createMissions(game) {
   // pause runs), so each is a list entry, not one slot a second call would
   // overwrite (the first promise would then never settle).
   let calms = []; // [{ left, resolve }] calm pauses, counted down in game seconds
+  let pendingQuestions = [];
+  let showingQuestion = false;
   let sinceAnswer = Infinity; // unpaused flight time, independent of warp
   let quiet = 0; // seconds since she last steered, dragged the view or walked (see tickCalm)
   let quietWaits = []; // [{ resolve, since }] questions waiting for hands-off flying (or walking)
@@ -263,14 +265,57 @@ export function createMissions(game) {
    *  on foot (a walk, a cabin) she has stopped walking for IDLE_MS (readGate), so a question
    *  asked as she walks waits for her to stop. Resolves true when quiet, false when a jump
    *  gave the wait up. */
-  function untilQuiet({ intro = false } = {}) {
-    if (!intro && (game.activeScene ? isIdle(IDLE_MS) : quiet >= QUIET_S)) return Promise.resolve(true);
-    return new Promise((resolve) => { quietWaits.push({ resolve, since: performance.now(), activeSec: 0, intro }); });
+  function untilQuiet() {
+    if (game.activeScene ? isIdle(IDLE_MS) : quiet >= QUIET_S) return Promise.resolve(true);
+    return new Promise(resolve => quietWaits.push({ resolve, since: performance.now() }));
+  }
+
+  // Mission, mining and surface callers share one queue. Space from the
+  // previous card closing, even when several tasks finish on the same frame.
+  function presentQuestion(question) {
+    if (OUTER) {
+      const my = gen;
+      return untilQuiet().then(ok => ok && my === gen ? hud.askQuestion(question) : null);
+    }
+    const intro = ['wingsFolded', 'cabinFloat', 'firstOrbit'].includes(question.beat);
+    return new Promise((resolve, reject) => {
+      pendingQuestions.push({ question, intro, elapsed: 0, resolve, reject });
+    });
+  }
+
+  function tickQuestions(dt) {
+    // The docking camera stays up until the satellite quiz finishes.
+    if (!dt || showingQuestion || !pendingQuestions.length) return;
+    const next = pendingQuestions[0];
+    next.elapsed += dt;
+    // The opening is a practice exercise. Later tasks already have a calm
+    // interval or an observation. Never interrupt a live manual burn.
+    if (next.intro) {
+      if (next.elapsed < 8 || (quiet < 0.65 && next.elapsed < 10)) return;
+    } else {
+      if (sinceAnswer < 7) return;
+      if (game.activeScene) {
+        if (!isIdle(IDLE_MS) && next.elapsed < 10) return;
+      } else {
+        if (!game.autopilot?.on && (game.firing || game.landTarget && !game.ship.landedOn)) return;
+        if (quiet < 1.5 && next.elapsed < 10) return;
+      }
+    }
+    pendingQuestions.shift();
+    showingQuestion = true;
+    const my = gen;
+    Promise.resolve().then(() => my === gen ? hud.askQuestion(next.question) : null)
+      .finally(() => {
+        if (my === gen) { showingQuestion = false; sinceAnswer = 0; }
+      }).then(next.resolve, next.reject);
   }
 
   /** A jump gives up every calm and quiet wait the old step is in: they resolve
    *  now (quiet ones with false), and the flow that asked sees its generation has gone. */
   function flushWaits() {
+    showingQuestion = false;
+    for (const next of pendingQuestions) next.resolve(null);
+    pendingQuestions = [];
     const cs = calms; calms = [];
     for (const c of cs) c.resolve();
     const qs = quietWaits; quietWaits = [];
@@ -366,16 +411,8 @@ export function createMissions(game) {
     const q = questionForBeat(beat);
     if (!q || my !== gen) return;
     const intro = ['wingsFolded', 'cabinFloat', 'firstOrbit'].includes(beat);
-    // Chapter 4 bonus questions need room after the last answer, too.
-    if (!OUTER && !game.activeScene && !intro && sinceAnswer < 7) {
-      await calmFor(7 - sinceAnswer);
-      if (my !== gen) return;
-    }
-    await untilQuiet({ intro });
-    if (my !== gen) return;
-    const res = await hud.askQuestion(personalise(q));
-    if (my !== gen) return;
-    sinceAnswer = 0;
+    const res = await presentQuestion(personalise(q));
+    if (!res || my !== gen) return;
     if (res.correct) {
       answered.add(q.id);
       deferred.delete(q.id);
@@ -384,7 +421,9 @@ export function createMissions(game) {
       }
       // The next practice prompt already teaches this. A second read-pause
       // here would freeze the rocket mid-turn for up to ten more seconds.
-      if (!intro && q.doneMessage) hud.toast(personalise(q).doneMessage, { kind: 'good', ms: 4500 });
+      // Do not announce the next destination before the bonus question.
+      const followedByBonus = !OUTER && steps[index].beat === beat && steps[index].bonusBeats?.length;
+      if (!intro && !followedByBonus && q.doneMessage) hud.toast(personalise(q).doneMessage, { kind: 'good', ms: 4500 });
     } else {
       deferred.add(q.id);
       hud.toast('No problem. Mission Control will ask you again later.', { kind: 'info', ms: 3000 });
@@ -404,6 +443,9 @@ export function createMissions(game) {
    *  dialogue, lessons and cards explain themselves). */
   function announceGoal(step) {
     if (!step.check || !hud.announce) return;
+    // The completed goal is already on the mission card. No second reading
+    // pause before either observation, or after the shield briefing.
+    if (['a1_ride', 'a2_circle', 'a4_moons'].includes(step.id)) return;
     const name = (id) => (id === 'belt' ? 'the asteroid belt' : BODIES[id]?.name || null);
     const title = step.land && name(step.land) ? `Next goal: land on ${name(step.land)}`
       : step.capture && name(step.capture) ? `Next goal: get into orbit round ${name(step.capture)}`
@@ -516,7 +558,7 @@ export function createMissions(game) {
     showObjective(text, { done = false } = {}) { showStep(done, text); },
     /** Hands-off flying first (QUIET_S): for questions asked outside the step engine
      *  (acts/util.js askBeat, the belt's beats). Resolves at once on foot. */
-    untilQuiet,
+    untilQuiet, presentQuestion,
     /** Bumped by every jump(): a flow that started before it is stale (acts/util.js askBeat). */
     get generation() { return gen; },
     /** Save now (main.js calls this every few seconds while flying). */
@@ -547,20 +589,16 @@ export function createMissions(game) {
     tickCalm(dt, paused, practiceDt = dt) {
       // Not quiet while she steers, drags the view (mouse) or presses any key (readGate's clock).
       const practiceTime = globalThis.document?.hidden ? 0 : practiceDt;
-      if (!paused) sinceAnswer += dt;
+      if (!paused) sinceAnswer += practiceTime;
       if (!paused) quiet = (game.kidSteering || idleMs() < HANDS_ON_MS) ? 0 : quiet + dt;
+      if (!paused) tickQuestions(practiceTime);
       if (quietWaits.length) {
-        if (!paused) quietWaits.forEach((w) => { w.activeSec += w.intro ? practiceTime : dt; });
         // On foot: she has stopped walking for IDLE_MS, or, after WALK_WAIT_CAP_MS, at the
         // first short natural stop (the HUD's rule for words, critic 2026-10-09).
         const now = performance.now();
-        // Never borrow quiet time from the previous film or card. Give a
-        // pilot eight seconds to play, plus up to two to finish a turn.
-        const ready = (w) => w.intro
-          ? !paused && w.activeSec >= 8 && (quiet >= 0.65 || w.activeSec >= 10)
-          : (game.activeScene
+        const ready = w => game.activeScene
           ? isIdle(IDLE_MS) || (now - w.since >= WALK_WAIT_CAP_MS && isIdle(NATURAL_STOP_MS))
-          : quiet >= QUIET_S);
+          : quiet >= QUIET_S;
         const rs = quietWaits.filter(ready);
         if (rs.length) {
           quietWaits = quietWaits.filter((w) => !rs.includes(w));
@@ -571,15 +609,16 @@ export function createMissions(game) {
       // In place (no new list each frame): finish the ones that are due.
       for (let i = calms.length - 1; i >= 0; i--) {
         const c = calms[i];
-        c.left -= dt;
+        c.left -= OUTER ? dt : practiceTime;
         if (c.left <= 0) { calms.splice(i, 1); c.resolve(); }
       }
     },
     update(dt, states, paused, practiceDt = dt) {
       this.tickCalm(dt, paused, practiceDt);
       if (paused || busy || !entered) return;
-      stepTime += dt;
       const step = steps[index];
+      const observe = step.id === 'a1_ride' || step.id === 'a2_circle';
+      stepTime += observe ? (globalThis.document?.hidden ? 0 : practiceDt) : dt;
       const done = step.check ? step.check(game, states, stepTime) : true;
       if (done) complete().catch((e) => console.error('mission complete', step.id, e));
     },

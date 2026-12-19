@@ -1,3 +1,4 @@
+import { audio } from '../game/audio.js';
 import { gameStorage } from '../gameStorage.js';
 // Chapter 1 "Science Village", 3-D version (see CHAPTER1_PLAN.md).
 //
@@ -532,6 +533,7 @@ function tick(dt) {
   let motion = null;
   if (controller) {
     motion = controller.step(dt, camView.input(emotes ? emotes.input(readInput(), dt) : readInput(), dt));
+    audio.contact(motion?.bumped, dt, story?.active);
     if (!story?.update(dt)) updateCamera(dt);
   }
   if (avatar) avatar.update(dt, motion);

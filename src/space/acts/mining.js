@@ -172,7 +172,11 @@ export function createMiningController(game) {
 
   function tick(dt) {
     if (miningId) {
+      const before = mineTimer;
       mineTimer += dt;
+      if (Math.floor((before - 0.35) / 0.38) !== Math.floor((mineTimer - 0.35) / 0.38)) {
+        bus.emit('game-sound', 'pickaxe');
+      }
       if (mineTimer > 0.35) shipView.setClaw({ extended: true, closed: true });
       // The rock shakes harder and harder in the claw, then cracks.
       const rec = mineTimer > 0.35 && belt.nearRocks.find((r) => r.id === miningId);

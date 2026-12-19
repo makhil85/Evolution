@@ -100,20 +100,17 @@ export function personalise(q) {
  * toast exactly like missions.js's own `ask()`, minus the deferred/answered
  * save bookkeeping (these beats are not progression gates).
  *
- * In flight it waits until she has let go of the controls for a while
- * (missions.untilQuiet, the same gate as the step questions): a question
- * must never pop up while her hands are on the keys. On foot it asks at once.
+ * Shares the mission question queue so two mining rewards cannot overlap.
  */
 export async function askBeat(game, beat) {
   const q = questionForBeat(beat);
   if (!q) return { correct: true };
-  // Hands-off first; the card itself waits its turn inside hud.askQuestion (modalQueue.js).
-  // A grown-up jump while it waits makes this flow stale: its question is not asked.
   const my = game.missions?.generation;
-  const go = await game.missions?.untilQuiet?.();
-  if (go === false || game.missions?.generation !== my) return { correct: false, stale: true };
   const personal = personalise(q);
-  const res = await game.hud.askQuestion(personal);
+  const res = game.missions?.presentQuestion
+    ? await game.missions.presentQuestion(personal)
+    : await game.hud.askQuestion(personal);
+  if (!res || game.missions?.generation !== my) return { correct: false, stale: true };
   if (res.correct) {
     if (q.reward?.resources) {
       for (const [k, v] of Object.entries(q.reward.resources)) game.resources[k] = (game.resources[k] || 0) + v;

@@ -942,6 +942,9 @@ function tick(dt, now = performance.now()) {
   if (controller && !flying) {
     motion = controller.step(dt, camView.input(emotes ? emotes.input(readInput(), dt) : readInput(), dt));
     if (motion && motion.moving && motion.onGround) audio.footstep(motion.running);
+    // Edge-trigger solid contacts so holding a direction against a wall does
+    // not chatter. Intro/story motion is scripted and must stay silent.
+    audio.contact(motion?.bumped, dt, opening?.active || story?.active || arrivalNow?.active);
     if (!opening?.update(dt) && !story?.update(dt)) {
       updateCamera(dt);
       walkingCamera = true;

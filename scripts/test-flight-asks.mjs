@@ -205,18 +205,14 @@ const readyButtons = () => bodyChildren.filter((el) => el.className === 'sp-read
   game.ship.soi = 'sun'; // not the point here: the gate is about steering
   const missions = createMissions(game);
   game.missions = missions;
-  game.kidSteering = true;
-  let done = false;
-  const p = askBeat(game, 'cargoHeavy').then(() => { done = true; });
-  tick(missions, 20, true, game); // she is steering the whole time
-  await flush();
-  check('a belt question waits while she is steering', !done && asked.length === 0, `asked ${asked.length}`);
-  tick(missions, 6, false, game); // hands off for 6 s: still inside the wait (QUIET_S 12)
-  await flush();
-  check('still waiting 6 s after she lets go', !done && asked.length === 0);
-  tick(missions, 7, false, game); // 13 s hands off: asked
-  await p; await flush();
-  check('asked once she has let go for QUIET_S', done && asked.length === 1, `asked ${asked.join(',')}`);
+  game.firing = true;
+  const p = askBeat(game, 'cargoHeavy');
+  tick(missions, 20, true, game); await flush();
+  check('a live burn is not interrupted', asked.length === 0);
+  game.firing = false;
+  tick(missions, 0.1, true, game); await flush();
+  check('held steering cannot stall a belt question after the burn', asked.length === 1);
+  await p;
 }
 
 // --- 2b. opening questions use fresh active time at every step ---------------
@@ -244,7 +240,14 @@ for (const beat of ['wingsFolded', 'cabinFloat', 'firstOrbit']) {
   // On foot (no quiet wait): three questions at once, from different callers.
   game.activeScene = {};
   const ps = [askBeat(game, 'cargoHeavy'), missions.ask('ceresScan'), askBeat(game, 'beltFact')];
-  for (let i = 0; i < 50; i++) await flush();
+  await flush();
+  tick(missions, 2, false, game); await flush();
+  tick(missions, 60, false, game, true); await flush();
+  tick(missions, 6.8, false, game); await flush();
+  check('paused time and simultaneous mining rewards do not rush the next question', asked.length === 1);
+  tick(missions, 0.4, false, game); await flush();
+  check('the second reward waits seven active seconds', asked.length === 2);
+  tick(missions, 7.2, false, game); await flush();
   await Promise.all(ps);
   check('three questions at once are all asked, one at a time', asked.length === 3 && getMax() === 1,
     `asked ${asked.length}, most on screen at once ${getMax()}`);
@@ -260,10 +263,11 @@ for (const beat of ['wingsFolded', 'cabinFloat', 'firstOrbit']) {
   missions.ask('ceresScan', { calm: 5 }).then(() => { a = true; });
   missions.ask('cargoHeavy', { calm: 2 }).then(() => { b = true; });
   tick(missions, 3, false, game);
-  await flush();
+  await flush(); tick(missions, 0.2, false, game); await flush();
   check('the shorter pause finishes first and asks its question', b && !a && asked.includes('cargoHeavy'), `b ${b} a ${a}`);
   tick(missions, 3, false, game);
-  await flush();
+  await flush(); tick(missions, 0.2, false, game); await flush();
+  tick(missions, 7.2, false, game); await flush();
   check('the longer pause also finishes (the first is never lost)', a && asked.includes('ceresScan'), `asked ${asked.join(',')}`);
 }
 
@@ -309,6 +313,7 @@ for (const beat of ['wingsFolded', 'cabinFloat', 'firstOrbit']) {
   missions.update(0.1, game.states, false); // runs a3_power's check: the flyby counts now
   tick(missions, 14, false, game); // the Ceres question waits for hands-off flying (12 s), then comes
   await flush();
+  tick(missions, 2, false, game); await flush();
   check('Ceres visited on the way to the belt counts (asked the Ceres question)', asked.includes('ceresScan'), `asked ${asked.join(',')}`);
 }
 

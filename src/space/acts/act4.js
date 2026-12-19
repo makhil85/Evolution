@@ -47,12 +47,15 @@ export function act4Steps(game) {
     {
       id: 'a4_radiation_warning', act: 4,
       title: t('Danger: radiation zone', 'Danger: radiation!'),
-      objective: t('Deadly radiation lies between here and the inner moons. Build a Radiation Shield first.', 'Bad rays close in. Your Radiation Shield keeps you safe.'),
+      objective: t('Check your Radiation Shield before flying closer.', 'Check your shield before going closer.'),
       markers: ['jupiter'],
-      enter() {
-        // Already built (play-test: the warning said "you will need" anyway).
-        if (game.radiationShield) hud.toast(t('Radiation zone ahead around Jupiter. Good thing your Radiation Shield is on!', 'Jupiter has bad rays. Your Radiation Shield keeps you safe!'), { kind: 'info', ms: 5200 });
-        else hud.toast(t('Warning: a radiation zone surrounds Jupiter. You will need a Radiation Shield before diving in close for a slingshot.', 'Careful! There are bad rays close to Jupiter. You need a Radiation Shield.'), { kind: 'warn', ms: 5200 });
+      async enter() {
+        await hud.showFact({
+          title: game.radiationShield ? 'Shield online' : 'Radiation ahead',
+          body: game.radiationShield
+            ? t('Your shield protects you from radiation near Jupiter.', 'Your shield keeps you safe near Jupiter.')
+            : t('Build a Radiation Shield before flying close to Jupiter.', 'Build a shield before you fly closer.'),
+        });
       },
     },
     {
