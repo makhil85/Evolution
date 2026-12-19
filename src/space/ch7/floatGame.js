@@ -172,7 +172,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   const eyebrow = el('div', 'pl-eyebrow', `${t('Engine room, drive off', 'Engine room')} · ${crew.name}`);
   eyebrow.style.color = crew.color;
   const title = el('h2', 'pl-title', t('Zero g: float to the hatch', 'Float to the hatch'));
-  const tip = el('p', 'ls-line', t('The drive is off, so we drift in a straight line. Collect the 3 parts, then reach the hatch on the right.', 'Collect the 3 parts, then reach the hatch on the right.'));
+  const tip = el('p', 'ls-line', t('Drift in a straight line. Collect 3 parts and reach the hatch. Tap or use arrows and Enter. Pick tools with 1 or 2.', 'Collect 3 parts and reach the hatch. Tap or use arrows and Enter.'));
   // The modes and the tools share one row, so the card is one row shorter (it must fit the window).
   const btnRow = el('div', 'fg-row');
   const modeBtns = Object.values(MODES).map((m) => {
@@ -203,6 +203,8 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   card.append(eyebrow, title, tip, btnRow, blurb, view, note, actions);
 
   let s = null; let seedNow = 0; let modeNow = mode;
+  let aim = { x: ROOM.w / 2, y: ROOM.h / 2 };
+  let keyboardAim = false;
   let acc = 0; let last = 0; let frame = 0; let closed = false; let finishFn;
   const doneP = new Promise((r) => { finishFn = r; });
   function newRoom(id, sd) {
@@ -210,7 +212,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
     seedNow = sd ?? Math.floor(Math.random() * 1e6) + 1;
     s = newGame(id, seedNow);
     picked = null; acc = 0;
-    paint();
+    aim = { x: ROOM.w / 2, y: ROOM.h / 2 }; keyboardAim = false; paint(); cv.focus();
   }
   /** A tap in room metres, or null on the status strip under the room. */
   function toRoom(e) {
@@ -218,18 +220,47 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
     const cx = (e.clientX - r.left) * (STAGE_W / r.width); const cy = (e.clientY - r.top) * (STAGE_H / r.height);
     return cy > ROOM_H_PX ? null : { x: cx / SCALE, y: cy / SCALE };
   }
-  cv.addEventListener('pointerdown', (e) => {
-    if (!s || s.status !== 'playing') return;
-    const to = toRoom(e);
-    if (!to) return;
-    if (picked) { if (throwTool(s, picked, to)) picked = null; } // a failed throw says why in the note
+  function act(to) {
+    if (!s || s.status !== 'playing' || !to) return;
+    if (picked) { if (throwTool(s, picked, to)) picked = null; }
     else push(s, to);
     paint();
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !s || s.status !== 'playing') return;
+    e.preventDefault(); cv.focus();
+    keyboardAim = false;
+    const to = toRoom(e);
+    act(to); // a failed throw says why in the note
   });
+  cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', t('Float game room. Use arrows to aim, then Enter to push or throw.', 'Float game. Use arrows, then Enter.'));
   const keyFn = (e) => {
-    if (e.key === '1') { picked = picked === 'wrench' ? null : 'wrench'; paint(); }
-    else if (e.key === '2') { picked = picked === 'spanner' ? null : 'spanner'; paint(); }
-    else if (e.key === 'Enter' && !nextBtn.disabled && document.activeElement === nextBtn) finish();
+    const fire = e.key === 'Enter' || e.key === ' ';
+    if (e.repeat && fire) { e.preventDefault(); return; }
+    if (s?.status !== 'playing') return;
+    if (e.key === '1' || e.key === '2') {
+      if (e.repeat || s.throws <= 0) return;
+      const tool = e.key === '1' ? 'wrench' : 'spanner';
+      picked = picked === tool ? null : tool;
+      keyboardAim = true;
+      paint();
+      cv.focus();
+      return;
+    }
+    if (document.activeElement !== cv) return;
+    if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      keyboardAim = true;
+      const d = 0.25;
+      aim.x += e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0;
+      aim.y += e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0;
+      aim.x = Math.max(0, Math.min(ROOM.w, aim.x));
+      aim.y = Math.max(0, Math.min(ROOM.h, aim.y));
+    } else if (fire) {
+      e.preventDefault();
+      if (keyboardAim) act({ ...aim });
+      else keyboardAim = true;
+    }
   };
 
   function paint() {
@@ -260,6 +291,13 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
       while (acc >= FIXED_DT && s.status === 'playing') { step(s, FIXED_DT); acc -= FIXED_DT; }
     }
     if (s) drawRoom(ctx, s, MODES[modeNow].hint);
+    if (keyboardAim && document.activeElement === cv && s?.status === 'playing') {
+      ctx.save();
+      ctx.strokeStyle = '#ffd27a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(px(aim.x) - 12, px(aim.y) - 12, 24, 24);
+      ctx.restore();
+    }
     paint();
     frame = requestAnimationFrame(tick);
   }
@@ -278,7 +316,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
-  retryBtn.addEventListener('click', () => { if (s) { s = newGame(modeNow, seedNow); picked = null; acc = 0; paint(); } });
+  retryBtn.addEventListener('click', () => { if (s) { s = newGame(modeNow, seedNow); picked = null; acc = 0; aim = { x: ROOM.w / 2, y: ROOM.h / 2 }; keyboardAim = false; paint(); cv.focus(); } });
   nextBtn.addEventListener('click', finish);
   const api = {
     mode: (id) => { if (MODES[id]) newRoom(id, seedNow || null); return modeNow; },
@@ -296,6 +334,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   const skip = skipButton(() => { api.solve(); if (s) s.status = 'won'; paint(); finish(); }, 'ls-btn ls-btn--ghost');
   if (skip) actions.prepend(skip);
   newRoom(modeNow, seed);
+  cv.focus();
   last = performance.now();
   frame = requestAnimationFrame(tick);
   return doneP;

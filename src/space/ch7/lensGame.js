@@ -37,6 +37,7 @@ const CSS = `
 .lens-card .ls-line { min-height: 1.45em; margin: 4px 0 0; font-size: 15px; }
 .lens-card .lens-canvas { display: block; width: min(100%, 640px, max(320px, calc((100vh - 340px) * 16 / 9))); height: auto; margin: 8px auto 0; border-radius: 12px; background: #05060c; touch-action: none; cursor: crosshair; }
 .lens-card .ls-actions { margin-top: 10px; }
+.lens-card .lens-canvas:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
 `;
 function injectCss() {
   if (document.getElementById(CSS_ID)) return;
@@ -151,8 +152,8 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
   const eyebrow = el('div', 'pl-eyebrow', t('Holodeck · Echo the robot', 'Holodeck · Echo'));
   const title = el('h2', 'pl-title', t('Where is it really?', 'Where is it really?'));
   const tip = el('p', 'ls-line', t(
-    'The black hole bends light, so each star looks pushed away from it. Tap where each star REALLY is.',
-    'The stars look pushed out. Tap where each star REALLY is!',
+    'Bent light makes stars look farther out. Tap their real positions or aim with arrows and press Enter.',
+    'Stars look pushed out. Tap the real spot or use arrows and Enter.',
   ));
   const canvas = el('canvas', 'lens-canvas');
   canvas.width = W; canvas.height = H;
@@ -170,6 +171,9 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
   let fb = null;
   let closed = false;
   let raf = 0;
+  let keyPt = { x: 0, y: 0 };
+  let keyboardAim = false;
+  let keyboardMoved = false;
   let finishFn;
   const done = new Promise((r) => { finishFn = r; });
 
@@ -187,6 +191,8 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
     againBtn.hidden = g.status !== 'lost';
     doneBtn.disabled = g.status !== 'won';
     doneBtn.classList.toggle('is-ready', g.status === 'won');
+    if (g.status === 'lost') againBtn.focus();
+    else if (g.status === 'won') doneBtn.focus();
   }
 
   function act(pt) {
@@ -199,17 +205,41 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
   function frame(now) {
     if (closed) return;
     paint(c, g, field, mode, fb, now);
+    if (keyboardAim && document.activeElement === canvas) {
+      const p = toPx(keyPt);
+      c.save(); c.strokeStyle = '#ffd27a'; c.lineWidth = 3;
+      c.strokeRect(p.x - 14, p.y - 14, 28, 28);
+      c.beginPath(); c.moveTo(p.x - 20, p.y); c.lineTo(p.x + 20, p.y);
+      c.moveTo(p.x, p.y - 20); c.lineTo(p.x, p.y + 20); c.stroke(); c.restore();
+    }
     raf = requestAnimationFrame(frame);
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || g.status !== 'playing') return;
+    e.preventDefault(); canvas.focus();
     const r = canvas.getBoundingClientRect();
+    keyboardAim = false;
+    keyboardMoved = false;
     act(fromPx((e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)));
   });
-  againBtn.addEventListener('click', () => { g = newGame(mode, rnd); fb = null; refresh(); });
+  canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', t('Lens aiming canvas. Use arrow keys to move the crosshair, then Enter to try.', 'Lens aiming. Use arrows, then Enter.'));
+  againBtn.addEventListener('click', () => { g = newGame(mode, rnd); fb = null; keyPt = { x: 0, y: 0 }; keyboardMoved = false; keyboardAim = false; refresh(); canvas.focus(); });
 
   const layer = openLayer(card, {
+    onKey(e) {
+      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
+      if (document.activeElement !== canvas || g.status !== 'playing') return;
+      if (e.key.startsWith('Arrow')) {
+        e.preventDefault(); keyboardAim = true; keyboardMoved = true;
+        const d = 0.12; const maxX = (W / 2) / UNIT; const maxY = (H / 2) / UNIT;
+        keyPt.x += e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0;
+        keyPt.y += e.key === 'ArrowUp' ? d : e.key === 'ArrowDown' ? -d : 0;
+        keyPt.x = Math.max(-maxX, Math.min(maxX, keyPt.x)); keyPt.y = Math.max(-maxY, Math.min(maxY, keyPt.y));
+      } else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && keyboardMoved) {
+        e.preventDefault(); act({ ...keyPt });
+      }
+    },
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
@@ -243,6 +273,7 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
   if (skip) actions.prepend(skip);
 
   refresh();
+  canvas.focus();
   raf = requestAnimationFrame(frame);
   return done;
 }
