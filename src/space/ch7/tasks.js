@@ -123,22 +123,26 @@ function pickable(btn, onTap, onDrop) {
   let press = null;
   btn.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    if (press) return;
     press = { x: e.clientX, y: e.clientY, drag: false };
+    press.pointerId = e.pointerId;
     try { btn.setPointerCapture(e.pointerId); } catch { /* not every browser */ }
   });
   btn.addEventListener('pointermove', (e) => {
-    if (!press) return;
+    if (!press || e.pointerId !== press.pointerId) return;
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { press.drag = true; btn.classList.add('is-drag'); }
   });
   btn.addEventListener('pointerup', (e) => {
-    if (!press) return;
+    if (!press || e.pointerId !== press.pointerId) return;
     const p = press; press = null;
     btn.classList.remove('is-drag');
     if (!p.drag) { onTap(); return; }
     const jar = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-jar]');
     if (jar) onDrop(Number(jar.dataset.jar));
   });
-  btn.addEventListener('pointercancel', () => { press = null; btn.classList.remove('is-drag'); });
+  const cancel = (e) => { if (press && e.pointerId !== press.pointerId) return; press = null; btn.classList.remove('is-drag'); };
+  btn.addEventListener('pointercancel', cancel);
+  btn.addEventListener('lostpointercapture', cancel);
   btn.addEventListener('click', (e) => { if (e.detail === 0) onTap(); });
 }
 
@@ -162,8 +166,11 @@ function splitKitchen(mode, changed) {
     problem = r.problem;
     if (!r.problem) { k = r.kitchen; sel = null; }
     changed();
+    if (r.problem) jars.children[jar]?.focus();
+    else if (kitchenDone(k)) (wrap.closest('.tk-card') || wrap.closest('.ls-card'))?.querySelector('.ls-actions .is-ready')?.focus();
+    else bench.querySelector('.tk-atom')?.focus();
   };
-  const take = (atom) => { k = takeAtom(k, atom); sel = null; problem = null; changed(); };
+  const take = (atom) => { k = takeAtom(k, atom); sel = null; problem = null; changed(); bench.querySelector('.tk-atom')?.focus(); };
   const name = (a) => (a[0] === 'H' ? t('hydrogen', 'hydrogen') : t('oxygen', 'oxygen'));
   function refresh() {
     const h = k.bench.filter((a) => a[0] === 'H').length;
@@ -172,7 +179,13 @@ function splitKitchen(mode, changed) {
     for (const a of k.bench) {
       const b = el('button', `tk-atom is-${a[0]}${sel === a ? ' is-sel' : ''}`, a[0]);
       b.type = 'button'; b.setAttribute('aria-label', `${name(a)} ball`);
-      pickable(b, () => { sel = sel === a ? null : a; problem = null; changed(); }, (j) => place(a, j));
+      pickable(b, () => {
+        sel = sel === a ? null : a; problem = null; changed();
+        if (sel) {
+          const i = k.jars.findIndex((j) => j.kind === sel[0] && j.atoms.length < JAR_SIZE);
+          jars.children[i]?.focus();
+        } else bench.children[k.bench.indexOf(a)]?.focus();
+      }, (j) => place(a, j));
       bench.append(b);
     }
     if (!k.bench.length) bench.append(el('span', 'tk-note', t('Nothing left on the bench.', 'All the balls are in!')));
@@ -191,7 +204,6 @@ function splitKitchen(mode, changed) {
       for (let n = jar.atoms.length; n < JAR_SIZE; n++) inside.append(el('span', 'tk-slot'));
       b.append(el('span', null, jar.kind === 'H' ? t('H₂ jar (2 hydrogen)', 'H₂ jar') : t('O₂ jar (2 oxygen)', 'O₂ jar')), inside);
       b.addEventListener('click', () => { if (sel) place(sel, i); });
-      b.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && sel) { e.preventDefault(); place(sel, i); } });
       jars.append(b);
     });
     note.className = `tk-note${problem ? ' tk-warn' : kitchenDone(k) ? ' tk-good' : ''}`;
@@ -492,7 +504,17 @@ export function playTask(id, { bus = null } = {}) {
     doneBtn.classList.toggle('is-ready', solvedNow);
   }
   const layer = openLayer(card, {
-    onKey(e) { if (e.key === 'Enter' && ok() && document.activeElement === doneBtn) finish(); },
+    onKey(e) {
+      if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target?.classList?.contains('tk-atom') || e.target?.classList?.contains('tk-jar'))) {
+        e.preventDefault(); return;
+      }
+      if (e.repeat) return;
+      const jar = e.target?.classList?.contains('tk-jar') ? e.target : null;
+      if (jar && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault(); jar.click(); return;
+      }
+      if (e.key === 'Enter' && ok() && document.activeElement === doneBtn) finish();
+    },
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
