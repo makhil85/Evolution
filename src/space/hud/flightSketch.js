@@ -3,6 +3,10 @@ const earth = '<circle r="20" fill="#428ee7"/><path fill="#71e2bc" d="M-18 -6Q-9
 const moon = '<circle r="9" fill="#e5ecff"/><circle cx="-5" cy="-1" r="2.8" fill="#687493"/><circle cx="2" cy="4" r="2" fill="#acbcdc"/>';
 const orbit = '<circle r="31" fill="none" stroke="#86bde8" stroke-dasharray="3 3"/>';
 const scenes = {
+  moonSample: ['<path d="M-36 27H36" stroke="#7589ad" stroke-width="3"/><g class="float"><rect x="-28" y="-10" width="56" height="32" rx="5" fill="#eca442"/><path d="M-12 -10V-18H12V-10" fill="none" stroke="#dcecff" stroke-width="5"/><text x="0" y="11" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="700" fill="#192a45">12 kg</text></g>',
+    'Lift the same sample box', 'Did the amount of rock change?'],
+  moonFootprints: ['<circle r="34" fill="#aab9ca"/><g fill="#526981"><circle cx="-20" cy="-15" r="7"/><circle cx="22" cy="13" r="6"/><circle cx="-15" cy="21" r="4"/></g><g class="print" fill="#334868"><rect x="-6" y="-21" width="15" height="26" rx="7"/><rect x="-6" y="8" width="15" height="11" rx="3"/><path stroke="#aab9ca" stroke-width="2" d="M-6 -14H9M-6 -8H9M-6 -2H9M-6 13H9"/></g>',
+    'One boot print from 1969', 'What wears away tracks on Earth?'],
   moonOrbit: [orbit + earth + '<g class="turn"><g transform="translate(31 0)">' + moon + '</g></g>',
     'Follow the dark crater', 'Which way does it face?'],
   firstOrbit: [orbit + earth + '<g class="turn"><path fill="#ffd576" d="M25 -7L37 -7L31 8Z"/></g>',
@@ -28,6 +32,7 @@ export function showFlightSketch(root, question) {
     <text x="100" y="61" fill="#e0edff" font-family="system-ui" font-size="14">${detail}</text></svg>`;
   root.appendChild(frame);
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  frame.querySelector('.print')?.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 1200 });
   for (const [name, transform] of [['turn', 'rotate(360deg)'], ['float', 'translateY(-8px)'], ['wind', 'translateX(18px)']]) {
     const part = frame.querySelector('.' + name);
     const spin = name === 'turn';

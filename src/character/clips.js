@@ -31,20 +31,20 @@ const hinge = (x) => Math.max(0, Math.sin(x));
 
 function idlePose(u) {
   const breath = Math.sin(u * TAU);       // one breath per clip
-  const shift = Math.sin(u * TAU * 0.5);  // weight moving foot to foot
+  const shift = Math.sin(u * TAU);        // settle onto each foot over a full loop
   return {
     rot: {
-      hips: [0, shift * 0.04, shift * 0.035],
+      hips: [0, shift * 0.026, shift * 0.012],
       spine: [breath * 0.012, 0, 0],
       chest: [-0.02 + breath * 0.022, shift * -0.03, 0],
-      head: [breath * 0.03 - 0.01, shift * 0.16, 0],
+      head: [breath * 0.022 - 0.01, 0.11 * Math.sin(u * TAU - 0.55), -shift * 0.025],
       // Arms held a touch off the body: a child at rest is not a tin soldier.
-      armL: [breath * 0.03, 0, 0.07],
-      armR: [breath * 0.03, 0, -0.07],
+      armL: [breath * 0.035 + 0.025, 0, 0.085],
+      armR: [-breath * 0.025, 0, -0.085],
       forearmL: [-0.14, 0, 0.05],
       forearmR: [-0.14, 0, -0.05],
     },
-    pos: { hips: [0, breath * 0.009, 0] },
+    pos: { hips: [0, breath * 0.003, 0] },
   };
 }
 
