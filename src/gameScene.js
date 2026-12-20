@@ -13,7 +13,7 @@ import { addJumpPanel, isGrownUp } from './play/grownUp.js';
 import { loadAvatar } from './game/avatar.js';
 import { createQuestEngine, loadSave, saveGame, restartRocket, QUEST_CHAIN, STORE_KEY } from './game/quests.js';
 import { createEffectRunner, restoreWorld } from './game/worldEffects.js';
-import { Stations } from './game/stations.js';
+import { Stations, INTERACT_RADIUS } from './game/stations.js';
 import { RocketComplex, STAGE_IDS } from './game/rocketComplex.js';
 import { LaunchSequence } from './game/launch.js';
 import { Pickups } from './game/pickups.js';
@@ -274,7 +274,7 @@ function objective() {
   }
   const st = stations.byId.get(step.stationId);
   if (!st) return null;
-  return { x: st.x, z: st.z, y: village.heightAt(st.x, st.z), label: siteName(st.id) };
+  return { x: st.x, z: st.z, y: village.heightAt(st.x, st.z), label: siteName(st.id), siteId: st.id };
 }
 
 /** Re-apply everything the current mode controls. Safe to call any time. */
@@ -764,6 +764,8 @@ async function main() {
     village.heightAt(ROCKET_VILLAGE.playerStart.x, ROCKET_VILLAGE.playerStart.z),
     ROCKET_VILLAGE.playerStart.z
   );
+  // The model faces +Z. Start facing the road (-Z) in both camera modes.
+  player.rotation.y = Math.PI;
   say(`spawn: ${ROCKET_VILLAGE.playerStart.x}, ${ROCKET_VILLAGE.playerStart.z}`);
   hud.update(engine);
   hud.setInventory(engine.state.inventory);
@@ -831,7 +833,7 @@ function hideCardMarks() {
 /** Where the chase camera wants to be right now (also the end of the opening sweep). */
 function chasePose() {
   const p = player.position;
-  const dist = 7.2, height = 3.4;
+  const dist = 6.2, height = 3.05;
   return {
     pos: new THREE.Vector3(p.x + Math.sin(camView.yaw) * dist, p.y + height, p.z + Math.cos(camView.yaw) * dist),
     look: new THREE.Vector3(p.x, p.y + 1.1, p.z),
@@ -965,6 +967,7 @@ function tick(dt, now = performance.now()) {
   if (nav) {
     nav.setTarget(goalSpot);
     nav.update(gdt, player.position);
+    hud?.setDestination(walkingCamera && playMode.targetBeacon && !playMode.navArrow ? goalSpot : null, player.position, INTERACT_RADIUS);
   }
   if (stations) {
     const near = stations.update(gameTime, player.position);

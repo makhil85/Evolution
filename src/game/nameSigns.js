@@ -115,6 +115,7 @@ export function createNameSigns(scene, { structures, placements, pad = null, hei
     // the chase camera looks down on her, so anything above the roofline
     // lands at the very top of the screen, behind the HUD's progress bar.
     sprite.position.set(p.x, heightAt(p.x, p.z) + (p.signY ?? Math.min(3.4, Math.max(2.2, top * 0.75))), p.z);
+    sprite.userData.siteId = p.id;
     sprite.userData.base = sprite.scale.clone();
     root.add(sprite);
     signs.push(sprite);

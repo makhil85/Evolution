@@ -210,9 +210,15 @@ export function createNavArrow(scene) {
         floater.position.y = 3.6 + (still ? 0 : Math.sin(t * 2.2) * 0.14);
         diamond.rotation.y = edges.rotation.y = still ? 0.6 : t * 1.3;
         hoop.rotation.y = still ? 0.6 : t * 0.9;
-        const closeFade = d < 4 ? 0.35 + 0.65 * (d / 4) : 1;   // do not blind her when she stands in it
+        // Hand over to the interaction prompt as the player reaches a board.
+        // Keep the pool of light at its base, clear the symbol and name.
+        const closeFade = THREE.MathUtils.smoothstep(d, 3.9, 8);
+        floater.visible = closeFade > 0;
+        setOpacity(diamond, 0.95 * closeFade);
+        setOpacity(edges, 0.95 * closeFade);
+        setOpacity(hoop, 0.85 * closeFade);
         colMat.opacity = (still ? 0.62 : 0.55 + 0.1 * Math.sin(t * 2.6)) * closeFade;
-        baseGlow.material.opacity = 0.7 * closeFade;
+        baseGlow.material.opacity = 0.22 + 0.48 * closeFade;
       }
 
       const label = `➜ ${target.label} · ${Math.round(d)} m`;

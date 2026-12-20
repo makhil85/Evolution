@@ -415,6 +415,9 @@ export class Hud {
     head.appendChild(el('span', 'rv-card__chevron', '▾'));
     head.addEventListener('click', () => this._toggleMission());
     mission.appendChild(head);
+    this._destination = el('div', 'rv-destination');
+    this._destination.hidden = true;
+    mission.appendChild(this._destination);
     this._missionToggle = head;
 
     const body = el('div', 'rv-mission__body');
@@ -1525,6 +1528,15 @@ export class Hud {
     const mass = num(sample.massKg, NaN);
     if (Number.isFinite(dry) && Number.isFinite(mass)) return `${group(Math.max(0, mass - dry))} kg`;
     return '—';
+  }
+
+  // Medium names its beacon. Easy already has the arrow and distance pill.
+  setDestination(goal, player, reach) {
+    const distance = goal ? Math.hypot(goal.x - player.x, goal.z - player.z) : 0;
+    const label = goal && distance > reach ? goal.label + ' · ' + Math.round(distance) + ' m' : '';
+    if (label === this._destination.textContent) return;
+    this._destination.textContent = label;
+    this._destination.hidden = !label;
   }
 
   // --- interact prompt ----------------------------------------------------

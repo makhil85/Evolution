@@ -5,7 +5,7 @@
 // answers:[...], hint, visual:{rows}, reward), so this chapter's question
 // bank (questions.space.js, another agent's file) and Chapter 3's are
 // interchangeable data. Use the same pure grader as the question bank.
-import { showFlightSketch } from './flightSketch.js';
+import { showFlightSketch, tracePattern } from './flightSketch.js';
 import { checkAnswer } from '../../game/questions.js';
 import { el } from './domUtil.js';
 import { skipButton } from '../../play/grownUp.js';
@@ -87,6 +87,7 @@ export function createQuestionModal(host, onGrade = () => {}) {
         const visual = el('div', 'sp-visual');
         renderVisual(visual, question.visual);
         root.appendChild(visual);
+        tracePattern(visual, question);
 
         const choicesWrap = el('div', 'sp-choices');
         const answerRow = el('div', 'sp-answer');

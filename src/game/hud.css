@@ -1269,6 +1269,26 @@
   .rv-hud .rv-toast { font-size: 16px; }
 }
 
+.rv-hud .rv-destination:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffdd89;
+  border-top: 1px solid #ffffff24;
+  margin-top: 5px;
+  padding-top: 5px;
+  font: 700 13px/1.3 system-ui, sans-serif;
+}
+.rv-hud .rv-destination::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin-left: 2px;
+  transform: rotate(45deg);
+  background: #ffcf55;
+}
+
 /* In unlocked review the Jump button owns the bottom-left corner. */
 @media (min-width: 901px) {
   body:has(.rv-grownup-jump) .rv-hud .rv-toasts { bottom: 56px; }

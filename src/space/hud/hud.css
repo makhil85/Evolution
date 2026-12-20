@@ -67,6 +67,7 @@
 
 /* --- the only interactive surfaces -------------------------------------- */
 .sp-hud .sp-btn,
+.sp-hud .sp-replay,
 .sp-hud .sp-choice,
 .sp-hud .sp-answer__input,
 .sp-hud .sp-card__toggle,
@@ -1033,4 +1034,26 @@ body.in-ring-run:has(.sp-hud.is-touch) .rr-tip {
   body.earth-practice .sp-hud .sp-minimap,
   body.earth-practice .sp-hud .sp-mission,
   body.earth-practice .sp-hud .sp-speed__alt { display: none; }
+}
+
+.sp-hud .sp-demo { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+.sp-hud .sp-demo svg { min-width: 0; }
+.sp-hud .sp-trace { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: #ffe2a6; font: 600 15px/1.35 system-ui; }
+.sp-hud .sp-replay {
+  margin-left: auto; flex: none; color: #ffdf9e; background: #30271d;
+  border: 1px solid #b38c56; border-radius: 12px; cursor: pointer;
+  font: 700 14px system-ui; min-height: 40px; padding: 6px 12px;
+}
+.sp-hud .sp-replay:hover, .sp-hud .sp-replay:focus-visible { background: #574023; outline: 2px solid #ffcd72; }
+@media (max-width: 540px) {
+  .sp-hud .sp-demo { flex-wrap: wrap; padding: 4px 8px 8px; }
+}
+
+/* The five groups and all four answers fit together on a laptop. */
+.sp-hud .sp-lights .sp-visual__row { gap: 5px; margin: 3px 0; }
+.sp-hud .sp-lights .sp-visual__label { min-width: 24px; }
+.sp-hud .sp-lights .sp-tile { min-height: 30px; min-width: 34px; }
+@media (min-width: 700px) {
+  .sp-hud .sp-lights ~ .sp-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-hud .sp-lights ~ .sp-choices .is-symbols { text-align: center; letter-spacing: .12em; }
 }

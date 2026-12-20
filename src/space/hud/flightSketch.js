@@ -32,13 +32,77 @@ export function showFlightSketch(root, question) {
     <text x="100" y="61" fill="#e0edff" font-family="system-ui" font-size="14">${detail}</text></svg>`;
   root.appendChild(frame);
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  frame.querySelector('.print')?.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 1200 });
+  if (!frame.animate) return;
+  const motions = [];
+  const print = frame.querySelector('.print');
+  if (print) motions.push(print.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 1200 }));
   for (const [name, transform] of [['turn', 'rotate(360deg)'], ['float', 'translateY(-8px)'], ['wind', 'translateX(18px)']]) {
     const part = frame.querySelector('.' + name);
+    if (!part) continue;
     const spin = name === 'turn';
-    part?.animate?.([{ transform: 'none' }, { transform }], {
+    motions.push(part.animate([{ transform: 'none' }, { transform }], {
       duration: spin ? 4400 : 1100, iterations: spin ? 1 : 4, direction: spin ? 'normal' : 'alternate',
       easing: spin ? 'linear' : 'ease-in-out',
-    });
+    }));
   }
+  addReplay(frame, motions);
+}
+
+function addReplay(frame, motions) {
+  if (!motions.length) return;
+  const replay = document.createElement('button');
+  replay.type = 'button';
+  replay.className = 'sp-replay';
+  replay.textContent = '↻ Replay';
+  replay.addEventListener('click', () => {
+    for (const motion of motions) {
+      motion.currentTime = 0;
+      motion.play();
+    }
+  });
+  frame.classList.add('sp-demo');
+  frame.appendChild(replay);
+}
+
+// Trace the question's own data, leaving every value visible throughout.
+export function tracePattern(visual, question) {
+  const { beat, difficulty } = question;
+  if (!/^Level 4(?:$| )/.test(difficulty) || visual.hidden) return;
+  const lights = beat === 'dockingLights';
+  const solar = beat === 'panelFixed';
+  if (!lights && !solar && beat !== 'satelliteSignal' && beat !== 'marsCraters') return;
+  if (!visual.querySelectorAll) return;
+  if (lights) visual.classList.add('sp-lights');
+  const groups = [];
+  if (lights) {
+    for (const row of visual.querySelectorAll('.sp-visual__row')) groups.push([...row.querySelectorAll('.sp-tile')]);
+  } else {
+    const rows = visual.querySelectorAll('.sp-visual__row');
+    for (const row of rows) {
+      row.querySelectorAll('.sp-tile').forEach((tile, i) => (groups[i] ??= []).push(tile));
+    }
+  }
+  const cue = document.createElement('div');
+  cue.className = 'sp-trace';
+  cue.textContent = solar ? 'Each block lasts 30 minutes. Watch for the shadow.'
+    : lights ? 'Watch the direction and count the lights.'
+    : beat === 'marsCraters' ? 'Match each strip to its crater count.'
+    : 'Follow the signals. What changes each time?';
+  visual.appendChild(cue);
+  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (!visual.animate) return;
+  const motions = [];
+  groups.forEach((group, i) => {
+    if (group.some(tile => tile.textContent === '?')) return;
+    for (const tile of group) {
+      const shade = solar && i === 2;
+      motions.push(tile.animate([
+        { offset: 0, transform: 'none' },
+        { offset: 0.15, backgroundColor: shade ? '#324967' : '#ffcf61', color: shade ? '#fff' : '#251904', transform: 'translateY(-3px)' },
+        { offset: 0.85, backgroundColor: shade ? '#324967' : '#ffcf61', color: shade ? '#fff' : '#251904', transform: 'translateY(-3px)' },
+        { offset: 1, transform: 'none' },
+      ], { duration: 720, delay: i * 740 }));
+    }
+  });
+  addReplay(cue, motions);
 }

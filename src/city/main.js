@@ -527,8 +527,8 @@ async function main() {
   await story.intro({
     eyebrow: 'Chapter 2',
     title: 'Forces and Machines',
-    line: rules.state.builtFinal ? `Welcome back, ${heroName()}! The Engineering Workshop is built.` : t(`Pushes, pulls and machines: fix the city, build the bridge and raise the Engineering Workshop, ${heroName()}.`,
-      `Pushes, pulls and machines! Fix the city and build the bridge, ${heroName()}.`),
+    line: rules.state.builtFinal ? `Welcome back, ${heroName()}! The Engineering Workshop is built.` : t(`${heroName()}, fix the city machines to open the bridge. Build the Engineering Workshop across the moat!`,
+      `${heroName()}, solve puzzles to open the bridge. Build the Workshop on the island!`),
     lookAt: new THREE.Vector3((BOUNDS.minX + BOUNDS.maxX) / 2, 0, (BOUNDS.minZ + BOUNDS.maxZ) / 2),
     scene: (run) => playOpening({ run, scene, camera, root: world.root, newtonAt: newton.at, chasePose, markers: filmMarkers }),
   });
@@ -591,6 +591,7 @@ function tick(dt) {
     navTimer -= gdt;
     if (navTimer <= 0) { navTimer = 0.2; navGoal = currentTarget(); nav.setTarget(navGoal); }
     nav.update(gdt, player.position);
+    hud?.setDestination(!filming && mode.targetBeacon && !mode.navArrow ? navGoal : null, player.position, INTERACT_RADIUS);
   }
   if (miner) miner.update(gdt);
   if (newton) newton.update(gdt);

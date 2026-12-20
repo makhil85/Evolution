@@ -354,12 +354,12 @@ export function createCityRules({ level, storage } = {}) {
   function missionLines() {
     const next = [];
     if (!bridgeUnlocked()) {
-      next.push(L(`Open the bridge: solve any 3 medium quests (${mediumSolvedCount()}/3) or the hard one.`, `Solve 3 puzzles to open the bridge (${mediumSolvedCount()}/3).`));
+      next.push(L(`Open the bridge with 3 medium quests (${mediumSolvedCount()}/3) or the hard Blueprint Lock.`, `Solve 3 puzzles to open the bridge (${mediumSolvedCount()}/3).`));
       for (const m of mediums) if (!state.solved[m]) next.push(MEDIUM_OPTION_TEXT[lvl][m]);
       if (!state.solved.key) next.push('Blueprint Lock outside the moat');
     }
-    if (bridgeUnlocked() && !state.solved.bridge) next.push(L('The golden lock at the moat is open: solve Bridge Builder for 5 planks.', 'The gold lock is open! Solve the bridge puzzle.'));
-    if (state.solved.bridge && !state.builtFinal) next.push(L('Cross the bridge, collect resources and build the Engineering Workshop.', 'Cross the bridge. Get what you need. Build the Workshop.'));
+    if (bridgeUnlocked() && !state.solved.bridge) next.push(L('Follow the main road east to the moat. Solve Bridge Builder for 5 planks.', 'Follow the road east to the bridge puzzle.'));
+    if (state.solved.bridge && !state.builtFinal) next.push(L('Gather supplies. Cross the bridge east to build the Engineering Workshop.', 'Gather supplies. Cross the bridge to build the Workshop.'));
     const lines = next.slice(0, 3);
     return lines.length ? lines : [L('Go back to the chapters to continue.', 'Go back to the chapters.')];
   }

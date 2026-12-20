@@ -10,12 +10,13 @@ const MAX_SHOWN = 4;
 const EDGE = 8;   // px kept clear of the screen edge
 const GAP = 6;    // px between two signs, or a sign and a HUD panel
 // The HUD cards and pills (the page's own Help chip and Chapters button sit outside .rv-hud).
-const HUD_SEL = '.rv-top__head > *, .rv-topline > *, .rv-progress, .rv-quests, .rv-side, .rv-onboard, .rv-interact, .rv-flight, .rv-toast, .pl-chip, #rvBackToChapters';
+const HUD_SEL = '.rv-top__head > *, .rv-topline > *, .rv-progress, .rv-quests, .rv-side, .rv-onboard, .rv-interact, .rv-flight, .rv-toast, .pl-chip, #rvAudio, .rv-grownup-jump, .play-nav-text, #rvBackToChapters';
 const HUD_EVERY = 6; // frames between HUD reads (each read can force a layout)
 
 const hudPool = [];  // {l,t,r,b}, reused by every read
 let hudCount = 0;
 let frame = 0;
+let lastWidth = 0, lastHeight = 0;
 const recs = [];     // per-sign records, reused: {s, d, goal, ok, l, t, r, b}
 const order = [];    // indexes into recs, sorted each frame
 const kept = [];     // records already shown this frame
@@ -52,11 +53,16 @@ export function fitLabels(signs, camera, goal = null) {
     for (const s of signs) s.visible = !!s.userData.want;
     return;
   }
-  if (frame++ % HUD_EVERY === 0) readHud();
+
   camera.updateMatrixWorld();
   camera.getWorldDirection(_f);
   const W = window.innerWidth;
   const H = window.innerHeight;
+  if (W !== lastWidth || H !== lastHeight || frame++ % HUD_EVERY === 0) {
+    readHud();
+    lastWidth = W;
+    lastHeight = H;
+  }
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
 
   // The sign that stands nearest the goal spot (within 3 units) is the goal's.
@@ -65,6 +71,8 @@ export function fitLabels(signs, camera, goal = null) {
   if (goal) {
     for (const s of signs) {
       if (!s.userData.want) continue;
+      // The Chapter 3 signpost is five units from its building.
+      if (goal.siteId && s.userData.siteId === goal.siteId) { goalSign = s; break; }
       const g = Math.hypot(s.position.x - goal.x, s.position.z - goal.z);
       if (g < best) { best = g; goalSign = s; }
     }

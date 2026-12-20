@@ -541,6 +541,7 @@ function tick(dt) {
     navTimer -= gdt;
     if (navTimer <= 0) { navTimer = 0.2; navGoal = currentTarget(); nav.setTarget(navGoal); }
     nav.update(gdt, player.position);
+    hud?.setDestination(!filming && mode.targetBeacon && !mode.navArrow ? navGoal : null, player.position, INTERACT_RADIUS);
   }
   if (miner) miner.update(gdt);
   if (tools) tools.update(gdt);
