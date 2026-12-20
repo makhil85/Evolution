@@ -4,14 +4,16 @@
 //   release/Evolution.zip   the same, zipped (written here, no outside
 //                          tools, and read back to check every file)
 // Give people the zip; they unzip it and double-click PLAY.bat.
-import { copyFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, copyFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
-const FILES = ['play-server.mjs', 'PLAY.bat', 'play.command', 'HOW-TO-PLAY.txt'];
+const FILES = ['play-server.mjs', 'PLAY.bat', 'PLAY EVOLUTION.bat', 'play.command', 'HOW-TO-PLAY.txt'];
 for (const f of FILES) copyFileSync(new URL(`./play/${f}`, import.meta.url), new URL(`../dist/${f}`, import.meta.url));
 try { chmodSync(new URL('../dist/play.command', import.meta.url), 0o755); } catch { /* Windows */ }
-console.log('Launchers copied into dist/.');
+for (const file of ['START_HERE.md', 'CHAPTER_DELTA.md']) copyFileSync(file, join('dist', file));
+console.log('Launchers and handoff notes copied into dist/.');
 
 mkdirSync(new URL('../release/', import.meta.url), { recursive: true });
 
@@ -48,7 +50,7 @@ function makeZip(root, names) {
   // A fixed date (1 Jan 2026) so the same build gives the same zip.
   const DOS_TIME = 0; const DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1;
   for (const name of names) {
-    const data = readFileSync(join(root, name));
+    const data = readFileSync(join(name === sourceName ? 'release' : root, name));
     const packed = deflateRawSync(data, { level: 9 });
     const store = packed.length >= data.length; // already-compressed images: keep as is
     const body = store ? data : packed;
@@ -99,7 +101,16 @@ function checkZip(path, expected) {
 
 // Run it (after the helpers above are defined).
 const zipPath = 'release/Evolution.zip';
+// Only committed files from this repository belong in the source snapshot.
+// Keep it out of the served game directory and support builds without Git.
 const files = listFiles('dist');
+const sourceName = 'Evolution-source.zip';
+if (existsSync('.git')) {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+  if (resolve(git('rev-parse', '--show-toplevel')) !== resolve('.')) throw new Error('Unexpected repository root');
+  git('archive', '--format=zip', '--output=release/' + sourceName, 'HEAD');
+  files.push(sourceName);
+}
 writeFileSync(zipPath, makeZip('dist', files));
 checkZip(zipPath, files.length);
 console.log(`Made ${zipPath} (${(statSync(zipPath).size / 1048576).toFixed(1)} MB, ${files.length} files). Share that file.`);

@@ -33,10 +33,13 @@ const server = createServer(async (req, res) => {
 function listen(port, tries = 20) {
   server.once('error', (e) => { if (e.code === 'EADDRINUSE' && tries > 0) listen(port + 1, tries - 1); else { console.error(e.message); process.exit(1); } });
   server.listen(port, '127.0.0.1', () => {
-    const url = `http://localhost:${port}/`;
+    const url = `http://${preview ? "127.0.0.1" : "localhost"}:${port}/`;
     console.log(`\n  Evolution is running at ${url}\n  (Keep this window open while you play. Close it to stop.)\n`);
     const open = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
-    exec(open, () => {});
+    if (process.env.EVOLUTION_TEST !== '1') exec(open, () => {});
   });
 }
-listen(8173);
+const preview = process.argv.includes('--preview');
+const port = process.env.EVOLUTION_TEST === '1' && process.env.EVOLUTION_TEST_PORT
+  ? Number(process.env.EVOLUTION_TEST_PORT) : preview ? 18273 : 8173;
+listen(port, preview ? 0 : 20);

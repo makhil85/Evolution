@@ -1,7 +1,9 @@
 EVOLUTION - how to play
 =======================
 
-Windows:  double-click PLAY.bat
+Windows:  double-click PLAY EVOLUTION.bat for port 18273 (Node.js).
+          See START_HERE.md for check mode and development.
+          PLAY.bat remains available for port 8173.
 Mac:      double-click play.command
           (the first time, right-click it > Open, because Mac is careful
            with downloaded files)

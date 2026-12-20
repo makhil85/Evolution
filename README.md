@@ -1,5 +1,7 @@
 # Evolution
 
+[Start on a new laptop](START_HERE.md) · [Chapter changes](CHAPTER_DELTA.md) · [Download the latest playable release](https://github.com/makhil85/Evolution/releases/latest/download/Evolution.zip)
+
 (Formerly "Rocket Village"; renamed by the lead on 2026-10-09. Save keys keep their `rocket_village_` prefix so no one loses progress.)
 
 A Three.js + Vite educational adventure game for children (about 6-10). The
