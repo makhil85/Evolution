@@ -402,5 +402,6 @@ renderer.setAnimationLoop((ms) => {
   t = now;
   if (spinning && !dragging) turntable.rotation.y += dt * 0.45;
   if (mixer) mixer.update(dt * playbackRate);
+  rig?.updateFace(dt * playbackRate, animId);
   renderer.render(scene, camera);
 });

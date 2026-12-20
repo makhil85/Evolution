@@ -235,6 +235,7 @@ export function buildCabinScene(game) {
     elapsed += dt;
     const t = elapsed;
 
+    rig.updateFace(dt);
     animateGirl(t);
     water.uTime.value = t;
     water.mesh.position.y = 0.05 + Math.sin(t * 0.8 + 1) * 0.03;

@@ -14,6 +14,20 @@ try {
       assert.ok(Math.abs(geometry.boundingBox.min.y) < 1e-5);
       assert.ok(Math.abs(geometry.boundingBox.max.y - 1.3) < 1e-5);
       for (const attr of Object.values(geometry.attributes)) assert.ok(attr.array.every(Number.isFinite), hero + id);
+      const targets = geometry.morphAttributes.position;
+      assert.deepEqual(targets.map(t => t.name), ['blink', 'joy']);
+      for (const t of targets) {
+        assert.equal(t.count, geometry.attributes.position.count);
+        assert.ok(t.array.every(Number.isFinite));
+        assert.ok(t.array.some((v, i) => v !== geometry.attributes.position.array[i]));
+      }
+      const face = rig.mesh.morphTargetInfluences;
+      rig.updateFace(2.79, 'idle');
+      assert.ok(face[0] > 0.99 && face[1] === 0);
+      rig.updateFace(0.3, 'cheer');
+      assert.ok(face[0] === 0 && face[1] > 0.9);
+      rig.updateFace(1, 'idle');
+      assert.ok(face[1] < 0.001);
       const { skinWeight, skinIndex } = geometry.attributes;
       for (let i = 0; i < skinWeight.array.length; i += 4) {
         let sum = 0;
@@ -36,7 +50,7 @@ try {
       count++;
     }
   }
-  console.log(count, 'hero and hair combinations passed height, skinning, finite geometry and idle loop checks');
+  console.log(count, 'hero and hair combinations passed height, skinning, expressions, finite geometry and idle loop checks');
 } finally {
   await vite.close();
 }

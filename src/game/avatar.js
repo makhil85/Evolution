@@ -37,7 +37,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  * are requested by name and hold the body until they finish. Keeping that
  * distinction here means callers never have to think about crossfades.
  */
-function makeAnimator(root, clips) {
+function makeAnimator(root, clips, updateFace) {
   if (!clips || !clips.length) {
     return { update() {}, play() {}, stop() {}, names: [], mixer: null };
   }
@@ -114,6 +114,7 @@ function makeAnimator(root, clips) {
         }
       }
       mixer.update(dt);
+      updateFace?.(dt, current?.getClip().name);
     },
 
     /**
@@ -223,7 +224,7 @@ export async function loadAvatar({ height = AVATAR_HEIGHT } = {}) {
 
   if (!gltf) {
     const rig = buildPlaceholder(height);
-    const animator = makeAnimator(rig.group, rig.clips);
+    const animator = makeAnimator(rig.group, rig.clips, rig.updateFace);
     return {
       group: rig.group,
       isPlaceholder: true,

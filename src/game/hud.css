@@ -1293,3 +1293,23 @@
 @media (min-width: 901px) {
   body:has(.rv-grownup-jump) .rv-hud .rv-toasts { bottom: 56px; }
 }
+
+.rv-hud .rv-workbench {
+  background: #102c3c; border: 1px solid #458494; border-radius: 14px;
+  padding: 6px 12px; margin: 10px 0; font: 600 15px/1.4 system-ui; color: #eafaff;
+}
+.rv-hud .rv-workbench summary { color: #94eee0; padding: 6px 0; }
+.rv-hud .rv-workbench :is(summary, button) { pointer-events: auto; cursor: pointer; }
+.rv-hud .rv-workbench :focus-visible { outline: 3px solid #ffd473; outline-offset: 2px; }
+.rv-hud .rv-workbench div { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin: 6px 0; }
+.rv-hud .rv-workbench button, .rv-hud .rv-workbench span {
+  font: 750 16px system-ui; color: white; background: #224961; border: 1px solid #5998b1;
+  border-radius: 9px; padding: 8px; min-width: 41px; min-height: 40px; text-align: center;
+}
+.rv-hud .rv-workbench span {
+  flex: 1; background: linear-gradient(to top, #16756f var(--fill), #193948 var(--fill));
+}
+.rv-hud .rv-workbench button:hover { border-color: #ffd473; }
+.rv-hud .rv-workbench button[aria-pressed=true] { text-decoration: line-through 3px #ffb277; background: #182a36; color: #a8b8c4; }
+.rv-hud .rv-workbench button:disabled { opacity: .5; cursor: default; }
+.rv-hud .rv-workbench meter { flex: 1; min-width: 80px; height: 34px; }

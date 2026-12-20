@@ -284,15 +284,9 @@ export function addGroundDetail(material, { grain = 3.4, blotch = 0.085 } = {}) 
          float grass = smoothstep(0.0, 0.05, greenness) * (1.0 - stone);
          float dirt  = clamp(1.0 - grass - stone, 0.0, 1.0);
 
-         // --- grass: blades with a direction, not a woven crosshatch -------
-         // The old detail was sin(x)*sin(y) at one frequency on EVERY surface,
-         // which is a regular diagonal weave - it made grass, path and plaza
-         // all look like the same piece of matting. Blades run high frequency
-         // across the world and low along it, so they read as growth.
-         float bladeAngle = 0.6 + gnoise(w * 0.08) * 0.9;
-         vec2 bd = vec2(cos(bladeAngle), sin(bladeAngle));
-         float blades = sin(dot(w, bd) * uGrain * 9.0 + gnoise(w * 2.2) * 5.0);
-         float grassDetail = blades * 0.055 + (gnoise(w * 1.4) - 0.5) * 0.13;
+         // Irregular fine and broad patches avoid repeating directional stripes.
+         float grassDetail = (gnoise(w * uGrain * 0.65) - 0.5) * 0.10
+                           + (gnoise(w * 0.45 + 19.0) - 0.5) * 0.08;
 
          // --- dirt: grit and worn patches, nothing periodic at all ---------
          float grit = gnoise(w * 6.5) * 0.5 + gnoise(w * 17.0) * 0.5;

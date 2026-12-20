@@ -1564,6 +1564,7 @@ export function createShip({ look = null, name = null, bank = true } = {}) {
 
   function update(dt) {
     dt = Math.min(dt, 0.1);
+    girl.updateFace(dt);
     time += dt;
     for (const k of Object.keys(A)) step(A[k], dt);
     const wasClosed = clawWasClosed;

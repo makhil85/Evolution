@@ -31,6 +31,33 @@ export function showFlightSketch(root, question) {
     <text x="100" y="38" fill="#ffdb8e" font-family="system-ui" font-weight="700" font-size="16">${title}</text>
     <text x="100" y="61" fill="#e0edff" font-family="system-ui" font-size="14">${detail}</text></svg>`;
   root.appendChild(frame);
+  if (question.beat === 'firstOrbit') {
+    const trial = document.createElement('div');
+    trial.className = 'sp-orbit-trial';
+    const lap = document.createElement('button');
+    lap.type = 'button';
+    lap.className = 'sp-replay';
+    lap.textContent = 'Fly one lap';
+    const readout = document.createElement('span');
+    readout.setAttribute('aria-live', 'polite');
+    readout.textContent = 'Try the first 4 laps';
+    let count = 0;
+    lap.addEventListener('click', () => {
+      count = (count + 1) % 5;
+      const mins = count * 90;
+      readout.textContent = count ? count + (count === 1 ? ' sunrise' : ' sunrises') + ' in ' +
+        Math.floor(mins / 60) + ' h ' + mins % 60 + ' min' : 'Try the first 4 laps';
+      lap.textContent = count === 4 ? 'Reset laps' : 'Fly one lap';
+      const ship = frame.querySelector('.turn');
+      if (ship?.animate && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        for (const motion of ship.getAnimations()) motion.cancel();
+        if (count) ship.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 950 });
+      }
+    });
+    trial.append(readout, lap);
+    root.appendChild(trial);
+    return; // Only fly counted laps in this activity.
+  }
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   if (!frame.animate) return;
   const motions = [];

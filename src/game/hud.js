@@ -29,6 +29,7 @@ import { gameStorage } from '../gameStorage.js';
 // No dependencies, no framework, plain DOM.
 
 import './hud.css';
+import { createWorkbench } from './workbench.js';
 import { checkAnswer, getQuestion, parentHintsFor, wrongAnswerMessage } from './questions.js';
 import { MARKER_COLOR } from './stations.js';
 import { audio } from './audio.js';
@@ -1256,6 +1257,7 @@ export class Hud {
     this._qPrompt.textContent = q.prompt || '';
 
     this._renderVisual(q.visual);
+    this._renderLearningAid(q);
     this._renderAnswers(q);
 
     this._qFeedback.hidden = true;
@@ -1339,6 +1341,12 @@ export class Hud {
       if (row && row.arrow) this._qVisual.appendChild(el('div', 'rv-visual__arrow', '↓'));
     });
     this._qVisual.hidden = false;
+  }
+
+  _renderLearningAid(q) {
+    this._learningAid?.remove();
+    this._learningAid = createWorkbench(q);
+    if (this._learningAid) this._qVisual.after(this._learningAid);
   }
 
   _renderAnswers(q) {

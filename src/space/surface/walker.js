@@ -397,6 +397,7 @@ export function createWalker({ gravity, look = null, groundTint = 0x5a5854, gait
   }
 
   function animate(dt, speed) {
+    rig.updateFace(dt, oneShot);
     time += dt;
     // Locomotion weights.
     if (!oneShot) {

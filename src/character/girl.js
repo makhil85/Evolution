@@ -1062,6 +1062,8 @@ export function buildGirlGeometry(choices = {}) {
     return top.concat(bot.reverse());
   };
 
+  // Only the face decals deform. Keep the skull, glasses and hair rigid.
+  const faceParts = new Map();
   const EYE_X = 0.044;
   const EYE_Y = -0.010;
   const EYE_W = 0.028;   // half-width of the opening
@@ -1087,6 +1089,7 @@ export function buildGirlGeometry(choices = {}) {
     for (let i = 0; i <= 16; i++) opening.push(upper(i / 16));
     for (let i = 15; i >= 1; i--) opening.push(lower(i / 16));
 
+    const eyeStart = parts.length;
     // Sclera, slightly domed like an eyeball.
     decal(opening, 0xfffcfa, 0.0015, { bulge: 0.0016, cx: ex, cy: EYE_Y, rx: EYE_W });
     // Iris with a darker rim and lighter centre, pupil, two catchlights.
@@ -1116,6 +1119,7 @@ export function buildGirlGeometry(choices = {}) {
     for (let i = 16; i >= 0; i--) { const [px, py] = lower(i / 16); lidDn.push([px, py - 0.0045]); }
     decal(lidDn, skin, 0.0038);
 
+    const lashStart = parts.length;
     // The lash line: thin at the inner corner, heavier at the outer, with a
     // small flick past the corner; a few lashes at the outer half.
     decal(bandPts((t) => {
@@ -1136,6 +1140,10 @@ export function buildGirlGeometry(choices = {}) {
     decal(bandPts((t) => { const [px, py] = upper(0.18 + t * 0.76); return [px, py + 0.0058 + 0.0006 * t]; }, () => 0.0007),
       shade(skin, 0.83), 0.0041);
 
+    for (let i = eyeStart; i < parts.length; i++) {
+      faceParts.set(i, i === lashStart ? 'lash' : 'eye');
+    }
+    faceParts.set(parts.length, 'brow');
     // Brows: tapered, arched, a clear gap between them.
     const brow = (t) => [side * (0.016 + 0.046 * t), EYE_Y + 0.033 + 0.006 * Math.sin(Math.PI * Math.min(1, t * 0.82 + 0.05)) - 0.0035 * t];
     decal(bandPts(brow, (t) => (BOY ? 0.0054 : 0.0045) * (1 - t * t) * (0.62 + 0.38 * smooth(t * 7)) + 0.0007), BROW, 0.0018);
@@ -1157,9 +1165,12 @@ export function buildGirlGeometry(choices = {}) {
     }
     decal(pts, color, push);
   };
+  const mouthStart = parts.length;
   smile(0.024, 0.005, 0.014, 0x672838, 0.0022);
   smile(0.019, 0.006, 0.009, 0xfff4eb, 0.0033);
   decal(ellipsePts(0, -0.0795, 0.008, 0.0017), 0xf67b83, 0.0033);
+
+  for (let i = mouthStart; i < parts.length; i++) faceParts.set(i, 'mouth');
 
   // Freckles across the nose and cheeks.
   if (c.freckles === 'some') {
@@ -1528,9 +1539,11 @@ export function buildGirlGeometry(choices = {}) {
   }
   if (v !== total) throw new Error(`girl: skinned ${v} of ${total} vertices`);
   const flag = new Float32Array(total);
+  const ranges = [];
   let f = 0;
   for (let i = 0; i < parts.length; i++) {
     const n = parts[i].attributes.position.count;
+    if (faceParts.has(i)) ranges.push([faceParts.get(i), f, f + n]);
     if (partThin[i]) flag.fill(1, f, f + n);
     f += n;
   }
@@ -1547,6 +1560,7 @@ export function buildGirlGeometry(choices = {}) {
     mp.setXYZ(i, mp.getX(i) * (1 + 0.18 * amount),
       bodyY(y) + (y - 1.2) * 0.065 * amount, mp.getZ(i) * (1 + 0.14 * amount));
   }
+  merged.userData.faceRanges = ranges;
   merged.computeVertexNormals();
   return merged;
 }
@@ -1605,6 +1619,7 @@ export function buildGirlRig(choices = {}, {
   group.name = 'girl';
   group.add(root);
 
+  const face = makeExpressions(geometry, scale, lift);
   const mesh = new THREE.SkinnedMesh(geometry, material);
   mesh.name = 'girlBody';
   mesh.castShadow = true;
@@ -1648,5 +1663,58 @@ export function buildGirlRig(choices = {}, {
   const sampled = sampleAllClips(scale);
   const clips = sampled.map((s) => toThreeClip(s, byName));
 
-  return { group, mesh, hull, skeleton, bones, byName, scale, lift, clips, sampled, geometry };
+  return { group, mesh, hull, skeleton, bones, byName, scale, lift, clips, sampled, geometry,
+    updateFace(dt, pose) { face(mesh.morphTargetInfluences, dt, pose); },
+  };
+}
+
+// Absolute targets preserve the exact grounded bounds of the skinned model.
+// The upper lash becomes the closed lid while the other layers tuck under it.
+function makeExpressions(geometry, scale, lift) {
+  const pos = geometry.attributes.position;
+  const blink = pos.clone();
+  const joy = pos.clone();
+  blink.name = 'blink';
+  joy.name = 'joy';
+  for (const [part, first, end] of geometry.userData.faceRanges) {
+    for (let i = first; i < end; i++) {
+      const x = pos.getX(i) / (scale * 1.18);
+      const y = ((pos.getY(i) - lift) / scale - 1.2) / 1.065 + 1.2 - HEAD_Y;
+      const depth = faceZ(x, y);
+      const set = (attr, px, py, inset = 0) => attr.setXYZ(i,
+        pos.getX(i) + (px - x) * scale * 1.18, pos.getY(i) + (py - y) * scale * 1.065,
+        pos.getZ(i) + (faceZ(px, py) - depth + inset) * scale * 1.14);
+      if (part === 'eye' || part === 'lash') {
+        const t = (Math.abs(x) - 0.044) / 0.028;
+        const line = -0.014 + 0.005 * t * t;
+        if (part === 'lash') {
+          const arc = Math.sin(Math.PI * Math.min(1, Math.max(0, (t + 1) * 0.47 + 0.02)));
+          set(blink, x, line + y + 0.010 - 0.020 * Math.pow(arc, 0.85));
+        } else {
+          set(blink, x, line + (y + 0.010) * 0.035, -0.008);
+        }
+        set(joy, x, y + 0.003 - (y + 0.010) * 0.17);
+      } else if (part === 'brow') {
+        set(joy, x, y + 0.006 - 0.003 * Math.abs(x) / 0.065);
+      } else {
+        const corner = Math.min(1, Math.abs(x) / 0.024);
+        set(joy, x * 1.22, -0.068 + (y + 0.068) * 1.32 + 0.006 * corner * corner);
+      }
+    }
+  }
+  geometry.morphTargetsRelative = false;
+  geometry.morphAttributes.position = [blink, joy];
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let clock = 0, next = 2.7, smile = 0;
+  return (weights, dt, pose) => {
+    if (still || !(dt > 0)) return;
+    clock += dt;
+    const phase = clock - next;
+    const close = phase < 0 ? 0 : phase < 0.09 ? smooth(phase / 0.09) : 1 - smooth((phase - 0.09) / 0.13);
+    if (phase >= 0.22) next = clock + 3.7 + Math.sin(clock * 1.6);
+    const target = pose === 'cheer' || pose === 'dance' ? 1 : pose === 'wave' ? 0.68 : 0;
+    smile += (target - smile) * (1 - Math.exp(-10 * dt));
+    weights[0] = close;
+    weights[1] = smile * (1 - close);
+  };
 }
