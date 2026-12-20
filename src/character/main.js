@@ -41,8 +41,8 @@ const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
 
 // Three-point-ish lighting. She is previewed close up here, unlike in the
 // game, so flat toon shading would hide the shapes the choices actually change.
-scene.add(new THREE.HemisphereLight(0xdff0ff, 0x6b7f6a, 1.5));
-const key = new THREE.DirectionalLight(0xfff6e2, 2.0);
+scene.add(new THREE.HemisphereLight(0xfff8f3, 0xffe1d5, 1.95));
+const key = new THREE.DirectionalLight(0xfff6ed, 2.35);
 key.position.set(2.5, 4, 3);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
