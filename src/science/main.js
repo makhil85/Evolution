@@ -84,9 +84,8 @@ function playBlocked() {
 }
 
 function readInput() {
-  const direction = walk.read();
-  // Follow normally turns on left/right. Strafe with a stable heading during touch.
-  if (direction) return { ...direction, cameraYaw: camView.yaw, keepFacing: camView.view === 'follow', jump: false };
+  const direction = walk.read(camView);
+  if (direction) return direction;
   if (playBlocked()) return { forward: 0, strafe: 0, run: false, jump: false };
   const forward = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
   const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);

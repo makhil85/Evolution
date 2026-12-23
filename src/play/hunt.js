@@ -148,6 +148,9 @@ export function createHunt({ data, storageKey, storage = gameStorage(), onFound 
 /** The parchment clue card: title "Clue 2 of 4", the text, a big "Got it". */
 function clueCard({ eyebrow, index, total, lead, text }) {
   if (!HAS_DOM) return null;
+  const hint = line => navigator.maxTouchPoints > 0
+    ? line.replace(/Press E\b/g, 'Tap the action').replace(/press E\b/g, 'tap the action')
+    : line;
   const card = el('div', 'pl-clue');
   card.appendChild(el('div', 'pl-clue__eyebrow', `📜 ${eyebrow || 'Treasure hunt'}`));
   card.appendChild(el('h2', 'pl-clue__title', `Clue ${index + 1} of ${total}`));
@@ -155,8 +158,8 @@ function clueCard({ eyebrow, index, total, lead, text }) {
   dots.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < total; i++) dots.appendChild(el('i', i < index ? 'is-done' : i === index ? 'is-now' : ''));
   card.appendChild(dots);
-  if (lead) card.appendChild(el('p', 'pl-clue__lead', lead));
-  card.appendChild(el('p', 'pl-clue__text', text));
+  if (lead) card.appendChild(el('p', 'pl-clue__lead', hint(lead)));
+  card.appendChild(el('p', 'pl-clue__text', hint(text)));
   const actions = el('div', 'pl-clue__actions');
   const ok = el('button', 'pl-bigbtn', 'Got it');
   ok.type = 'button';

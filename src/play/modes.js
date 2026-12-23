@@ -102,10 +102,11 @@ export function choosePlayMode({ level = 4, current = savedPlayModeId() || 'easy
     const ids = Object.keys(PLAY_MODES);
     const start = ids.includes(current) ? current : 'easy';
 
+    const touch = navigator.maxTouchPoints > 0;
     const card = el('div', 'pl-card');
     card.appendChild(el('div', 'pl-eyebrow', 'Play mode'));
     card.appendChild(el('h2', 'pl-title', title));
-    card.appendChild(el('p', 'pl-sub', level === 1
+    card.appendChild(el('p', 'pl-sub', touch ? 'Drag to walk. Drag farther to run. Lift to stop. Tap a nearby action to use it.' : level === 1
       ? 'This changes the help. The questions stay the same. You can change it any time.'
       : 'This changes the help and mining. The questions stay the same. Change it any time with the Help button.'));
 
@@ -130,12 +131,18 @@ export function choosePlayMode({ level = 4, current = savedPlayModeId() || 'easy
       head.append(icon, el('span', 'pl-mode__name', m.label));
       if (m.id === start) head.appendChild(el('span', 'pl-mode__tag', 'Current'));
       b.appendChild(head);
-      b.appendChild(el('div', 'pl-mode__blurb', level === 1 ? m.blurbL1 : m.blurb));
+      const blurb = level === 1 ? m.blurbL1 : m.blurb;
+      const touchHelp = {
+        easy: 'Follow the arrow. Tap once to collect glowing items.',
+        medium: 'Find the marker. Tap a few times to mine.',
+        hard: 'No markers. Tap more to mine. Follow clues to find the treasure.',
+      };
+      b.appendChild(el('div', 'pl-mode__blurb', touch ? touchHelp[m.id] : blurb));
       b.appendChild(el('div', 'pl-mode__whathead', 'What changes'));
       const ul = el('ul', 'pl-mode__what');
       for (const r of describeMode(m)) {
         const li = el('li', r.on ? 'is-on' : 'is-off');
-        li.append(el('span', 'pl-ck', r.on ? '✓' : '–'), el('span', null, r.text));
+        li.append(el('span', 'pl-ck', r.on ? '✓' : '–'), el('span', null, touch ? r.text.replace('Press E', 'Tap') : r.text));
         ul.appendChild(li);
       }
       b.appendChild(ul);

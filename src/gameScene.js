@@ -8,6 +8,7 @@ import { buildAllStructures, PLACEMENTS } from './game/structures.js';
 import { configureRenderer, buildLightRig, freezeShadows, refreshStaticShadows } from './game/toonPipeline.js';
 import { createCharacterController } from './game/physics.js';
 import { createHeldKeys } from './game/heldKeys.js';
+import { bindTouchWalk } from './game/touchWalk.js';
 import { bindCameraDrag, createCameraView } from './game/cameraView.js';
 import { addJumpPanel, isGrownUp } from './play/grownUp.js';
 import { loadAvatar } from './game/avatar.js';
@@ -117,7 +118,9 @@ addEventListener('keydown', (e) => {
 // The camera sits at +Z behind her, so "forward" is -Z: north, up the road,
 // toward the village. Spawning with yaw = PI put the camera on the far side
 // and walked her off the south edge of the board.
-bindCameraDrag(renderer.domElement, dx => camView.drag(dx), () => playBlocked() || hud?.isModalOpen() || launch?.active);
+bindCameraDrag(renderer.domElement, dx => camView.drag(dx), () => playBlocked() || hud?.isModalOpen() || launch?.active, { touch: false });
+const touchBlocked = () => !controller || playBlocked() || hud?.isModalOpen() || launch?.active || opening?.active || story?.active || arrivalNow?.active;
+const walk = bindTouchWalk(renderer.domElement, touchBlocked);
 
 /**
  * What a plain visit shows: always the child's own game.
@@ -192,6 +195,8 @@ function solveEverything(eng, stopAt = null) {
 }
 
 function readInput() {
+  const direction = walk.read(camView);
+  if (direction) return direction;
   // A child answering a question must not also be walking away from the
   // building. The previous build had exactly this bug - it kept feeding
   // movement keys to the controller while a modal was open.
@@ -462,6 +467,7 @@ async function main() {
 
   hud = createHud({ mount: document.body, title: 'Chapter 3 - Ready for Lift-off', cameraView: camView.view });
   hud.onCamera = toggleCamera;
+  hud.onInteract = () => { if (!touchBlocked()) onInteract?.(); };
   // Two wrong tries on a question (lead rule): the chapter starts again.
   hud.onCorrect = () => { avatar?.play?.('cheer'); confetti(1800); };
   hud.onOutOfTries = () => {
@@ -980,11 +986,12 @@ function tick(dt, now = performance.now()) {
       const step = engine && engine.current();
       const isTarget = near && step && step.stationId === near.id;
       const mineable = pickups && !pickups.autoCollect ? pickups.nearestWithin(player.position, MINE_REACH) : null;
-      if (flying || hud.isModalOpen() || playBlocked()) hud.hideInteract();
-      else if (mineable) hud.setInteract(`Mine ${mineable.node.resource} ${miner.progressOf(mineable.id)}/${playMode.mineHits}`, 'E');
-      else if (huntZoneHere()) hud.setInteract('Look here', 'E');
+      const key = walk.touched ? 'Tap' : 'E';
+      if (flying || touchBlocked()) hud.hideInteract();
+      else if (mineable) hud.setInteract(`Mine ${mineable.node.resource} ${miner.progressOf(mineable.id)}/${playMode.mineHits}`, key);
+      else if (huntZoneHere()) hud.setInteract('Look here', key);
       else if (!near) hud.hideInteract();
-      else hud.setInteract(isTarget ? (step.title || 'Start') : 'Not yet', isTarget ? 'E' : '');
+      else hud.setInteract(isTarget ? (step.title || 'Start') : 'Not yet', isTarget ? key : '');
     }
   }
   // The orbit arrival draws its own scene while it is on screen.

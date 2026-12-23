@@ -55,9 +55,10 @@ export function bindTouchWalk(canvas, blocked) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   return {
     get touched() { return touched; },
-    read() {
+    read(camView) {
       if (owner !== null && blocked()) stop();
-      return direction;
+      // Follow normally turns on left/right. Keep its heading stable while dragging.
+      return direction && { ...direction, cameraYaw: camView.yaw, keepFacing: camView.view === 'follow', jump: false };
     },
   };
 }
