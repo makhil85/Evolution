@@ -42,7 +42,7 @@ export function bindTouchWalk(canvas, blocked) {
     const scale = Math.min(1, radius / distance);
     x = e.clientX - dx * scale;
     y = e.clientY - dy * scale;
-    direction = { forward: -dy / distance, strafe: dx / distance, run: distance >= 46 };
+    direction = { forward: -dy / distance, strafe: dx / distance, run: false, speedScale: distance >= 46 ? 0.78 : 0.58 };
     pad.hidden = false;
     pad.style.transform = `translate(${x - radius}px,${y - radius}px)`;
     knob.style.transform = `translate(${dx * scale}px,${dy * scale}px)`;

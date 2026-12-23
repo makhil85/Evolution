@@ -34,8 +34,9 @@ function wantTouch() {
  * @param {HTMLElement} root  the HUD root
  * @param {{ controls: object, bus: object }} opts
  */
-export function createTouchPad(root, { controls, bus }) {
+export function createTouchPad(root, { controls, bus, swipe = false }) {
   let enabled = wantTouch();
+  root.classList.toggle('swipe-flight', swipe);
   const hybrid = !enabled && new URLSearchParams(location.search).get('touch') !== '0'
     && !!(navigator.maxTouchPoints || window.matchMedia?.('(any-pointer: coarse)').matches);
   const pad = el('div', 'sp-touch');
@@ -178,8 +179,10 @@ export function createTouchPad(root, { controls, bus }) {
       closeFollow = !!st.closeFollow;
       slideArrows = !!(st.ringRun || st.onFoot);
       last = key;
-      up.labelEl.textContent = wide && !st.onFoot ? '▲ Burn' : '▲';
-      use.labelEl.textContent = wide || st.onFoot ? 'Use' : 'E';
+      const orbit = swipe && !st.onFoot;
+      down.labelEl.textContent = orbit ? 'Reverse' : '▼';
+      up.labelEl.textContent = orbit ? 'Burn' : wide && !st.onFoot ? '▲ Burn' : '▲';
+      use.labelEl.textContent = swipe || wide || st.onFoot ? 'Use' : 'E';
       up.setAttribute('aria-label', st.ringRun ? 'Steer up' : st.onFoot ? 'Move forward' : 'Burn forward');
       aim.labelEl.textContent = aimLabel;
       aim.setAttribute('aria-label', aimLabel[0] + aimLabel.slice(1).toLowerCase());

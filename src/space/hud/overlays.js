@@ -226,7 +226,15 @@ export function createOverlays(host) {
         root.appendChild(titleRow);
         root.appendChild(el('h3', 'sp-modal__title', 'How to Fly'));
         const table = el('table', 'sp-controls-table');
-        for (const [key, desc] of CONTROL_ROWS) {
+        const swipe = document.querySelector('.sp-hud.is-touch.swipe-flight .sp-touch:not(.is-on-foot)');
+        const rows = swipe ? [
+          ['Swipe sideways', 'Turn the rocket. A long swipe turns it around.'],
+          ['Burn', 'Tap for a boost or hold for a longer burn.'],
+          ['Reverse', 'Push backward or stop an automatic burn.'],
+          ['Aim / Steady', 'Hold to aim or stop spinning.'],
+          ['Use', 'Grab, scan, land or dock.'],
+        ] : CONTROL_ROWS;
+        for (const [key, desc] of rows) {
           const tr = el('tr');
           const tdKey = el('td');
           for (const part of key.split(' / ')) {

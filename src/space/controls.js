@@ -67,12 +67,14 @@ export function createControls({ bus, element }) {
     tapped = useTap = jumpTap = false;
     down.clear();
     if (pointer !== null) endDrag(pointer);
+    mouse.touch = false;
     mouse.dx = mouse.dy = mouse.wheel = 0;
   }
 
   function onPointerDown(e) {
     if (!enabled || modal || pointer !== null || e.button !== 0 && e.button !== 2) return;
     pointer = e.pointerId;
+    mouse.touch = e.pointerType === 'touch';
     mouse.dragging = true;
     mouse.lastX = e.clientX;
     mouse.lastY = e.clientY;
@@ -157,6 +159,7 @@ export function createControls({ bus, element }) {
     /** Mouse movement since the last call, then zeroed. */
     takeMouse() {
       const out = { dx: mouse.dx, dy: mouse.dy, wheel: mouse.wheel, dragging: mouse.dragging };
+      if (mouse.touch) out.touch = true;
       mouse.dx = 0; mouse.dy = 0; mouse.wheel = 0;
       return out;
     },

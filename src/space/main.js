@@ -179,7 +179,7 @@ scene.add(shipBeacon);
 const hud = createHud({ mount: document.getElementById('hud-root'), bus });
 const controls = createControls({ bus, element: renderer.domElement });
 // On-screen buttons on touch screens with no mouse (hud/touch.js): they press the same keys.
-const touch = createTouchPad(hud.root, { controls, bus });
+const touch = createTouchPad(hud.root, { controls, bus, swipe: !OUTER });
 // The camera view button in the left column (instruments.js): the same as C (cycleView).
 hud.instruments.cameraButton.addEventListener('click', () => {
   hud.instruments.cameraButton.blur();
@@ -778,7 +778,7 @@ function setCue(kind, text) {
   burnCue.style.display = bottomPanelUp() ? 'none' : 'block';
   burnCue.style.background = look[0];
   burnCue.style.color = look[1];
-  if (touch.enabled) text = text.replaceAll('Space', '▲');
+  if (touch.enabled) text = text.replaceAll('Space', OUTER ? '▲' : 'Burn');
   if (burnCue.textContent !== text) burnCue.textContent = text;
 }
 
@@ -1479,8 +1479,16 @@ let practicePlume = 0;
 let practicePressed = false;
 let practiceShots = 0;
 let practiceTurn = false;
+let touchHeading = null;
+let practiceTouch = false;
+window.addEventListener('blur', () => { touchHeading = null; });
 let firstBurnHeading = null;
 let wasFiring = false;
+function swipeHint(step) {
+  if (step === 'a1_arrive') return 'Tap Burn, then swipe sideways to turn around.';
+  if (step === 'a1_orbit') return 'Swipe to face backward. Tap Burn to slow down.';
+  return 'Swipe left or right to turn. Watch your path.';
+}
 const practiceHint = document.createElement('div');
 practiceHint.className = 'sp-practice-hint';
 practiceHint.hidden = true;
@@ -1538,6 +1546,28 @@ function tick(realDt, render = true, practiceDt = realDt) {
 
   const input = controls.sample();
   const paused = modalOpen || game.paused || game.frozen;
+  const mouse = controls.takeMouse();
+  const swipe = !OUTER && touch.enabled;
+  if (mouse.dragging && (mouse.dx || mouse.dy)) noteInput();
+  // In orbit, a horizontal swipe sets the nose heading. One long swipe
+  // requests a half-turn. Use the ship's own torque to turn and settle.
+  const dx = swipe && mouse.touch ? mouse.dx : 0;
+  if (swipe && mouse.touch) { mouse.dx = mouse.dy = 0; mouse.dragging = false; }
+  if (!swipe || paused || game.cinematic || ship.landedOn || game.autopilot?.on ||
+      game.warpIndex !== 0 || input.turn || input.steady) {
+    touchHeading = null;
+  } else {
+    if (dx) {
+      const halfTurn = Math.min(180, innerWidth * 0.38);
+      const remaining = (touchHeading ?? ship.angle) - ship.angle + dx * Math.PI / halfTurn;
+      touchHeading = ship.angle + Math.max(-Math.PI, Math.min(Math.PI, remaining));
+    }
+    if (touchHeading !== null) {
+      const delta = touchHeading - ship.angle;
+      if (Math.abs(delta) < 0.012 && Math.abs(ship.angVel) < 0.03) touchHeading = null;
+      else input.turn = Math.max(-1, Math.min(1, delta * 4 - ship.angVel * 2.5));
+    }
+  }
   // Is she steering by hand right now? Questions wait until she has let go
   // for a while (missions.js, QUIET_S); the autopilot's own key presses don't count.
   game.kidSteering = !game.autopilot?.on && !ship.landedOn && !game.cinematic
@@ -1558,14 +1588,18 @@ function tick(realDt, render = true, practiceDt = realDt) {
   const pressed = input.fire || input.thrust > 0;
   if (tutorialStep !== practiceStep) {
     const instruction = game.missions.step?.objective || '';
-    practiceHint.textContent = document.querySelector('.sp-hud.is-touch')
-      ? instruction.replace('Space', '▲') : instruction;
+    practiceHint.textContent = swipe ? swipeHint(tutorialStep) : instruction;
+    practiceTouch = swipe;
     practiceStep = tutorialStep;
     practiceBoost = practiceShots = 0;
     practicePlume = 0;
     practiceTurn = false;
     firstBurnHeading = null;
     game.practiceDone = false;
+  }
+  if (practicing && practiceTouch !== swipe) {
+    practiceTouch = swipe;
+    practiceHint.textContent = swipe ? swipeHint(tutorialStep) : game.missions.step.objective;
   }
   if (!practicing || paused) { practiceBoost = 0; practicePlume = 0; }
   else if ((input.tapped || (pressed && !practicePressed)) && practiceShots < 2 && ship.fuel > 0) {
@@ -1578,12 +1612,13 @@ function tick(realDt, render = true, practiceDt = realDt) {
     const along = v.vx * Math.cos(ship.angle) + v.vz * Math.sin(ship.angle);
     if (tutorialStep === 'a1_orbit' && practiceTurn && along < -0.5 * v.speed) game.practiceDone = true;
     practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Your rocket slows down.'
-      : along > 0.5 * v.speed ? 'Boost! Now turn around with the arrows.'
+      : along > 0.5 * v.speed ? (swipe ? 'Boost! Swipe sideways to turn around.' : 'Boost! Now turn around with the arrows.')
         : 'Sideways push! Watch your path bend.';
-    if (practiceShots === 2) practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Now watch your speed.' : 'Two boosts done. Watch your path!';
+    if (swipe && tutorialStep === 'a1_arrive' && !game.practiceDone) practiceHint.textContent = 'Swipe sideways to turn around.';
+    else if (practiceShots === 2) practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Now watch your speed.' : 'Two boosts done. Watch your path!';
   } else if (input.turn && !practiceTurn) {
     practiceTurn = true;
-    if (practiceShots < 2) practiceHint.textContent = 'Turning changes your aim. Fire backward to brake!';
+    if (practiceShots < 2) practiceHint.textContent = swipe && tutorialStep === 'a1_arrive' ? 'Turn halfway around. Swipe again if needed.' : 'Turning changes your aim. Fire backward to brake!';
   }
   if (practicing && !paused) {
     if (tutorialStep === 'a1_arrive' && !game.practiceDone && practiceTurn && firstBurnHeading !== null) {
@@ -1765,8 +1800,6 @@ function tick(realDt, render = true, practiceDt = realDt) {
 
   // Camera BEFORE the visuals: the lens flare, distance glows and atmosphere
   // rims all read the camera, so they must see this frame's position.
-  const mouse = controls.takeMouse();
-  if (mouse.dragging && (mouse.dx || mouse.dy)) noteInput(); // dragging the view is playing too
   // The chase camera stays straight behind her (lead, 2026-10-06). It used
   // to swing up to 55% of the way toward a nearby planet, so the view kept
   // turning by itself and left/right turns looked reversed.
@@ -1997,7 +2030,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
  * hidden tab where requestAnimationFrame never fires.
  */
 game.debugShot = async (name, w = 1600, h = 900) => {
-  renderer.setSize(w, h, false);
+  renderer.setSize(w, h);
   composer.setSize(w, h);
   bloom.setSize(w, h);
   camera.aspect = w / h;

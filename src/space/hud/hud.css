@@ -1182,3 +1182,33 @@ body.in-ring-run:has(.sp-hud.is-touch) .rr-tip {
 @media (max-width: 600px) {
   body.sp-on-foot .play-nav-text { top: 74px; max-width: min(60vw, 300px); }
 }
+
+/* Chapter 4 orbit uses the sky for steering. Keep thrust separate. */
+.sp-hud.is-touch.swipe-flight .sp-touch:not(.is-on-foot) {
+  --edge: max(10px, env(safe-area-inset-bottom));
+  .sp-touch__dpad, .sp-touch__actions {
+    display: flex; gap: 8px; align-items: center; bottom: var(--edge);
+  }
+  .sp-touch__dpad { left: max(10px, env(safe-area-inset-left)); right: auto; }
+  .sp-touch__actions { right: max(10px, env(safe-area-inset-right)); }
+  .sp-touch__dpad .is-left, .sp-touch__dpad .is-right { display: none; }
+  .sp-touch__btn { position: static; width: clamp(62px, 19vw, 82px); height: 54px; font-size: 14px; border-radius: 18px; }
+  .sp-touch__dpad .is-up { position: static; background: #ba4814; border-color: #ffd499; height: 58px; font-size: 18px; }
+  .sp-touch__dpad .is-up.is-down { background: #fa7b20; }
+}
+body.earth-practice .sp-hud.is-touch.swipe-flight .sp-touch:not(.is-on-foot) {
+  .sp-touch__actions, .is-down-arrow { display: none; }
+  .sp-touch__dpad { left: auto; right: max(14px, env(safe-area-inset-right)); }
+}
+body.earth-practice .sp-hud.is-touch.swipe-flight :is(.sp-minimap, .sp-orbit, .sp-mission, .sp-instruments, .sp-view) { display: none; }
+body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-practice-hint { z-index: 6; }
+@media (max-width: 950px), (max-height: 540px) {
+  body:not(.sp-on-foot):has(.sp-hud.is-touch.swipe-flight) .rv-grownup-jump { left: 10px; bottom: 82px; }
+  body:not(.sp-on-foot) .sp-hud.is-touch.swipe-flight .sp-minimap { bottom: 85px; }
+  body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-practice-hint { top: auto; bottom: 15px; max-width: calc(100vw - 225px); }
+}
+@media (max-width: 580px) {
+  body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-practice-hint { bottom: 94px; max-width: calc(100vw - 24px); }
+  body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .rv-grownup-jump { bottom: 12px; }
+}
+@media (max-width: 580px) { body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-retry { bottom: 22px; right: 50%; transform: translateX(50%); } }

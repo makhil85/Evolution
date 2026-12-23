@@ -311,7 +311,9 @@ export class Hud {
     const m = mission && typeof mission === 'object' ? mission : {};
     const act = typeof m.act === 'string' ? m.act : '';
     const rawObjective = typeof m.objective === 'string' ? m.objective : '';
-    const objective = this.root.classList.contains('is-touch') ? rawObjective.replaceAll('Space', '▲') : rawObjective;
+    const objective = this.root.classList.contains('is-touch') ? this.root.classList.contains('swipe-flight')
+      ? rawObjective.replaceAll('Space', 'Burn').replace('turn around with the arrows', 'swipe sideways to turn around')
+      : rawObjective.replaceAll('Space', '▲') : rawObjective;
     const steps = Array.isArray(m.steps) ? m.steps : [];
 
     this._missionAct.textContent = act;
@@ -342,7 +344,7 @@ export class Hud {
   announce(title, text = '', ms = 6500) {
     // Lead F3 (2026-10-09): the banner waits until she has stopped playing; the newest
     // goal replaces one still waiting.
-    if (this.root.classList.contains('is-touch')) text = text.replaceAll('Space', '▲');
+    if (this.root.classList.contains('is-touch')) text = text.replaceAll('Space', this.root.classList.contains('swipe-flight') ? 'Burn' : '▲');
     this._goalNext = { title, text, ms, at: performance.now() };
     this._showGoalWhenQuiet();
   }

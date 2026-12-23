@@ -87,7 +87,7 @@ export function buildOverlay({ eyebrow, title, sub, startBlack }) {
       <div class="cine__name"></div>
       <div class="cine__sub"></div>
     </div>
-    <div class="cine__skip">Space to skip</div>`;
+    <div class="cine__skip">${navigator.maxTouchPoints ? 'Tap' : 'Space'} to skip</div>`;
   root.querySelector('.cine__eyebrow').textContent = eyebrow;
   root.querySelector('.cine__sub').textContent = sub || '';
   const name = root.querySelector('.cine__name');
