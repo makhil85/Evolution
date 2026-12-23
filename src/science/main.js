@@ -85,7 +85,11 @@ function playBlocked() {
 
 function readInput() {
   const direction = walk.read(camView);
-  if (direction) return direction;
+  if (direction) {
+    // A normal phone swipe can reach the stick rim in a single frame.
+    // Keep touch at walking pace, with a gentler speed for short drags.
+    return { ...direction, run: false, speedScale: direction.run ? 0.78 : 0.58 };
+  }
   if (playBlocked()) return { forward: 0, strafe: 0, run: false, jump: false };
   const forward = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
   const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -522,7 +526,7 @@ function fit() {
   const w = mount.clientWidth;
   const h = mount.clientHeight;
   if (w <= 0 || h <= 0) return;
-  renderer.setSize(w, h, false);
+  renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }

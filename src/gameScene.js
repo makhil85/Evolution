@@ -879,7 +879,7 @@ function fit() {
   // leaves the last good size in place and lets the observer below re-fit
   // the instant the container actually gets one.
   if (w <= 0 || h <= 0) return;
-  renderer.setSize(w, h, false);
+  renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }

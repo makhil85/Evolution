@@ -1394,3 +1394,38 @@
   .rv-hud:has(.rv-flight:not([hidden])) .rv-progress { flex-basis: 120px; }
   body:has(.rv-grownup-jump) .rv-hud .rv-flight:not([hidden]) { bottom: 56px; }
 }
+
+/* Small screens store the whole sidebar behind one touch target. */
+.rv-hud.rv-compact .rv-side {
+  inset: 52px max(8px, env(safe-area-inset-right)) auto auto;
+  width: fit-content;
+  flex-flow: column nowrap;
+  align-items: stretch;
+  max-height: min(56vh, 400px);
+  z-index: 5;
+}
+.rv-hud.rv-compact .rv-side > * { flex: none; }
+.rv-hud.rv-compact:not(.rv-mission-open) .rv-side > :not(.rv-card--mission),
+.rv-hud.rv-compact .rv-card--mission.is-collapsed :is(.rv-mission__peek, .rv-destination) {
+  display: none;
+}
+.rv-hud.rv-compact .rv-card--mission { order: -1; padding: 0 10px; }
+.rv-hud.rv-compact .rv-card__toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; }
+.rv-hud.rv-compact .rv-mission__body { padding-bottom: 10px; }
+.rv-hud.rv-compact.rv-mission-open .rv-side {
+  width: min(80vw, 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  background: #101a29ed;
+  border-radius: 14px;
+}
+.rv-hud.rv-compact .rv-side .rv-topline { flex-wrap: wrap; }
+.rv-hud.rv-compact .rv-interact { top: auto; bottom: max(66px, 12vh); }
+@media (max-width: 570px) {
+  .rv-hud.rv-compact .rv-top { right: 275px; padding-inline: 6px; }
+  .rv-hud.rv-compact :is(.rv-title, .rv-rank) { display: none; }
+  .rv-hud.rv-compact .rv-progress { min-width: 0; }
+}
+body:has(.rv-compact.rv-mission-open) .play-nav-text { visibility: hidden; }
+.rv-hud.rv-compact.rv-mission-open .rv-toasts { visibility: hidden; }

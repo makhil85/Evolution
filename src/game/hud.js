@@ -270,7 +270,16 @@ export class Hud {
     this._missionGoal = options.missionGoal || MISSION_GOAL;
     this._buildTop(options.title || 'Evolution', options);
     this._buildSide();
-    this._restoreMissionOpen();
+    this._smallScreen = window.matchMedia?.('(max-width: 900px), (max-height: 500px) and (pointer: coarse)');
+    this._syncMissionLayout = () => {
+      clearTimeout(this._missionFlashTimer);
+      this._missionCard.classList.remove('is-new');
+      this._compact = !!this._smallScreen?.matches;
+      this.root.classList.toggle('rv-compact', this._compact);
+      this._restoreMissionOpen();
+    };
+    this._syncMissionLayout();
+    this._smallScreen?.addEventListener?.('change', this._syncMissionLayout);
     this._bindMissionKey();
     this._buildFlight();
     this._buildInteract();
@@ -460,7 +469,7 @@ export class Hud {
   _setMissionOpen(open, { remember = true } = {}) {
     this._missionOpen = !!open;
     this._paintMission();
-    if (remember) {
+    if (remember && !this._compact) {
       try { gameStorage().setItem(MISSION_OPEN_KEY, open ? '1' : '0'); } catch { /* private mode */ }
     }
   }
@@ -485,6 +494,7 @@ export class Hud {
     const shown = this._missionShown();
     this._missionCard.classList.toggle('is-collapsed', !shown);
     this._missionCard.classList.toggle('is-moving', this._movingFold());
+    this.root.classList.toggle('rv-mission-open', shown);
     this._missionToggle.setAttribute('aria-expanded', String(shown));
     this._missionToggle.title = shown ? 'Hide the mission' : 'Show the mission';
   }
@@ -542,6 +552,7 @@ export class Hud {
    * her decision to keep the card closed.
    */
   _flashMission() {
+    if (this._compact) return;
     clearTimeout(this._missionFlashTimer);
     this._missionCard.classList.add('is-new');
     const wasOpen = this._missionOpen;
@@ -554,6 +565,7 @@ export class Hud {
 
   /** Did the child collapse it last time? Default is OPEN on a first visit. */
   _restoreMissionOpen() {
+    if (this._compact) return this._setMissionOpen(false, { remember: false });
     let open = true;
     try { open = gameStorage().getItem(MISSION_OPEN_KEY) !== '0'; } catch { /* private mode */ }
     this._setMissionOpen(open, { remember: false });
@@ -1675,6 +1687,7 @@ export class Hud {
 
   /** Remove every node and timer this HUD owns. */
   destroy() {
+    this._smallScreen?.removeEventListener?.('change', this._syncMissionLayout);
     if (this._onMissionKey) removeEventListener('keydown', this._onMissionKey);
     if (this._onChoiceKey) removeEventListener('keydown', this._onChoiceKey, true);
     this._destroyed = true;
