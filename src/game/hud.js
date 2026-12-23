@@ -1,3 +1,4 @@
+import { answerPad } from './answerPad.js';
 import { gameStorage } from '../gameStorage.js';
 // The interface layer: a DOM overlay sitting on top of the full-screen
 // WebGL canvas.
@@ -1394,6 +1395,7 @@ export class Hud {
     // The choice buttons are rebuilt per question, but the container and the
     // text controls are reused — so their "answered" state must be cleared here
     // or question N+1 opens already greyed out and unanswerable.
+    this._qTextRow.parentElement.querySelector('.number-pad')?.remove();
     this._qChoices.classList.remove('is-done');
     this._qInput.disabled = false;
     this._qSubmit.disabled = false;
@@ -1419,6 +1421,7 @@ export class Hud {
     } else {
       this._qChoices.hidden = true;
       this._qTextRow.hidden = false;
+      answerPad(this._qTextRow, this._qInput, q);
       this._qInput.value = '';
     }
   }
@@ -1509,6 +1512,7 @@ export class Hud {
     this._qChoices.classList.add('is-done');
     this._qInput.disabled = true;
     this._qSubmit.disabled = true;
+    this._qTextRow.parentElement.querySelector('.number-pad')?.remove();
     this._showFeedback(message || q.success || 'Correct!', 'good');
     try { this.onCorrect?.(); } catch { /* celebration only */ }
     this._qContinue.hidden = false;

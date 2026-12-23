@@ -1,3 +1,4 @@
+import { answerPad } from '../../game/answerPad.js';
 // The question modal: `hud.askQuestion(question) -> Promise<{correct, attempts}>`.
 //
 // Deliberately the SAME question schema as Chapter 3's src/game/questions.js
@@ -156,6 +157,7 @@ export function createQuestionModal(host, onGrade = () => {}) {
           root.appendChild(choicesWrap);
         } else {
           root.appendChild(answerRow);
+          answerPad(answerRow, input, question);
         }
         root.appendChild(feedback);
         root.appendChild(actions);
@@ -208,6 +210,7 @@ export function createQuestionModal(host, onGrade = () => {}) {
           choicesWrap.classList.add('is-done');
           input.disabled = true;
           submit.disabled = true;
+          root.querySelector('.number-pad')?.remove();
           showFeedback(question.success || 'Correct!', 'good');
           continueBtn.hidden = false;
           try { continueBtn.focus(); } catch { /* detached */ }

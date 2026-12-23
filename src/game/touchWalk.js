@@ -58,6 +58,8 @@ export function bindTouchWalk(canvas, blocked, camera, tap) {
     stop();
     if (select) tap(tapScore(canvas, camera, e.clientX, e.clientY));
   };
+  // The synthetic click after a canvas tap can otherwise hit the puzzle it just opened.
+  canvas.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
   canvas.addEventListener('lostpointercapture', end);

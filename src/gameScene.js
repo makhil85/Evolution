@@ -1,3 +1,4 @@
+import { createWalkView } from './game/walkView.js';
 import { gameStorage } from './gameStorage.js';
 // Playable integration: board + structures + player + quest-driven building.
 // This is the scene that becomes the game; main.js switches over once the HUD
@@ -219,6 +220,7 @@ function toggleCamera() {
 // ---------------------------------------------------------------------------
 const village = new Village();
 const player = new THREE.Group();
+const walkView = createWalkView(scene, camera, player);
 const camView = createCameraView(player); // 'chase' or 'follow' (C, the Camera pill)
 let controller = null;
 let structures = null;
@@ -796,6 +798,7 @@ async function main() {
   hud.setInventory(engine.state.inventory);
 
   renderer.render(scene, camera);
+  walkView.prepare();
   freezeShadows(sun);
   phase('first frame');
   window.__loadTimings = timings;
@@ -827,7 +830,9 @@ async function main() {
   applyMode(loadPlayMode());
   modeChip = createModeChip({ level: playLevel, onChange: (id) => applyMode(PLAY_MODES[id]) });
   if (savedPlayModeId() === null) {
-    await whenIdle(); // a card she did not ask for opens only once she has stopped playing
+    // Show first-run help before the first drag can open a puzzle underneath it.
+    if (!navigator.maxTouchPoints) await whenIdle();
+    if (savedPlayModeId() !== null) return;
     chooserOpen = true;
     try { await choosePlayMode({ level: playLevel }); } finally { chooserOpen = false; }
     applyMode(loadPlayMode());
@@ -1013,6 +1018,7 @@ function tick(dt, now = performance.now()) {
     }
   }
   // The orbit arrival draws its own scene while it is on screen.
+  walkView.update(walkingCamera && !window.__freezeCamera);
   if (!arrivalNow?.render(dt)) renderer.render(scene, camera);
 
   frames += 1;

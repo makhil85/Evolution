@@ -224,7 +224,7 @@ body.rv-question-open .pl-chip { display: none !important; }
 
 /* --- narrow screens ------------------------------------------------------------------ */
 @media (max-width: 900px) {
-  .play-nav-text { bottom: auto; top: 104px; left: auto; right: 12px; transform: none; max-width: calc(100vw - 130px); }
+  .play-nav-text { bottom: auto; top: 104px; left: auto; right: 12px; transform: none; max-width: calc(100vw - 24px); white-space: normal; text-align: right; }
   .pl-cluebtn { bottom: auto; top: 104px; }
 }
 @media (max-width: 720px) {

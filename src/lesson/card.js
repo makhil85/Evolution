@@ -147,6 +147,13 @@ const CSS = `
 .ls-dot.is-active { background: var(--pl-cool); box-shadow: 0 0 0 3px rgba(86,212,255,.25); }
 .ls-btn { min-height: 42px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--pl-cool); color: var(--pl-ink); font: inherit; font-weight: 900; cursor: pointer; }
 .ls-btn--ghost { background: transparent; color: var(--pl-text); border: 1px solid rgba(255,255,255,.25); }
+@media (max-width: 580px) {
+  .ls-actions { flex-wrap: wrap; gap: 6px; }
+  .ls-actions .ls-btn { min-height: 44px; padding: 0 10px; }
+  .ls-actions .ls-dots { flex-wrap: wrap; }
+  .ls-card:not([data-game]) .ls-canvas { height: auto; aspect-ratio: 16/9; }
+  .ls-card[data-game="design-ship"] .ls-canvas { height: auto; aspect-ratio: 16/9; }
+}
 .ls-btn:disabled { opacity: .45; cursor: default; }
 .ls-btn.is-ready { animation: ls-ready 1.4s ease-in-out infinite; }
 .ls-card.is-asking .ls-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }

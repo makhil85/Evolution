@@ -382,7 +382,7 @@ export function createOpening({ camera, scene, sun, ground, chasePose, getAvatar
     ];
     const titleEl = el('div', 'cs-title');
     titleEl.append(el('div', 'cs-title__eyebrow', `Chapter ${chapter}`), el('div', 'cs-title__name', title), el('div', 'cs-title__line', line));
-    const skipHint = el('div', 'cs-skip', 'Press any key to skip');
+    const skipHint = el('div', 'cs-skip', globalThis.navigator?.maxTouchPoints ? 'Tap to skip' : 'Press any key to skip');
     document.body.append(dark, cap.node, ...cards, titleEl, skipHint);
     setTimeout(() => skipHint.classList.add('is-on'), 30);
 
@@ -711,7 +711,7 @@ export function createArrival({ renderer, rocket, level, chapter = 3 }) {
         const reduced = reducedMotion();
         const h = cinematicOn();
         const cap = makeCaption();
-        const skipHint = el('div', 'cs-skip', 'Press any key to skip');
+        const skipHint = el('div', 'cs-skip', globalThis.navigator?.maxTouchPoints ? 'Tap to skip' : 'Press any key to skip');
         document.body.append(cap.node, skipHint);
         setTimeout(() => skipHint.classList.add('is-on'), 30);
         const st = { resolve, h, cap, skipHint, shot: -1, skip: false, reduced, stopSkip: null };

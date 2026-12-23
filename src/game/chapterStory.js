@@ -73,6 +73,9 @@ body.cs-cinematic .pl-hint, body.cs-cinematic .pl-cluebtn, body.cs-cinematic #rv
 .cs-skip { position: fixed; right: 18px; bottom: calc(11vh + 12px); z-index: 9001; color: #c9d2e8;
   font: 500 13px/1 'Segoe UI', 'Trebuchet MS', system-ui, Arial, Helvetica, sans-serif; opacity: 0; transition: opacity .6s; pointer-events: none; }
 .cs-skip.is-on { opacity: .8; }
+@media (pointer: coarse) and (max-width: 600px) {
+  .cs-skip { bottom: max(16px, env(safe-area-inset-bottom)); }
+}
 .cs-confetti { position: fixed; inset: 0; z-index: 9002; pointer-events: none; }
 .cs-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -46%) scale(.96); z-index: 9003;
   width: min(92vw, 520px); background: #fffdf7; color: #1d2433; border-radius: 22px; padding: 28px 28px 24px;
@@ -307,7 +310,7 @@ export function createChapterStory({ camera, chasePose, getAvatar, getPlayerPos,
       begin();
       const card = el('div', 'cs-title');
       card.append(el('div', 'cs-title__eyebrow', eyebrow), el('div', 'cs-title__name', title), el('div', 'cs-title__line', line));
-      const skip = el('div', 'cs-skip', 'Press any key to skip');
+      const skip = el('div', 'cs-skip', globalThis.navigator?.maxTouchPoints ? 'Tap to skip' : 'Press any key to skip');
       document.body.append(card, skip);
       nodes.push(card, skip);
       // A timer, not requestAnimationFrame: rAF never fires in a hidden tab.
@@ -461,7 +464,7 @@ export function createChapterStory({ camera, chasePose, getAvatar, getPlayerPos,
       if (!scene) return after();
       // The film first: any key or click ends the film (the card still comes).
       // (A film that takes the keys has no skip hint: its own controls are the words on screen.)
-      const hint = holder ? null : el('div', 'cs-skip is-on', 'Press any key to skip');
+      const hint = holder ? null : el('div', 'cs-skip is-on', globalThis.navigator?.maxTouchPoints ? 'Tap to skip' : 'Press any key to skip');
       if (hint) document.body.appendChild(hint);
       let armed = false;
       setTimeout(() => { armed = true; }, 1000);

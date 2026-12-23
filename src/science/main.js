@@ -1,3 +1,4 @@
+import { createWalkView } from '../game/walkView.js';
 import { audio } from '../game/audio.js';
 import { gameStorage } from '../gameStorage.js';
 // Chapter 1 "Science Village", 3-D version (see CHAPTER1_PLAN.md).
@@ -106,6 +107,7 @@ let emotes = null;
 let story = null; // chapter opening / ending (src/game/chapterStory.js)
 let sun = null;
 const player = new THREE.Group();
+const walkView = createWalkView(scene, camera, player);
 const camView = createCameraView(player); // 'chase' or 'follow' (C, the Camera pill)
 const QUESTIONS = questionsFor(LEVEL);
 let rising = false; // the Science Center going up right now
@@ -437,6 +439,7 @@ async function main() {
   }, 3000);
 
   renderer.render(scene, camera);
+  walkView.prepare();
   freezeShadows(sun);
   document.getElementById('boot')?.classList.add('done');
   window.__science = {
@@ -481,7 +484,9 @@ async function main() {
   });
   // First time in a village chapter: ask how much help she wants (saved, shared by Chapters 1-3).
   if (savedPlayModeId() === null) {
-    await whenIdle(); // a card she did not ask for opens only once she has stopped playing
+    // Show first-run help before the first drag can open a puzzle underneath it.
+    if (!navigator.maxTouchPoints) await whenIdle();
+    if (savedPlayModeId() !== null) return;
     choosing = true;
     try { await choosePlayMode({ level: LEVEL }); } finally { choosing = false; }
   }
@@ -551,7 +556,9 @@ function tick(dt) {
   if (controller) {
     motion = controller.step(dt, camView.input(emotes ? emotes.input(readInput(), dt) : readInput(), dt));
     audio.contact(motion?.bumped, dt, story?.active);
-    if (!story?.update(dt)) updateCamera(dt);
+    const walking = !story?.update(dt);
+    if (walking) updateCamera(dt);
+    walkView.update(walking);
   }
   if (avatar) avatar.update(dt, motion);
   if (nav && world && rules) {

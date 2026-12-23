@@ -52,7 +52,7 @@ const CSS = `
   font: 600 14px system-ui, sans-serif; letter-spacing: .06em; opacity: 0; transition: opacity 600ms ease; }
 .cine__skip.is-shown { opacity: 1; }
 .cine--boarding .cine__skip { color: #fff7ea; background: rgba(5,12,25,.86); padding: 5px 10px; border-radius: 8px; }
-body.in-cinematic .sp-hud > *:not(.sp-modal-host):not([class*="modal"]) { opacity: 0; transition: opacity 600ms ease; }
+body.in-cinematic .sp-hud > *:not(.sp-modal-host):not([class*="modal"]) { opacity: 0; pointer-events: none; transition: opacity 600ms ease; }
 body:not(.in-cinematic) .sp-hud > * { transition: opacity 900ms ease; }
 @media (prefers-reduced-motion: reduce) {
   .cine__bar, .cine__fade, .cine__title, .cine__name span { transition: none; }

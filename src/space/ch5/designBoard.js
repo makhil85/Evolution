@@ -1,3 +1,4 @@
+import { answerPad } from '../../game/answerPad.js';
 // Design the starship (Chapter 6, act 0; the file keeps its Chapter 5 name):
 // five questions, and with each right answer the blueprint on the left gains
 // a part. By the end she has "invented" the ship herself: a thick cap of rock
@@ -239,11 +240,12 @@ export function playDesignBoard({ bus = null } = {}) {
         if (done) return;
         if (!input.value.trim()) { input.focus(); return; }
         grade(checkAnswer(q, input.value), go);
-        if (done) { input.readOnly = true; go.disabled = true; nextBtn.focus(); }
+        if (done) { choices.querySelector('.number-pad')?.remove(); input.readOnly = true; go.disabled = true; nextBtn.focus(); }
         else { input.focus(); input.select(); }
       };
       go.addEventListener('click', check);
       choices.append(input, go);
+      answerPad(go, input, q);
       setTimeout(() => { try { input.focus(); } catch { /* closed */ } }, 0);
     } else {
       for (const c of q.choices) {
