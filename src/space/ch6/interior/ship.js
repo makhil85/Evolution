@@ -491,6 +491,10 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     // The direction arrow: to the next station on this deck, else to the lift (the next station is on another deck).
     let near = null;
     for (const st of stations) if (st.deck === deck.spec.id && !st.done && Math.hypot(hx - st.x, hz - st.z) < REACH) near = st;
+    // The bridge rail stops a straight walk from the lift about 2.8 m from
+    // the marked spot. Let touch players use that console from this side.
+    if (!near && touch() && nx?.deck === 'bridge' && deck.spec.id === 'bridge' &&
+        Math.hypot(hx - nx.x, hz - nx.z) <= 3.2) near = nx;
     greet(near || nx, hx, hz, modal);
     if (nx && !modal && !near && !inLift(hx, hz)) {
       const here = nx.deck === deck.spec.id;
