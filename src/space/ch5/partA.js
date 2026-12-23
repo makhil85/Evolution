@@ -7,7 +7,7 @@ import { t } from '../level.js';
 import { lineUpOnce } from './lineup.js';
 import { lessonOnce } from '../../lesson/card.js';
 import { LESSON_5A, LESSON_5AA } from '../../lesson/lessons/ch5.js';
-import { buildRingRun } from './ringRun.js';
+import { buildRingRun, prepareRings } from './ringRun.js';
 import { LEVELS } from './ringRunLogic.js';
 
 /**
@@ -19,12 +19,14 @@ async function playRingRun(game) {
   const { hud } = game;
   let level = game.mode?.id === 'hard' ? 'medium' : 'easy';
   for (;;) {
+    const stage = prepareRings(game);
     const pick = await hud.choose({
       eyebrow: t('Ring run', 'Ring run'),
+      compactColumns: true,
       title: t('How thick is the ice?', 'How much ice?'),
       body: hud.root?.classList.contains('is-touch')
         ? t('Steer with the arrows. Hold FIRE to shoot blue ice and orange rock. A bump jams your gun.', 'Use the arrows. Hold FIRE to shoot ice and rock.')
-        : t('Space fires. Line up on blue ice (water) and orange rock (metal). A bump jams your gun, and big rocks need a true aim.', 'Space to shoot. Line up on the ice and rock. A bump jams your gun.'),
+        : t('Steer with arrows or WASD. Hold Space to shoot blue ice and orange rock. Aim at the center. Bumps jam your gun.', 'Use arrows or WASD. Hold Space to shoot. Bumps jam your gun.'),
       options: Object.values(LEVELS).map((L) => ({
         id: L.id, label: L.label, tag: L.id === level ? t('Suggested', 'Try this') : '',
         blurb: `${L.blurb} ${t(`Goal: ${L.goal.ice} ice, ${L.goal.rock} rock.`, `Get ${L.goal.ice} ice, ${L.goal.rock} rock.`)}`,
@@ -32,7 +34,7 @@ async function playRingRun(game) {
       current: level,
     });
     level = pick || level;
-    const res = await game.runScene(buildRingRun(game, { level, seed: Math.floor(Math.random() * 1e6) }));
+    const res = await game.runScene(buildRingRun(game, { level, seed: Math.floor(Math.random() * 1e6) }, stage));
     const st = (game.stats = game.stats || {});
     st.water = (st.water || 0) + res.water;
     st.ringRun = { ...(st.ringRun || {}), [level]: Math.max(res.water, st.ringRun?.[level] || 0) };

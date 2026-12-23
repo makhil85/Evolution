@@ -170,6 +170,26 @@ try {
     return ring.localToWorld(new THREE.Vector3(62.12 * Math.cos(Math.PI / 3), 62.12 * Math.sin(Math.PI / 3), 0));
   };
 
+  await okAsync('reduced motion holds the boarding view and still hands over', async () => {
+    const game = filmGame();
+    const cam = THREE_CAM();
+    const original = window.matchMedia;
+    window.matchMedia = () => ({ matches: true });
+    try {
+      const done = film.playBoardFilm(game);
+      drive(game, cam, 1);
+      const pos = cam.position.clone(), q = cam.quaternion.clone();
+      drive(game, cam, film.FILM_S - 0.2);
+      assert.ok(cam.position.distanceTo(pos) < 1e-8);
+      assert.ok(cam.quaternion.angleTo(q) < 1e-6);
+      drive(game, cam, film.FILM_S + 0.01);
+      await done;
+      assert.equal(game.controls.enabled, true);
+      assert.equal(game.snapshots, 1);
+      await wait(1600);
+    } finally { window.matchMedia = original; }
+  });
+
   await okAsync('the last frame is on the window: the camera is about 3 m off the glass, looking into it', async () => {
     const game = filmGame();
     const p = film.playBoardFilm(game);

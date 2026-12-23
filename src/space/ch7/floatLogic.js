@@ -161,12 +161,12 @@ export function step(s, dt) {
     if (i !== s.free && dist(s.room.handles[i], s.pos) < CATCH_R) { s.pos = { ...s.room.handles[i] }; s.vel = { x: 0, y: 0 }; s.stuck = { kind: 'handle', i }; s.note = 'Caught a handle. Tap where you want to go to push off.'; return s; }
   }
   // the outside walls, with the hatch on the right; a wall stops her only when she moves into it
-  const stop = (n, x, y, what) => { s.pos = { x, y }; s.vel = { x: 0, y: 0 }; s.stuck = { kind: 'wall', n }; s.note = what; };
+  const stop = (n, x, y, what, surface = 'wall') => { s.pos = { x, y }; s.vel = { x: 0, y: 0 }; s.stuck = { kind: 'wall', n, surface }; s.note = what; };
   const bumpNote = 'Bump! Tap where you want to go to push off the wall.';
   if (s.pos.x + r >= w && s.vel.x > 0) {
     const inHatch = s.pos.y > ROOM.hatch.y0 && s.pos.y < ROOM.hatch.y1;
     if (inHatch && s.got.length === s.room.parts.length) { s.pos = { x: w - r, y: s.pos.y }; s.vel = { x: 0, y: 0 }; s.status = 'won'; s.note = 'The hatch opens!'; return s; }
-    stop({ x: -1, y: 0 }, w - r, s.pos.y, inHatch ? 'The hatch is shut until you have all 3 parts.' : bumpNote);
+    stop({ x: -1, y: 0 }, w - r, s.pos.y, inHatch ? 'The hatch is shut until you have all 3 parts.' : bumpNote, inHatch ? 'hatch' : 'wall');
     return s;
   }
   if (s.pos.x - r <= 0 && s.vel.x < 0) { stop({ x: 1, y: 0 }, r, s.pos.y, bumpNote); return s; }
@@ -174,7 +174,7 @@ export function step(s, dt) {
   if (s.pos.y + r >= h && s.vel.y > 0) { stop({ x: 0, y: -1 }, s.pos.x, h - r, bumpNote); return s; }
   // crates
   const bump = hitBlock(s.room, s.pos, s.vel);
-  if (bump) stop(bump.n, bump.x, bump.y, 'Bump! Tap where you want to go to push off the crate.');
+  if (bump) stop(bump.n, bump.x, bump.y, 'Bump! Tap where you want to go to push off the crate.', 'crate');
   return s;
 }
 
@@ -210,7 +210,7 @@ export function throwTool(s, kind, to) {
   s.vel = { x: (s.stuck ? 0 : s.vel.x) + dv * u.x, y: (s.stuck ? 0 : s.vel.y) + dv * u.y };
   leaveHandle(s); s.throws -= 1; s.shots += 1;
   s.callout = { kind, at: s.t, dir: { x: u.x, y: u.y } }; // the card shows the two arrows (the direction is kept from the throw) and the sum for a few seconds
-  s.note = `Threw the ${T.name[1].toLowerCase()}. It goes the other way, and so do you.`;
+  s.note = `You get a push toward your target. The ${T.name[1].toLowerCase()} goes the other way.`;
   return true;
 }
 
@@ -345,9 +345,21 @@ export function playOut(s, policy = () => ({ kind: 'wait' }), dt = 1 / 60) {
   return s;
 }
 
-/** Strings a card or the test shows for the mode: label and the short goal. */
+/** Describe the obstacle without changing the direction of a push or consuming a throw. */
+export function contactHint(s, blocked = false) {
+  if (s.stuck.kind === 'handle') return blocked ? 'Aim away from your handle.' : 'You caught a yellow handle. Aim to push off.';
+  const { n, surface } = s.stuck;
+  const direction = Math.abs(n.x) > Math.abs(n.y) ? (n.x > 0 ? 'right' : 'left') : (n.y > 0 ? 'down' : 'up');
+  if (blocked) return `Aim ${direction}, away from the ${surface || 'wall'}.`;
+  if (surface === 'hatch') {
+    const left = s.room.parts.length - s.got.length;
+    return `Hatch locked. Push off to find ${left} more ${left === 1 ? 'part' : 'parts'}.`;
+  }
+  return `At the ${surface || 'wall'}. Aim ${direction} to push off.`;
+}
+
 export const MODE_BLURB = Object.freeze({
-  easy: ['Easy: a gentle drift, lots of handles, and an arrow that points the way.', 'Easy: an arrow shows the way.'],
+  easy: ['Easy: drift slowly and catch yellow handles to push off.', 'Easy: catch a yellow handle to push off.'],
   medium: ['Medium: faster drift, fewer handles. Think ahead.', 'Medium: think ahead.'],
   hard: ['Hard: fast drift, few handles and only 3 throws. Plan each one!', 'Hard: only 3 throws.'],
 });

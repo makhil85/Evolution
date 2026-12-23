@@ -91,7 +91,7 @@ export function createToolHands({ getAvatar, getPlayer, height = 1.4 }) {
   /** One press of E on resource `res` at world point `at`. */
   function swing(res, at) {
     const kind = TOOL_FOR[String(res || '').toLowerCase()];
-    audio.action(['axe', 'pickaxe', 'hammer', 'wrench'].includes(kind) ? kind : 'collect');
+    if (['axe', 'pickaxe', 'hammer', 'wrench'].includes(kind)) audio.action(kind);
     const player = getPlayer();
     // Face what she is working on (the controller only turns her while moving).
     if (player && at) player.rotation.y = Math.atan2(at.x - player.position.x, at.z - player.position.z);

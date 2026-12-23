@@ -55,6 +55,9 @@ function stridePose(u, k) {
   const s = Math.sin(p);
   const thighL = s * k.stride;
   const thighR = -s * k.stride;
+  // The elbow follows the shoulder and the relaxed wrist trails the elbow.
+  const elbowSwing = Math.sin(p - 0.35);
+  const wrist = 0.12 * k.swing * Math.sin(p - 0.55);
   // The knee folds a beat AFTER the thigh swings back, and that lag is most of
   // what separates a walk from a pair of scissors. POSITIVE X folds a knee
   // (heel toward the seat) on this rig - checked on side renders; the old
@@ -80,11 +83,13 @@ function stridePose(u, k) {
       // classic tell that an animation was never actually looked at.
       armL: [-s * k.swing, 0, 0.08],
       armR: [s * k.swing, 0, -0.08],
-      forearmL: [-k.elbow - hinge(-p) * k.elbow * 0.3, 0, 0],
-      forearmR: [-k.elbow - hinge(-p + Math.PI) * k.elbow * 0.3, 0, 0],
+      forearmL: [-k.elbow * (1.15 - 0.15 * elbowSwing), 0, 0],
+      forearmR: [-k.elbow * (1.15 + 0.15 * elbowSwing), 0, 0],
+      handL: [wrist, 0, 0],
+      handR: [-wrist, 0, 0],
     },
     // Twice per cycle, because there are two footfalls in one cycle.
-    pos: { hips: [0, Math.abs(Math.sin(p)) * k.bob - k.bob * 0.5, 0] },
+    pos: { hips: [0, (s * s - 0.5) * k.bob, 0] },
   };
 }
 
@@ -98,7 +103,8 @@ const runPose = (u) => stridePose(u, {
 
 function wavePose(u) {
   const wave = Math.sin(u * TAU * 3);   // three waves per loop
-  const settle = Math.min(1, u * 6);    // the arm comes up rather than snapping
+  const edge = Math.min(1, u * 6, (1 - u) * 6);
+  const settle = edge * edge * (3 - 2 * edge); // ease up and back down
   return {
     rot: {
       hips: [0, -0.05, 0],
@@ -107,7 +113,7 @@ function wavePose(u) {
       // Right arm up and out: Z is the side-swing axis, negative for her right.
       armR: [0, 0, -2.42 * settle],
       forearmR: [0, 0, (-0.2 + wave * 0.5) * settle],
-      handR: [0, 0, wave * 0.25],
+      handR: [0, 0, Math.sin(u * TAU * 3 - 0.5) * 0.18 * settle],
       armL: [0.05, 0, 0.09],
       forearmL: [-0.2, 0, 0.05],
     },

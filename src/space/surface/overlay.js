@@ -76,7 +76,7 @@ export function createOverlay({ mount = document.body } = {}) {
     g.font = `800 ${22 * s}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(prompt.key, kx + key / 2, ky + key / 2 - 1 * s);
+    g.fillText(prompt.key, kx + key / 2, ky + key / 2 - 1 * s, key * 0.88);
     // Progress ring round the key.
     if (prompt.progress >= 0) {
       const cx = kx + key / 2, cy = ky + key / 2, r = key * 0.78;

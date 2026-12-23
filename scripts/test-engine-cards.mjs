@@ -190,7 +190,7 @@ await check('1. a question asked before a jump: its late answer gives no after()
   await flush(2800);                    // a1_arrive: dialogue, then its 2.6 s wait
   m.tickCalm(QUIET_S + 1, false);       // hands-off time has passed
   m.update(0.016, {}, false);
-  m.tickCalm(10, false);                // the new practice window
+  m.tickCalm(61, false);                // the new practice window
   await flush(10);
   assert.deepEqual(game.st.asked, ['wingsFolded'], `asked before the jump: ${game.st.asked}`);
   const before = game.st.toasts.length;
@@ -427,7 +427,7 @@ await check('10. a throw while a step starts is logged, and the next step still 
   assert.ok(logged.some((l) => l.includes('mission enter') && l.includes('stub card failed')), 'the throw is logged');
   m.tickCalm(QUIET_S + 1, false);
   m.update(0.016, {}, false);
-  m.tickCalm(10, false);                // the chain is not dead: a1_arrive completes
+  m.tickCalm(61, false);                // the chain is not dead: a1_arrive completes
   await flush(60);
   assert.equal(m.step.id, 'a1_float', `step is ${m.step.id}`);
 });

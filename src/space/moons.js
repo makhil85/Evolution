@@ -1,7 +1,7 @@
 // Chapter 4 - procedural maps for Io, Europa, Ganymede and Callisto.
 //
 // No Solar System Scope map exists for them, so each one is painted by a
-// fragment shader ONCE at startup into an equirectangular render target
+// fragment shader ahead of time into an equirectangular render target
 // (same layout as the photo maps, so the same surface shader lights them).
 // Every texel is turned back into a direction on the sphere and the noise is
 // evaluated in 3-D, so there is no seam and no pinching at the poles.
@@ -18,6 +18,7 @@
 // staining is strongest, as on the real moon.
 import * as THREE from 'three';
 import { NOISE_GLSL } from './bodyShaders.js';
+import { TEXTURE_BASE } from './contracts.js';
 
 const BAKE_VERT = /* glsl */`
 varying vec2 vUv;
@@ -484,16 +485,37 @@ function bake(renderer, id, width) {
   return rt;
 }
 
-/**
- * Bake all four Galilean moons. Europa - the goal of the whole game - gets a
- * 4K map; the others 2K.
- * @returns {{[id: string]: THREE.WebGLRenderTarget}}
- */
+export const moonMapWidth = id => id === 'europa' ? 4096 : 2048;
+
+/** Developer export for scripts/bake-moons.cjs. Alpha stores height. */
 export function bakeMoonMaps(renderer) {
-  return {
-    io: bake(renderer, 'io', 2048),
-    europa: bake(renderer, 'europa', 4096),
-    ganymede: bake(renderer, 'ganymede', 2048),
-    callisto: bake(renderer, 'callisto', 2048),
-  };
+  return Object.fromEntries(Object.keys(PAINTERS).map(id => [id, bake(renderer, id, moonMapWidth(id))]));
+}
+
+/** Load the baked RGBA map, falling back to the original GPU bake per moon. */
+export async function loadMoonMap(renderer, id) {
+  const width = moonMapWidth(id);
+  const height = width / 2;
+  try {
+    if (typeof DecompressionStream === 'undefined') throw new Error('gzip unsupported');
+    const response = await fetch(`${TEXTURE_BASE}${id}-rgba-v1.bin`);
+    if (!response.ok || !response.body) throw new Error('moon map unavailable');
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    if (bytes.byteLength !== width * height * 4) throw new Error('invalid moon map size');
+    const texture = new THREE.DataTexture(bytes, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    texture.name = `${id}-procedural`;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.generateMipmaps = true;
+    texture.flipY = false;
+    texture.needsUpdate = true;
+    return { texture, dispose: () => texture.dispose() };
+  } catch {
+    return bake(renderer, id, width);
+  }
 }

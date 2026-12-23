@@ -80,6 +80,15 @@ export function newGame(mode, rnd = Math.random) {
 /** Distance between two points (theta_E units). */
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/** Resolve a miss into distance along the star's ray and sideways error. */
+export function missDirection(star, pt) {
+  const x = Math.cos(star.phi), y = Math.sin(star.phi);
+  const along = pt.x * x + pt.y * y;
+  const across = pt.y * x - pt.x * y;
+  if (along < 0 || Math.abs(across) > Math.abs(along - star.beta)) return 'line';
+  return along > star.beta ? 'in' : 'out';
+}
+
 /** Is a tap close enough to the star that is next to find? */
 export function tapHits(game, pt) {
   const star = game.stars[game.next];

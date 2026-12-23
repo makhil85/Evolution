@@ -6,6 +6,7 @@
 //    the chase camera got stuck in canopies in Chapter 2)
 //  - a deep forest belt outside the map edge
 import * as THREE from 'three';
+import { varyFoliage, clusterPlants } from '../game/foliage.js';
 import { instanceAsset, loadShared } from '../game/board.js';
 import { asset, packScaleFor, SCALE } from '../game/contracts.js';
 import { makeRng } from '../city/worldKit.js';
@@ -77,6 +78,7 @@ export async function buildResourceTrees(root) {
     b.meshes = b.list.length
       ? await instanceAsset(group, KENNEY(b.t.asset), b.list, { outline: false, castShadow: true, partTints: tintOf[b.t.asset] })
       : [];
+    varyFoliage(b.meshes, b.list);
   }
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -146,10 +148,11 @@ export async function buildScenery(root, { isFree }) {
     }
   }
 
+  clusterPlants(buckets, isFree, MAP_W, MAP_H, TILE);
   const jobs = [];
   for (const t of TREES) {
     const b = buckets[t.asset];
-    if (b) jobs.push(instanceAsset(group, KENNEY(t.asset), b.list, { outline: false, castShadow: true, partTints: t.tints }));
+    if (b) jobs.push(instanceAsset(group, KENNEY(t.asset), b.list, { outline: false, castShadow: true, partTints: t.tints }).then(meshes => varyFoliage(meshes, b.list)));
   }
   const simple = [
     ['bush', KENNEY('plant_bushDetailed'), { partTints: { grass: 0x4a9448 }, castShadow: false }],
@@ -159,7 +162,7 @@ export async function buildScenery(root, { isFree }) {
   ];
   for (const [key, path, opts] of simple) {
     const b = buckets[key];
-    if (b) jobs.push(instanceAsset(group, path, b.list, { outline: false, ...opts }));
+    if (b) jobs.push(instanceAsset(group, path, b.list, { outline: false, ...opts }).then(meshes => { if (key === 'bush') varyFoliage(meshes, b.list); }));
   }
   await Promise.all(jobs);
   return { group, counts: Object.fromEntries(Object.entries(buckets).map(([k, v]) => [k, v.list.length])) };

@@ -46,7 +46,7 @@ const MISSION_OPEN_KEY = 'space_ch4_mission_open';
 const MISSION_FLASH_MS = 6000;
 /** New messages are spaced out instead of arriving in a burst. */
 const TOAST_GAP_MS = 1500;
-const MAX_VISIBLE_TOASTS = 2;
+const MAX_VISIBLE_TOASTS = 1;
 /** A queued pure status line (a short one) older than this is dropped (its moment has passed). */
 const TOAST_STALE_MS = 12000;
 /** A waiting message, banner or the mission card looks again for a quiet moment this often. */
@@ -193,7 +193,7 @@ export class Hud {
   }
 
   _restoreMissionOpen() {
-    try { return gameStorage().getItem(MISSION_OPEN_KEY) !== '0'; } catch { return true; }
+    try { return gameStorage().getItem(MISSION_OPEN_KEY) === '1'; } catch { return false; }
   }
 
   _setMissionOpen(open, { remember = true } = {}) {
@@ -250,11 +250,9 @@ export class Hud {
   _flashMission() {
     clearTimeout(this._missionFlashTimer);
     this._missionCard.classList.add('is-new');
-    const wasOpen = this._missionOpen;
-    if (!wasOpen) this._setMissionOpen(true, { remember: false });
+    // Highlight the new title without changing the player's disclosure choice.
     this._missionFlashTimer = setTimeout(() => {
       this._missionCard.classList.remove('is-new');
-      if (!wasOpen) this._setMissionOpen(false, { remember: false });
     }, MISSION_FLASH_MS);
   }
 
@@ -312,7 +310,8 @@ export class Hud {
   setMission(mission) {
     const m = mission && typeof mission === 'object' ? mission : {};
     const act = typeof m.act === 'string' ? m.act : '';
-    const objective = typeof m.objective === 'string' ? m.objective : '';
+    const rawObjective = typeof m.objective === 'string' ? m.objective : '';
+    const objective = this.root.classList.contains('is-touch') ? rawObjective.replaceAll('Space', '▲') : rawObjective;
     const steps = Array.isArray(m.steps) ? m.steps : [];
 
     this._missionAct.textContent = act;
@@ -343,6 +342,7 @@ export class Hud {
   announce(title, text = '', ms = 6500) {
     // Lead F3 (2026-10-09): the banner waits until she has stopped playing; the newest
     // goal replaces one still waiting.
+    if (this.root.classList.contains('is-touch')) text = text.replaceAll('Space', '▲');
     this._goalNext = { title, text, ms, at: performance.now() };
     this._showGoalWhenQuiet();
   }
@@ -376,7 +376,9 @@ export class Hud {
     this._goal.classList.add('is-on');
     clearTimeout(this._goalTimer);
     this._goalTimer = setTimeout(() => { this._goal.classList.remove('is-on'); this._goal.classList.add('is-gone'); }, readLife([title, text], ms));
-    this._readPause([title, text]);
+    // A touch begun during a reading pause would be lost until the next press.
+    // The mission panel keeps the objective available after this banner fades.
+    if (!this.root.classList.contains('is-touch')) this._readPause([title, text]);
   }
 
   // --- contract: per-frame instruments --------------------------------------
@@ -410,7 +412,7 @@ export class Hud {
    * pauses). Messages
    * queue behind the one on screen rather than pushing it out early.
    * @param {string} text
-   * @param {{kind?: 'info'|'good'|'warn', ms?: number}} [opts]  ms is a floor: a longer reading time is kept, a shorter one ignored
+   * @param {{kind?: 'info'|'good'|'warn', ms?: number, navigationHint?: boolean}} [opts]  ms is a floor: a longer reading time is kept, a shorter one ignored
    */
   toast(text, opts = {}) {
     const message = typeof text === 'string' ? text.trim() : '';
@@ -420,7 +422,7 @@ export class Hud {
     const now = performance.now();
     const seenAt = this._toastSeen.get(message);
     const shownNow = this._toasts.some((e) => e.message === message);
-    if (!shownNow && seenAt !== undefined && now - seenAt < 10000) return;
+    if (shownNow || (seenAt !== undefined && now - seenAt < 10000)) return;
     this._toastSeen.set(message, now);
     const newestShown = this._toasts[this._toasts.length - 1];
     const sameAsNewest = !!newestShown && newestShown.message === message;
@@ -461,7 +463,8 @@ export class Hud {
       return;
     }
     // A longer text pauses the flight while she reads it; a short status never does.
-    if (!isShort(message, LEVEL)) this._readPause(message);
+    // Deck directions repeat the navigation arrow. Keep touch movement live.
+    if (!opts.navigationHint && !isShort(message, LEVEL)) this._readPause(message);
 
     const kind = ['good', 'warn'].includes(opts.kind) ? opts.kind : 'info';
     const node = el('div', `sp-toast is-${kind}`);
@@ -667,6 +670,16 @@ export class Hud {
     this._focus = !!on;
     this.root.classList.toggle('is-focus', this._focus);
     if (!this._focus) this._holdEnded();
+  }
+
+  // A route can change while a long instruction is waiting for an input break.
+  dismissToast(message) {
+    if (!message) return;
+    this._toastQueue = this._toastQueue.filter((q) => q.text !== message);
+    this._toastSeen.delete(message);
+    for (const entry of this._toasts.slice()) {
+      if (entry.message === message) this._dismissToast(entry);
+    }
   }
 
   _dismissToast(entry) {

@@ -4,17 +4,56 @@
 // counts, the unlock rules, the recipe spend and "missing" message, old-save
 // normalisation, and pickup persistence across a reload.
 
+import * as THREE from 'three';
+import { clusterPlants, varyFoliage } from '../src/game/foliage.js';
 import { questionsFor } from '../src/city/questions.js';
 import { createCityRules } from '../src/city/rules.js';
 import {
   STORE_KEYS, QUEST_IDS, MEDIUM_QUESTS, QUEST_TO_BUILD, MAX_PIECES, RECIPE, RESOURCE_KEYS,
 } from '../src/city/contracts.js';
 import { PICKUPS, stationsFor } from '../src/city/layout.js';
+import { buildGround, buildWater } from '../src/city/worldGround.js';
 import { checkAnswer } from '../src/game/questions.js';
 import { readMs, needsClick } from '../src/play/readTime.js';
 
 let passed = 0;
 const failures = [];
+
+// A scenery pass must leave the walkable map and harvest indices intact.
+{
+  const list = Array.from({ length: 400 }, (_, i) => ({
+    x: i % 20 - 9.5, z: Math.floor(i / 20) - 9.5, rotY: 0, scale: 1,
+  }));
+  list.push({ x: 25, z: 25, rotY: 0, scale: 1 });
+  const count = list.length;
+  clusterPlants({ flower: { list } }, (x, y) => {
+    if (x >= 20 || y >= 20) throw new Error('out of bounds scenery lookup');
+    return x < 10;
+  }, 20, 20, 1);
+  ok(list.length > count && list.length <= count + 18, 'limited companion plants');
+  ok(list.slice(count).every(p => p.x < 0 && Number.isFinite(p.z)), 'only free tiles get plants');
+  const batch = name => new THREE.InstancedMesh(new THREE.BoxGeometry(),
+    new THREE.MeshBasicMaterial({ name }), count);
+  const trunk = batch('woodBark'), crown = batch('leafsGreen#123456');
+  const original = trunk.instanceMatrix.array.slice();
+  varyFoliage([trunk, crown], list.slice(0, count));
+  ok(!trunk.instanceColor && original.every((v, i) => v === trunk.instanceMatrix.array[i]), 'trunks unchanged');
+  ok(crown.instanceColor?.count === count && crown.instanceMatrix.array.every(Number.isFinite)
+    && original.some((v, i) => v !== crown.instanceMatrix.array[i]), 'varied crowns at stable indices');
+}
+
+// Every water vertex must have a matching bed vertex, even on winding banks.
+{
+  const terrain = buildGround();
+  const ground = terrain.getObjectByName('groundMap').geometry.attributes.position;
+  const water = buildWater().mesh.geometry.attributes.position;
+  const key = (p, i) => [p.getX(i), p.getZ(i)].map(v => Math.round(v * 10000)).join(',');
+  const coords = new Set(Array.from({ length: ground.count }, (_, i) => key(ground, i)));
+  ok(water.count > 0 && Array.from({ length: water.count }, (_, i) => coords.has(key(water, i))).every(Boolean),
+    'moat and bed coordinates match');
+  ok(terrain.children.every(m => m.geometry.attributes.position.array.every(Number.isFinite)),
+    'finite bank and terrain geometry');
+}
 function ok(cond, name) {
   if (cond) passed++;
   else { failures.push(name); console.error(`FAIL: ${name}`); }
@@ -370,7 +409,7 @@ for (const level of [1, 4]) {
   r.solveQuest(MEDIUM_QUESTS[level][1]);
   r.solveQuest(MEDIUM_QUESTS[level][2]);
   eq(r.progress().pct, 60, `${tag}: 3 mediums = 60%`);
-  ok(r.missionLines()[0] === (level === 1 ? 'Follow the road east to the bridge puzzle.' : 'Follow the main road east to the moat. Solve Bridge Builder for 5 planks.'), `${tag}: bridge-open mission line`);
+  ok(r.missionLines()[0] === (level === 1 ? 'Follow the road east to the bridge puzzle.' : 'Follow the road east to the moat. Fill the gaps between posts.'), `${tag}: bridge-open mission line`);
   r.solveQuest('bridge');
   eq(r.progress().pct, 80, `${tag}: bridge = 80%`);
   ok(r.missionLines()[0] === (level === 1 ? 'Gather supplies. Cross the bridge to build the Workshop.' : 'Gather supplies. Cross the bridge east to build the Engineering Workshop.'), `${tag}: cross-the-bridge line`);

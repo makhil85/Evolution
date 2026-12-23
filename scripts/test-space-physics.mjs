@@ -686,6 +686,17 @@ function runUntilTouchdown(radialSpeed, maxSteps = 60) {
   const a = mk(); const b = mk();
   const W = WARP_LEVELS[WARP_LEVELS.length - 1];
   let warps = new Set();
+  // Deliberately request full cruise even after the player selects a low limit.
+  const pilot = mk();
+  for (const i of [0, 1, 2, 3, 4, 0]) {
+    const result = stepWorld(pilot, { thrust: 0 }, 1 / 60, W, {
+      pathClear: true, autopilot: true, boost: true, cruise: true, autopilotWarpMax: i,
+    });
+    check('autopilot honors ' + (WARP_LEVELS[i] ?? 'Max') + ' during solar transfer',
+      i === 4 ? result.warp > W : result.warp === WARP_LEVELS[i], 'actual ' + result.warp);
+  }
+  const manual = stepWorld(pilot, { thrust: 0 }, 1 / 60, W, { pathClear: true, cruise: true, autopilotWarpMax: 0 });
+  check('manual cruise ignores the stored autopilot ceiling', manual.warp > W);
   // 600 frames at 60 fps: 10 s real, ~10,000 s of sim at x1024.
   for (let i = 0; i < 600; i++) {
     const r = stepWorld(a, { thrust: 0 }, 1 / 60, W, { pathClear: true, cruise: true });

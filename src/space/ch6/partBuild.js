@@ -60,7 +60,9 @@ export function partBuildSteps(game) {
       objective: t('Scan the four rocks. Choose the one that passes every check.', 'Scan the rocks. Pick the one with all ticks.'),
       markers: [],
       async enter() {
-        await playRockHunt({ bus: game.bus });
+        game.holdFlightView = true;
+        try { await playRockHunt({ bus: game.bus }); }
+        finally { game.holdFlightView = false; }
         hud.toast(t('Rock B it is. Time to build!', 'We found our rock!'), { kind: 'good' });
         showRockB(game);
       },

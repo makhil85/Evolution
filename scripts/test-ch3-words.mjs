@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { siteName } from '../src/game/nameSigns.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(path.join(ROOT, f), 'utf8');
@@ -19,6 +20,8 @@ function ok(cond, name) {
   if (cond) passed++;
   else { failures.push(name); console.error(`FAIL: ${name}`); }
 }
+
+ok(siteName('rocketPad') === 'Launch Pad', 'navigation uses the launch pad sign text');
 
 const TEXT_FILES = [
   'src/game/quests.js',

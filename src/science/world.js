@@ -19,7 +19,7 @@ import { MAP_W, MAP_H, SCIENCE_CENTER_PIECES, tileToWorld, worldToTile, inMap } 
 import { KEY_GATE, IRON_ROOM, isRoomWall, BUILD_TILE, START_TILE, PICKUPS } from './layout.js';
 import { makeLabel } from '../city/worldKit.js';
 import { fitLabels } from '../game/labelFit.js';
-import { buildPickupGlow, buildKeyBlock } from '../city/worldPlay.js';
+import { buildPickupGlow, buildKeyBlock, liftPickupLabel } from '../city/worldPlay.js';
 import { buildGround } from './worldGround.js';
 import { buildVillage, buildWell, buildStations } from './worldTown.js';
 import { buildRoom } from './worldRoom.js';
@@ -213,6 +213,7 @@ export async function buildScienceWorld({ scene, level = 4, renderer, shadowExte
     if (label) {
       hlState.label = hlLabel(label);
       hlState.label.position.set(pos.x, pickupRecord(id).type === 'tree' ? 2.3 : 1.7, pos.z);
+      hlState.labelBaseY = hlState.label.position.y;
       hlState.label.visible = true;
     }
   }
@@ -270,7 +271,8 @@ export async function buildScienceWorld({ scene, level = 4, renderer, shadowExte
 
   function update(dt, time, playerPos, camPos = null) {
     items.update(time);
-    glow.update(time);
+    glow.update(time, playerPos, camPos);
+    liftPickupLabel(hlState, playerPos, camPos);
     npcs.update(dt, time, playerPos);
 
     for (const st of stations.values()) {

@@ -36,7 +36,7 @@ import { bodyState } from './orbits.js';
 import { questionForBeat, getSpaceQuestion } from './questions.space.js';
 import { heroName } from './hud/hud.js';
 import { IS_CH5, IS_CH6, IS_CH7, OUTER } from './chapter.js';
-import { CH5_ACT_TITLES } from './ch5/start.js';
+import { CH5_ACT_TITLES, CH5_START } from './ch5/start.js';
 import { ch5Steps } from './ch5/steps.js';
 import { CH6_ACT_TITLES } from './ch6/start.js';
 import { ch6Steps } from './ch6/steps.js';
@@ -291,7 +291,9 @@ export function createMissions(game) {
     // The opening is a practice exercise. Later tasks already have a calm
     // interval or an observation. Never interrupt a live manual burn.
     if (next.intro) {
-      if (next.elapsed < 8 || (quiet < 0.65 && next.elapsed < 10)) return;
+      // Only visible, unpaused practice counts. Don't advance on a timer
+      // alone until the player has had a full minute to try the action.
+      if (next.elapsed < 60 && (!game.practiceDone || next.elapsed < 2 || quiet < 0.65)) return;
     } else {
       if (sinceAnswer < 7) return;
       if (game.activeScene) {
@@ -666,7 +668,9 @@ export function createMissions(game) {
       const own = steps[i];
       let at = null;
       const ownBody = real(own.capture) || real(own.land) || real(own.transfer) || (own.transfer ? real(own.markers?.[0]) : null);
-      if (ownBody) at = { body: ownBody, landed: false };
+      if (id === 'c5_leave_jupiter') {
+        at = { body: CH5_START.body, radius: CH5_START.radius, landed: false };
+      } else if (ownBody) at = { body: ownBody, landed: false };
       for (let k = i - 1; k >= 0 && !at; k--) {
         const s = steps[k];
         if (real(s.land)) at = { body: s.land, landed: true };
@@ -680,7 +684,7 @@ export function createMissions(game) {
           Object.assign(ship, { landedOn: at.body, soi: at.body, _landAngle: 0, _landDist: b.radius, vx: 0, vz: 0 });
         } else {
           const st = bodyState(at.body, sh.t);
-          const r = Math.min(b.radius * 2.2, (b.soi || Infinity) * 0.5); // low and stable
+          const r = at.radius ?? Math.min(b.radius * 2.2, (b.soi || Infinity) * 0.5); // low and stable
           const v = Math.sqrt(b.gm / r);
           Object.assign(ship, { x: st.x + r, z: st.z, vx: st.vx, vz: st.vz + v, angle: 0, soi: at.body, landedOn: null });
         }

@@ -36,7 +36,7 @@
 // so the frame rate does not change it, and nothing allocates per frame.
 import * as THREE from 'three';
 import { Mesher, makeGear, makeLabel, makeRng, LIT, GLOW } from '../city/worldKit.js';
-import { toonRamp, outlineMaterial } from '../game/toonPipeline.js';
+import { toonRamp, outlineMaterial, addGroundDetail } from '../game/toonPipeline.js';
 import { tileToWorld, LEVEL } from './contracts.js';
 import { NPCS } from './layout.js';
 import { CENTER } from './worldCenter.js';
@@ -286,33 +286,44 @@ function buildBridgeAndCity() {
 // The shore: a sand bank that slopes from the village's edge down into the curved
 // sea, so no hard rim shows against the horizon (lead, films fix round).
 const MAP_HALF = 40;     // half the village map (MAP_W * TILE / 2)
-const BEACH = 12;        // the bank runs this far out from the edge, down to the sea
-const SHORE_N = 52;      // the shore grid's half size (MAP_HALF + BEACH)
+const BEACH = 17;
+const SHORE_N = MAP_HALF + BEACH;
 const outsideMap = (x, z) => Math.max(Math.abs(x) - MAP_HALF, Math.abs(z) - MAP_HALF, 0);
 
 function buildShore() {
   const side = SHORE_N * 2 + 1;
   const pos = new Float32Array(side * side * 3);
   const col = new Float32Array(side * side * 3);
-  const cGrass = new THREE.Color(0x6db85a), cSand = new THREE.Color(0xd9c48f), cSea = new THREE.Color(0x3f9fd6);
-  const c = new THREE.Color();
+  const grass = new THREE.Color(0x72ba5d), sand = new THREE.Color(0xf2d695);
+  const surf = new THREE.Color(0x70d8c3), c = new THREE.Color();
   for (let j = 0; j < side; j++) {
     for (let i = 0; i < side; i++) {
       const x = i - SHORE_N, z = j - SHORE_N;
-      const d = outsideMap(x, z);
-      const k = smooth(d / BEACH);
+      // Euclidean distance rounds the corners; broad periodic changes in bank
+      // width form headlands and coves without changing the map edge.
+      const ox = Math.max(0, Math.abs(x) - MAP_HALF);
+      const oz = Math.max(0, Math.abs(z) - MAP_HALF);
+      const d = Math.hypot(ox, oz);
+      const angle = Math.atan2(z, x);
+      const width = 12.4 + 2.3 * Math.sin(5 * angle + 0.4) + 1.4 * Math.sin(11 * angle - 1.2)
+        + 0.75 * Math.sin(23 * angle + 0.7);
+      const u = Math.min(1, d / width);
+      // Keep the surf visible before dipping below the faceted ocean.
+      const k = smooth((u - 0.12) / 0.74);
       const p = (j * side + i) * 3;
-      pos[p] = x; pos[p + 1] = k * (seaY(x, z) + 0.04); pos[p + 2] = z;
-      if (d < 1.5) c.copy(cGrass).lerp(cSand, d / 1.5);
-      else c.copy(cSand).lerp(cSea, (d - 1.5) / (BEACH - 1.5));
+      pos[p] = x; pos[p + 1] = k * seaY(x, z) - 2 * smooth((u - 0.79) / 0.21); pos[p + 2] = z;
+      // Wider green tongues blend into golden sand and a narrow aqua margin.
+      const greenEnd = 0.22 + 0.12 * (0.5 + 0.5 * Math.sin(5 * angle + 0.4));
+      if (u < greenEnd) c.copy(grass);
+      else if (u < 0.56) c.copy(grass).lerp(sand, smooth((u - greenEnd) / (0.56 - greenEnd)));
+      else c.copy(sand).lerp(surf, smooth((u - 0.63) / 0.15));
       col[p] = c.r; col[p + 1] = c.g; col[p + 2] = c.b;
     }
   }
   const index = [];
   for (let j = 0; j < side - 1; j++) {
     for (let i = 0; i < side - 1; i++) {
-      const d = outsideMap(i - SHORE_N + 0.5, j - SHORE_N + 0.5);
-      if (d <= 0 || d >= BEACH) continue;
+      if (outsideMap(i - SHORE_N + 0.5, j - SHORE_N + 0.5) <= 0) continue;
       const a = j * side + i, b = a + 1, cc = a + side, dd = cc + 1;
       index.push(a, cc, b, b, cc, dd);
     }
@@ -322,7 +333,9 @@ function buildShore() {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(index);
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }));
+  const material = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp });
+  addGroundDetail(material);
+  return new THREE.Mesh(geo, material);
 }
 
 // --- the opening --------------------------------------------------------------------

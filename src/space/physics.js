@@ -457,8 +457,13 @@ const MAX_STEPS_PER_CALL = 1200;
  * warp > 1 within WARP_SAFE_RADII body-radii of any body, or inside Jupiter's
  * radiation zone. Returns {steps, warpAllowed, reason, events}.
  */
-export function stepWorld(ship, input, realDt, warp, { warpSafeRadii = WARP_SAFE_RADII, safeBody = null, pathClear = false, target = null, autopilot = false, boost = false, cruise = false } = {}) {
-  const requested = WARP_LEVELS.includes(warp) ? warp : 1;
+export function stepWorld(ship, input, realDt, warp, { warpSafeRadii = WARP_SAFE_RADII, safeBody = null, pathClear = false, target = null, autopilot = false, boost = false, cruise = false, autopilotWarpMax = WARP_LEVELS.length } = {}) {
+  // A keyboard request or a previous frame's boost can survive a pilot change.
+  // Apply the ceiling before proximity checks and either cruise multiplier.
+  const limited = autopilot && autopilotWarpMax !== WARP_LEVELS.length;
+  const limit = limited ? (WARP_LEVELS[autopilotWarpMax] ?? 1) : Infinity;
+  const requested = WARP_LEVELS.includes(warp) ? Math.min(warp, limit) : 1;
+  if (limited) { boost = false; cruise = false; }
   let blocker = requested > 1 ? nearestBodyWithin(ship, warpSafeRadii, safeBody, pathClear, target) : null;
   // The autopilot reacts every frame, and warp never makes the physics less
   // exact (more steps, not bigger ones), so the no-warp zones - which exist
@@ -618,7 +623,7 @@ export function orbitElements(ship) {
   const bound = energy < 0;
   const periapsis = p / (1 + ecc);
   const apoapsis = ecc < 1 ? p / (1 - ecc) : null;
-  return { body: domId, periapsis, apoapsis, eccentricity: ecc, bound, energy };
+  return { body: domId, periapsis, apoapsis, eccentricity: ecc, bound, energy, approaching: rx * vx + rz * vz < 0 };
 }
 
 /**

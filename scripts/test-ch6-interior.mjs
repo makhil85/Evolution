@@ -232,6 +232,23 @@ try {
     assert.equal(rig.dist, CAM_OVER.dist);
     assert.equal(rig.cy, CAM_OVER.rise);
   });
+  ok('cargo keys: a stopped explorer faces the console, reaches at desk height and releases when turned away', () => {
+    const sc = createInteriorScene(fakeGame, { models: null, onStation: async () => {}, startDeck: 'engineering' });
+    const w = sc.debug.walker;
+    const settle = () => { for (let i = 0; i < 45; i++) sc.tick(1 / 30, {}, noMouse, false); };
+    for (const x of [-0.74, -0.84]) {
+      sc.debug.place(x, 33.2);
+      w.heading = Math.PI / 2;
+      settle();
+      const wrist = w.hand.getWorldPosition(w.pos.clone());
+      assert.ok(wrist.y > 0.88 && wrist.y < 0.94 && wrist.x > -0.60 && wrist.x < -0.43, JSON.stringify(wrist));
+    }
+    w.heading = -Math.PI / 2;
+    settle();
+    assert.ok(w.hand.getWorldPosition(w.pos.clone()).y < 0.78);
+    sc.dispose();
+  });
+
   ok('the cut-away: every deck material (walls, props, lift car, crew) drops the fragments on the sight line', () => {
     const sc = createInteriorScene(fakeGame, { models: null, onStation: async () => {}, startDeck: 'crew' });
     let n = 0; let bad = 0;
@@ -285,11 +302,29 @@ try {
     assert.equal(sc.toggleView(), 'over', 'the button switches to over');
     check('over');
     assert.ok(sc.camera.position.y > yBehind + 0.5, `the over view is higher: ${sc.camera.position.y.toFixed(2)} m`);
+    assert.equal(sc.toggleView(), 'close');
+    sc.debug.showDeck('crew');
+    sc.debug.place(0, 2.8);
+    const w = sc.debug.walker;
+    w.heading = 0;
+    settle(10, {});
+    assert.ok(Math.abs(sc.camera.position.z - 1.2) < 0.01);
+    settle(9, { thrust: -1 });
+    assert.equal(w.heading, 0, 'backing up does not turn her around');
+    settle(12, { turn: 1 });
+    assert.ok(w.heading < -0.8 && w.heading > -1);
+    assert.equal(sc.debug.cam.yaw, w.heading);
+    sc.debug.place(0, -2);
+    w.heading = 0;
+    settle(2, {});
+    assert.ok(sc.camera.position.z > -2.4, 'inside the rear wall of the lift');
+    sc.debug.showDeck('life');
     assert.equal(sc.toggleView(), 'behind', 'and back');
     check('behind again');
     sc.toggleView(); // over: kept for the session
     const again = createInteriorScene(fakeGame, { models: null, onStation: async () => {}, startDeck: 'life' });
     assert.equal(again.view, 'over', 'a new scene keeps the choice for the session');
+    assert.equal(again.toggleView(), 'close');
     again.toggleView();
     assert.equal(again.view, 'behind', 'the one choice for the session: toggling it back in the new scene');
   });

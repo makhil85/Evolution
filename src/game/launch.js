@@ -144,6 +144,19 @@ export class LaunchSequence {
       if (stage.group.parent !== this.vehicle) this.vehicle.add(stage.group);
     }
 
+    // Frame the built vehicle itself, excluding pad furniture and exhaust.
+    this.vehicle.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3();
+    for (const [id, stage] of this.rocket.stages) {
+      if (!GROUND_STAGES.has(id)) bounds.expandByObject(stage.group);
+    }
+    const origin = this.vehicle.getWorldPosition(new THREE.Vector3());
+    const height = bounds.isEmpty() ? 10 : bounds.max.y - bounds.min.y;
+    this.frameCenterY = bounds.isEmpty() ? 5 : (bounds.min.y + bounds.max.y) / 2 - origin.y;
+    // Leave room above the nose and below the engine for the HUD and flame.
+    const halfFov = THREE.MathUtils.degToRad(this.camera.fov * 0.5);
+    this.frameBack = Math.max(18, height * 0.72 / (Math.tan(halfFov) * Math.hypot(0.7, 1)));
+    this.frameFirst = true;
     this.config = flightConfigFromBuild(build);
     this.sim = createFlightSim(this.config);
     this.active = true;
@@ -157,7 +170,6 @@ export class LaunchSequence {
     this.setMissionCardVisible(false);
     audio.ignition();
     this.vfx.ignite();
-    this.nextExhaustAt = 0;
     this.skyFrom = this.scene.background ? this.scene.background.clone() : SKY_GROUND.clone();
     this.fogNear = this.scene.fog ? this.scene.fog.near : null;
     this.fogFar = this.scene.fog ? this.scene.fog.far : null;
@@ -196,12 +208,7 @@ export class LaunchSequence {
 
     // Flame only while the engine is actually burning, and it flickers.
     this.flame.visible = s.burning;
-    // Exhaust is retriggered on a timer, never per frame - 60 noise buffers a
-    // second would both sound wrong and allocate hard.
-    if (s.burning && this.elapsed > this.nextExhaustAt) {
-      this.nextExhaustAt = this.elapsed + 0.34;
-      audio.exhaust();
-    }
+    if (s.burning) audio.flightBurn(false);
     if (s.burning) {
       const f = 1 + Math.sin(this.elapsed * 40) * 0.12;
       this.flame.scale.set(f, 1 + Math.sin(this.elapsed * 27) * 0.2, f);
@@ -210,13 +217,11 @@ export class LaunchSequence {
     // Chase camera, easing back as she climbs so the rocket stays framed.
     const world = new THREE.Vector3();
     this.vehicle.getWorldPosition(world);
-    const back = 14 + Math.min(40, y * 0.05);
-    this.camera.position.lerp(
-      new THREE.Vector3(world.x + back * 0.7, world.y + 6 + y * 0.02, world.z + back),
-      1 - Math.pow(0.002, dt)
-    );
-    this.camera.lookAt(world.x, world.y + 2, world.z);
-
+    const back = this.frameBack + Math.min(40, y * 0.05);
+    const target = new THREE.Vector3(world.x + back * 0.7, world.y + this.frameCenterY + 3 + y * 0.02, world.z + back);
+    if (this.frameFirst) { this.camera.position.copy(target); this.frameFirst = false; }
+    else this.camera.position.lerp(target, 1 - Math.pow(0.002, dt));
+    this.camera.lookAt(world.x, world.y + this.frameCenterY, world.z);
     // Sky darkens with altitude: the atmosphere thinning, made visible.
     const k = THREE.MathUtils.clamp(s.altitudeM / 90000, 0, 1);
     if (this.scene.background) this.scene.background.copy(this.skyFrom).lerp(SKY_SPACE, k);

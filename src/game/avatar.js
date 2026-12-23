@@ -10,7 +10,7 @@
 //     public/assets/models/characters/girl_scientist.glb
 //
 // When that file exists, loadAvatar() prefers it, normalises it - centred,
-// grounded, scaled to AVATAR_HEIGHT - and plays whatever clips it carries.
+// grounded, scaled to HERO_HEIGHT - and plays whatever clips it carries.
 // Clip names are matched loosely (a clip called "Armature|Walk" still counts as
 // the walk), because exporters disagree about naming and a rigged model that
 // silently stands still is a miserable thing to debug.
@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { toonify, toonRamp } from './toonPipeline.js';
 import { buildGirlRig, defaultChoices, makeOutlineMaterial } from '../character/girl.js';
 import { loadLook } from '../launcher/profile.js';
-import { AVATAR_HEIGHT, asset } from './contracts.js';
+import { HERO_HEIGHT, asset } from './contracts.js';
 
 export const GIRL_MODEL_PATH = asset('assets/models/characters/girl_scientist.glb');
 
@@ -185,7 +185,7 @@ function cullAndOutlineLod(pairs, height) {
  * usual scaled-up hull, because scaling a skinned mesh applies the scale twice.
  * See makeOutlineMaterial in girl.js.
  */
-function buildPlaceholder(height = AVATAR_HEIGHT) {
+function buildPlaceholder(height = HERO_HEIGHT) {
   // The girl the child actually built, when there is one.
   //
   // character.html saves her choices under its own key; loadLook() reads that
@@ -210,11 +210,9 @@ function buildPlaceholder(height = AVATAR_HEIGHT) {
  *   update:(dt:number,state:object)=>void, play:(name:string)=>boolean}>}
  */
 /**
- * @param {{height?: number}} [opts]  her height in world units (Chapter 3's
- *   AVATAR_HEIGHT by default; Chapters 1 and 2 use a taller girl to match
- *   their townsfolk)
+ * @param {{height?: number}} [opts] Visible height in world units.
  */
-export async function loadAvatar({ height = AVATAR_HEIGHT } = {}) {
+export async function loadAvatar({ height = HERO_HEIGHT } = {}) {
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const loader = new GLTFLoader();
 
@@ -242,7 +240,7 @@ export async function loadAvatar({ height = AVATAR_HEIGHT } = {}) {
   const box = new THREE.Box3().setFromObject(group);
   const size = new THREE.Vector3();
   box.getSize(size);
-  if (size.y > 1e-4) group.scale.setScalar(AVATAR_HEIGHT / size.y);
+  if (size.y > 1e-4) group.scale.setScalar(height / size.y);
   const grounded = new THREE.Box3().setFromObject(group);
   group.position.y -= grounded.min.y;
 

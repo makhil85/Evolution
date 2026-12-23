@@ -37,6 +37,28 @@ try {
   const { partDSteps } = await vite.ssrLoadModule('/src/space/ch7/partD.js');
   const { playLens } = await vite.ssrLoadModule('/src/space/ch7/lensGame.js');
 
+  ok('miss hints follow the current star at every angle', () => {
+    for (const star of L.makeRound('hard', seeded(51))) {
+      const p = L.truePoint(star);
+      assert.equal(L.missDirection(star, L.seenPoint(star)), 'in');
+      assert.equal(L.missDirection(star, { x: 0, y: 0 }), 'out');
+      assert.equal(L.missDirection(star, { x: -p.y * 2, y: p.x * 2 }), 'line');
+      assert.equal(L.missDirection(star, { x: -p.x, y: -p.y }), 'line');
+    }
+  });
+  const { Audio } = await vite.ssrLoadModule('/src/game/audio.js');
+  ok('lens sounds distinguish results, suppress repeats and respect mute', () => {
+    const audio = new Audio();
+    audio.ctx = { currentTime: 1 };
+    const notes = [];
+    audio.tone = freq => notes.push(freq);
+    for (const k of ['lens-miss', 'lens-miss', 'lens-hit', 'lens-complete']) audio.action(k);
+    assert.deepEqual(notes, [392, 523, 784, 523, 784, 1046]);
+    audio.ctx.currentTime++;
+    audio.enabled = false;
+    audio.action('lens-hit');
+    assert.equal(notes.length, 6);
+  });
   console.log('lens maths');
   const betas = Array.from({ length: 50 }, (_, i) => 0.05 + i * 0.1);
   ok('the bright image is farther out than the true place, on the same side: theta > beta > 0', () => {

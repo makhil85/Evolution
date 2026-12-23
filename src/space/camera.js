@@ -18,6 +18,7 @@
 // isn't left flying backwards.
 import * as THREE from 'three';
 import { BODIES, CHASE_CAMERA } from './contracts.js';
+import { CHAPTER } from './chapter.js';
 
 const MODES = ['chase', 'orbit', 'top'];
 const RECENTRE_AFTER = 1.6;   // seconds of no dragging before chase eases back
@@ -81,7 +82,7 @@ export function createFlightCamera({ camera, baseFov }) {
     frameEarthTutorial(aspect) {
       const halfFov = THREE.MathUtils.degToRad(baseFov * 0.5);
       const width = Math.max(0.25, Math.min(1, aspect));
-      targetDistance = BODIES.earth.radius * 2.15 / (Math.tan(halfFov) * width);
+      targetDistance = BODIES.earth.radius * 2.35 / (Math.tan(halfFov) * width);
       distance = targetDistance;
     },
     /** Slingshot exit, big burns: a brief widening of the view. */
@@ -98,7 +99,7 @@ export function createFlightCamera({ camera, baseFov }) {
      * The chase view stays straight behind her (lead, 2026-10-06); it no
      * longer turns toward a nearby planet by itself.
      */
-    update({ dt, yaw, mouse, earth = null, hold = false, follow = 2.4 }) {
+    update({ dt, yaw, mouse, earth = null, rocket = CHAPTER === 4, hold = false, follow = 2.4 }) {
       if (mouse.wheel) {
         targetDistance = THREE.MathUtils.clamp(targetDistance * Math.exp(mouse.wheel * 0.0012), MIN_DIST, MAX_DIST);
       }
@@ -129,6 +130,13 @@ export function createFlightCamera({ camera, baseFov }) {
         tmpPos.set(Math.sin(baseYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(baseYaw) * Math.cos(pitch)).multiplyScalar(len);
         tmpPos.add(CHASE_LOOK).multiplyScalar(s).applyAxisAngle(UP, smoothedYaw + yawOffset);
         tmpLook.copy(CHASE_LOOK).multiplyScalar(s).applyAxisAngle(UP, smoothedYaw + yawOffset);
+        if (rocket && !earth) {
+          // Leave space for the exhaust and lower HUD while retaining the
+          // same chase direction and wheel-controlled zoom.
+          tmpPos.sub(tmpLook).multiplyScalar(1.65).add(tmpLook);
+          tmpPos.y -= 0.12 * s;
+          tmpLook.y -= 0.12 * s;
+        }
       } else {
         orbitYaw -= mouse.dx * DRAG_RAD_PER_PX;
         let p;
@@ -147,7 +155,7 @@ export function createFlightCamera({ camera, baseFov }) {
       // Mouse drag and wheel still allow a closer look.
       if (earth && mode === 'chase') {
         const pitch = THREE.MathUtils.clamp(1.27 + pitchOffset, 0.65, 1.55);
-        tmpLook.set(earth.x, 0, earth.z);
+        tmpLook.set(earth.x, BODIES.earth.radius * 0.12, earth.z);
         tmpPos.set(Math.sin(yawOffset) * Math.cos(pitch), Math.sin(pitch),
           Math.cos(yawOffset) * Math.cos(pitch)).multiplyScalar(distance).add(tmpLook);
         look.copy(tmpLook);

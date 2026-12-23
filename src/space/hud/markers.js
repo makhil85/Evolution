@@ -153,8 +153,7 @@ export function createMarkers(root, { leftPanel, rightPanel } = {}) {
       const { node, arrow, bracket, label } = entry;
 
       let onScreen = !!m.onScreen && !underPanel(m.screenX, m.screenY);
-      const distText = Number.isFinite(m.distance) ? ` · ${Math.round(m.distance).toLocaleString('en-US')} u` : '';
-      const text = `${m.label || ''}${distText}`;
+      const text = m.label || '';
 
       let x = m.screenX;
       let y = m.screenY;

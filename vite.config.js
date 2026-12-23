@@ -81,6 +81,7 @@ export default defineConfig({
       // were retired to docs/legacy-chapters/ as the spec; not shipped.)
       input: {
         main: resolve(process.cwd(), 'index.html'),
+        mini: resolve(process.cwd(), 'mini/index.html'),
         chapter1: resolve(process.cwd(), 'chapter1.html'),
         chapter2: resolve(process.cwd(), 'chapter2.html'),
         chapter3: resolve(process.cwd(), 'chapter3.html'),

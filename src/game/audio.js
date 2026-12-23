@@ -25,14 +25,14 @@ export class Audio {
 
     this.lastAction = new Map();
     if (typeof window === 'undefined') return;
-    // The first gesture unlocks playback. Once is enough.
+    // Capture the first gesture before activity cards consume keyboard input.
     const unlock = () => {
       if (!this.enabled || !this.ensure()) return;
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
     };
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    window.addEventListener('pointerdown', unlock, true);
+    window.addEventListener('keydown', unlock, true);
   }
 
   ensure() {
@@ -52,6 +52,7 @@ export class Audio {
   }
 
   get ready() { return !!this.ctx && this.enabled; }
+  get audible() { return this.ready && this.ctx.state === 'running' && !globalThis.document?.hidden; }
   setEnabled(on) {
     this.enabled = on;
     if (this.master) this.master.gain.value = on ? MASTER_GAIN : 0;
@@ -73,8 +74,26 @@ export class Audio {
     const gap = kind === 'bump' ? 0.45 : kind === 'click' ? 0.06 : 0.14;
     if (now - (this.lastAction.get(kind) ?? -Infinity) < gap) return;
     this.lastAction.set(kind, now);
-    if (kind === 'click') {
+    if (kind === 'deck-step') {
+      this.noise(0.06, { gain: 0.075, freq: 490, q: 1.3, sweepTo: 230 });
+    } else if (kind === 'scan-ready') {
+      this.tone(660, { dur: 0.09, gain: 0.095, sweepTo: 880 });
+      this.tone(990, { dur: 0.13, gain: 0.085, at: 0.09 });
+    } else if (kind === 'lens-hit' || kind === 'lens-complete') {
+      this.tone(523, { dur: 0.14, gain: 0.12 });
+      this.tone(784, { dur: 0.20, gain: 0.10, at: 0.07 });
+      if (kind === 'lens-complete') this.tone(1046, { dur: 0.32, gain: 0.09, at: 0.16 });
+    } else if (kind === 'lens-miss') {
+      this.tone(392, { dur: 0.15, gain: 0.095, sweepTo: 294 });
+    } else if (kind === 'click') {
       this.tone(820, { dur: 0.045, gain: 0.085, sweepTo: 490 });
+    } else if (kind === 'mark-on' || kind === 'mark-off') {
+      const on = kind === 'mark-on';
+      this.tone(on ? 640 : 440, { dur: 0.065, gain: 0.055, type: 'sine', sweepTo: on ? 780 : 350 });
+    } else if (kind === 'pickaxe') {
+      this.noise(0.075, { freq: 1850, gain: 0.12, q: 1.6, sweepTo: 650 });
+      this.tone(1170, { dur: 0.16, gain: 0.075, type: 'triangle' });
+      this.tone(235, { dur: 0.09, gain: 0.10, type: 'triangle', sweepTo: 140 });
     } else if (kind === 'bump') {
       this.tone(170, { dur: 0.17, gain: 0.24, type: 'triangle', sweepTo: 62 });
       this.noise(0.08, { freq: 310, gain: 0.12 });
@@ -123,7 +142,7 @@ export class Audio {
   }
 
   /** Filtered noise burst: footsteps, thuds, hammering, rocket exhaust. */
-  noise(dur = 0.2, { gain = 0.3, at = 0, freq = 900, q = 1, type = 'bandpass', sweepTo = null } = {}) {
+  noise(dur = 0.2, { gain = 0.3, at = 0, freq = 900, q = 1, type = 'bandpass', sweepTo = null, fade = 0 } = {}) {
     if (!this.ready) return;
     const t = this.ctx.currentTime + at;
     const frames = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
@@ -140,8 +159,15 @@ export class Audio {
     filter.Q.value = q;
 
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (fade) {
+      // Independent noise sources need equal-power crossfades to avoid a pulsing roar.
+      const rise = Float32Array.from({ length: 17 }, (_, i) => gain * Math.sin(i * Math.PI / 32));
+      g.gain.setValueCurveAtTime(rise, t, fade);
+      g.gain.setValueCurveAtTime(rise.slice().reverse(), t + dur - fade, fade);
+    } else {
+      g.gain.setValueAtTime(gain, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
 
     src.connect(filter).connect(g).connect(this.master);
     src.start(t);
@@ -162,11 +188,14 @@ export class Audio {
   }
 
   /** Picking up a supply: a small bright two-note lift. */
-  pickup() {
-    this.tone(880, { dur: 0.09, type: 'triangle', gain: 0.32 });
-    this.tone(1320, { dur: 0.13, type: 'triangle', gain: 0.26, at: 0.06 });
+  pickup(soft = false) {
+    if (soft && !this.audible) return;
+    const volume = soft ? 0.45 : 1;
+    // Let the final tool strike sound before the supply chime.
+    const at = soft ? 0.075 : 0;
+    this.tone(880, { dur: 0.09, type: 'triangle', gain: 0.32 * volume, at });
+    this.tone(1320, { dur: 0.13, type: 'triangle', gain: 0.26 * volume, at: at + 0.06 });
   }
-
   /** Right answer: a rising major arpeggio. Unmistakably "yes". */
   correct() {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
@@ -227,12 +256,10 @@ export class Audio {
    * sweeps down as she leaves - the sound equivalent of the camera pulling back.
    */
   ignition() {
-    if (!this.ready) return;
+    if (!this.audible) return;
     this.tone(58, { dur: 2.6, type: 'sawtooth', gain: 0.3, attack: 0.5 });
     this.tone(41, { dur: 3.0, type: 'square', gain: 0.16, attack: 0.7 });
-    for (let i = 0; i < 10; i++) {
-      this.noise(0.5, { gain: 0.2, freq: 700, q: 0.6, at: i * 0.28, sweepTo: 180 });
-    }
+    this.noise(0.25, { gain: 0.12, freq: 700, q: 0.6, sweepTo: 240 });
   }
 
   /** Rolling exhaust while the engine burns. Call at intervals, not per frame. */
@@ -240,6 +267,15 @@ export class Audio {
     this.noise(0.42, { gain: 0.11, freq: 520, q: 0.5, sweepTo: 160 });
   }
 
+  /** Short, rate-limited pulses only while real flight fuel is consumed. */
+  flightBurn(starting) {
+    if (!this.audible) return;
+    const now = this.ctx.currentTime;
+    if (now - (this.lastFlightBurn ?? -Infinity) < 0.18) return;
+    this.lastFlightBurn = now;
+    if (starting) this.exhaust();
+    this.noise(0.34, { gain: 0.095, freq: 310, type: 'lowpass', q: 1, fade: 0.14 });
+  }
   /** Reaching orbit. */
   orbit() {
     [659.25, 783.99, 987.77, 1318.5].forEach((f, i) =>
@@ -326,10 +362,15 @@ if (globalThis.document?.getElementById?.('rvBackToChapters')) {
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('pagehide', () => music.setPlaying(false));
   window.addEventListener('pageshow', refresh);
-  window.addEventListener('pointerdown', refresh, { once: true });
-  window.addEventListener('keydown', refresh, { once: true });
+  window.addEventListener('pointerdown', refresh, { once: true, capture: true });
+  window.addEventListener('keydown', refresh, { once: true, capture: true });
   document.addEventListener('click', e => {
-    if (e.target.closest?.('button:enabled, [role="button"]') && !bar.contains(e.target)) audio.action('click');
+    const button = e.target.closest?.('button:enabled, [role="button"]');
+    if (!button || bar.contains(button)) return;
+    if (button.matches('.rv-bridge__gap, .rv-launch-marks__mark')) {
+      // Capture runs before the control toggles aria-pressed.
+      audio.action(button.getAttribute('aria-pressed') === 'true' ? 'mark-off' : 'mark-on');
+    } else audio.action('click');
   }, true);
   refresh();
 }

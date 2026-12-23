@@ -192,7 +192,9 @@ export function createMinimap(root, { onOpenMap } = {}) {
         if (hold.inside && far > LEAVE_PULL) hold.inside = false;
         else if (!hold.inside && far < RETURN_PULL) hold.inside = true;
       }
-      want = hold.inside ? local : (BODIES[local].parent || 'sun');
+      // A predicted escape is not a completed escape. Keep Jupiter in
+      // the centre until the ship itself crosses the sphere of influence.
+      want = local === 'jupiter' || hold.inside ? local : (BODIES[local].parent || 'sun');
     }
     // Leaving a planet's system: an escape step, seen from the planet (lead 2026-10-08).
     const leaving = !!st.escape && want !== 'sun';
@@ -221,13 +223,14 @@ export function createMinimap(root, { onOpenMap } = {}) {
     const shipOut = Math.hypot(st.ship.x - _p.x, st.ship.z - _p.z) > SNAP_SHARE * view.R;
     if (first || shipOut) view.R = Rwant;
     else {
-      const k = Math.max(-ZOOM_STEP, Math.min(ZOOM_STEP, Math.log(Rwant / view.R)));
+      const zoom = view.fromId === 'jupiter' && want === 'sun' ? 0.045 : ZOOM_STEP;
+      const k = Math.max(-zoom, Math.min(zoom, Math.log(Rwant / view.R)));
       view.R *= Math.exp(k);
     }
     if (view.e < 1) {
       centreInto(view.to, st.time, _q);
       const span = Math.hypot(_q.x - view.fromPt.x, _q.z - view.fromPt.z);
-      view.e = span > 0 ? Math.min(1, view.e + SLIDE_STEP * view.R / span) : 1;
+      view.e = span > 0 ? Math.min(1, view.e + (view.fromId === 'jupiter' && want === 'sun' ? 0.035 : SLIDE_STEP) * view.R / span) : 1;
       if (view.e >= 1) { view.e = 1; view.fromPt = null; view.fromId = null; }
     }
 
@@ -382,6 +385,7 @@ export function createMinimap(root, { onOpenMap } = {}) {
       ctx.restore();
     };
     // A dim arrow at the rim, in the true direction of a body off the map, and its name.
+    let firstLabelY;
     const rim = (p, label, colour, alpha) => {
       const sxp = X(p.x) - cx; const syp = Y(p.z) - cy;
       const ang = Math.atan2(syp, sxp);
@@ -398,7 +402,10 @@ export function createMinimap(root, { onOpenMap } = {}) {
       ctx.restore();
       const lr = rr - 16;
       const lx = cx + Math.cos(ang) * lr; const ly = Math.max(26, Math.min(W - 8, cy + Math.sin(ang) * lr));
-      pill(label, lx, ly, Math.cos(ang) > 0.35 ? 'right' : Math.cos(ang) < -0.35 ? 'left' : 'center', colour, alpha);
+      const crowded = Math.abs(ly - firstLabelY) < 17;
+      const labelY = crowded ? firstLabelY + (firstLabelY < cy ? 17 : -17) : ly;
+      firstLabelY = labelY;
+      pill(label, lx, labelY, Math.cos(ang) > 0.35 ? 'right' : Math.cos(ang) < -0.35 ? 'left' : 'center', colour, alpha);
     };
 
     // The target's name, outside the clip so the rim never cuts it off.
@@ -440,7 +447,8 @@ export function createMinimap(root, { onOpenMap } = {}) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#cdbfa9';
-    ctx.fillText((leaving ? `Leaving ${want === 'moon' ? 'the Moon' : BODIES[want]?.name || want} · top view` : titleFor(want)).toUpperCase(), cx, 12);
+    const clearedJupiter = view.fromId === 'jupiter' && want === 'sun';
+    ctx.fillText((clearedJupiter ? 'Jupiter system cleared' : leaving ? `Leaving ${want === 'moon' ? 'the Moon' : BODIES[want]?.name || want} · top view` : titleFor(want)).toUpperCase(), cx, 12);
   }
 
   return {

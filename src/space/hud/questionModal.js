@@ -9,6 +9,7 @@ import { showFlightSketch, tracePattern } from './flightSketch.js';
 import { checkAnswer } from '../../game/questions.js';
 import { el } from './domUtil.js';
 import { skipButton } from '../../play/grownUp.js';
+import { CHAPTER } from '../chapter.js';
 
 /** Stable per-question shuffle seed, so a reopened question keeps its order. */
 function hashSeed(str) {
@@ -71,8 +72,18 @@ export function createQuestionModal(host, onGrade = () => {}) {
       let cardFinish = () => {};
 
       const card = host.open((root) => {
-        // A held flight or walk key must not choose an answer or type into
-        // the next field. A new key press still works.
+        // The first answer and Continue receive focus automatically. A fresh
+        // flight tap must not activate either button. Keep Enter and text entry.
+        if (CHAPTER === 4) {
+          const blockFlightSpace = (e) => {
+            if (e.code !== 'Space' || !(e.target === continueBtn || e.target.matches?.('.sp-choice'))) return;
+            e.preventDefault();
+            e.stopPropagation();
+          };
+          root.addEventListener('keydown', blockFlightSpace, true);
+          root.addEventListener('keyup', blockFlightSpace, true);
+        }
+        // Held movement keys must not leak into the next field.
         root.addEventListener('keydown', (e) => {
           if (e.repeat && ['Space', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
             'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyE', 'KeyQ', 'KeyZ', 'KeyX'].includes(e.code)) {

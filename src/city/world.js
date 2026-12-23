@@ -24,7 +24,7 @@ import { buildSites, buildQuay, P } from './worldSites.js';
 import { buildPickups, buildNpcs } from './worldPeople.js';
 import { makeLabel, makePanel } from './worldKit.js';
 import { fitLabels } from '../game/labelFit.js';
-import { buildPickupGlow, buildKeyBlock } from './worldPlay.js';
+import { buildPickupGlow, buildKeyBlock, liftPickupLabel } from './worldPlay.js';
 
 const DECK_TOP = 0.165; // the planks' top (measured), so her feet rest on them
 const SKY = 0x8ed0f5;
@@ -259,6 +259,7 @@ export async function buildCityWorld({ scene, level = 4, renderer, shadowExtent 
     if (label) {
       hlState.label = hlLabel(label);
       hlState.label.position.set(pos.x, 1.7, pos.z);
+      hlState.labelBaseY = hlState.label.position.y;
       hlState.label.visible = true;
     }
   }
@@ -321,7 +322,8 @@ export async function buildCityWorld({ scene, level = 4, renderer, shadowExtent 
     water.update(time);
     for (const sp of spinners) sp.obj.rotation.z += sp.speed * dt;
     pickups.update(time);
-    glow.update(time);
+    glow.update(time, playerPos, camPos);
+    liftPickupLabel(hlState, playerPos, camPos);
     npcs.update(dt, time, playerPos);
 
     for (const st of stations.values()) {

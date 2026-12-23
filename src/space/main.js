@@ -19,6 +19,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
 import { BODIES, SHIP, SOLAR, RENDER, WARP_LEVELS, WARP_SAFE_RADII, PHYSICS_DT, EVENTS, FLIGHT_MODE_KEY, flightModesFor } from './contracts.js';
 import { allStates, bodyState } from './orbits.js';
@@ -93,15 +94,19 @@ stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(RENDER.fov, 1, RENDER.near, RENDER.far);
 
-const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+const fastGraphics = !IS_CH5 && !IS_CH6 && !IS_CH7 && new URLSearchParams(window.location.search).get('graphics') === 'fast';
+const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: fastGraphics ? 0 : 4 });
 const composer = new EffectComposer(renderer, composerTarget);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), RENDER.bloom.strength, RENDER.bloom.radius, RENDER.bloom.threshold);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+if (fastGraphics) composer.addPass(new FXAAPass());
 
+let heldFlightFrame = false;
 function fit() {
+  heldFlightFrame = false;
   const w = stage.clientWidth || window.innerWidth;
   const h = stage.clientHeight || window.innerHeight;
   if (w <= 0 || h <= 0) return;
@@ -181,7 +186,7 @@ hud.instruments.cameraButton.addEventListener('click', () => {
   cycleView();
 });
 // No M key on a touch screen: the small map says how to get the big one.
-if (touch.enabled) {
+if (touch.enabled || touch.hybrid) {
   const hint = document.createElement('div');
   hint.className = 'sp-minimap__hint';
   hint.textContent = t('Tap for the big map', 'Tap the small map to see it big.');
@@ -374,9 +379,20 @@ bus.on('warp-request', (i) => {
   if (game.activeScene) return;
   game.warpIndex = Math.max(0, Math.min(WARP_LEVELS.length - 1, i)); game.warpBoost = i >= WARP_LEVELS.length;
 });
-// The Slow / Fast buttons while the autopilot flies: the most warp it may ask
-// for (autopilot.js holds its warp to this).
-bus.on('autopilot-warp-limit', (i) => { game.autopilotWarpMax = Math.max(0, Math.min(WARP_LEVELS.length, i)); });
+// Remember the pilot's chosen time-lapse limit across chapters.
+const paceKey = 'evolution_autopilot_pace';
+let savedPace = 1;
+try { savedPace = Number(gameStorage()?.getItem(paceKey) ?? 1); } catch { /* private session */ }
+game.autopilotWarpMax = Number.isInteger(savedPace) && savedPace >= 0 && savedPace <= WARP_LEVELS.length ? savedPace : 1;
+bus.on('autopilot-warp-limit', i => {
+  if (!Number.isInteger(i) || i < 0 || i > WARP_LEVELS.length) return;
+  game.autopilotWarpMax = i;
+  if (game.autopilot?.on) {
+    game.warpIndex = Math.min(i, game.warpIndex);
+    if (i < WARP_LEVELS.length) game.warpBoost = false;
+  }
+  try { gameStorage()?.setItem(paceKey, String(i)); } catch { /* private session */ }
+});
 /** The next flight camera view, said in a short status (C, and the view button in flight). */
 function cycleFlightView() {
   const m = flightCam.cycle();
@@ -391,6 +407,7 @@ function cycleView() {
   if (!scene) { cycleFlightView(); return; }
   if (!scene.toggleView) return;
   const v = scene.toggleView();
+  if (scene.viewLabel) return; // The deck camera panel shows the current view immediately.
   hud.toast(v === 'over' || v === 'top' || v === 'above' ? 'Camera: from above' : v ? 'Camera: behind you' : 'Camera: changed', { kind: 'info', ms: 2000 });
 }
 bus.on('camera-cycle', cycleView);
@@ -735,7 +752,11 @@ function setCue(kind, text) {
     || /window in ([0-9]|1[0-9]) s|Turn to point|Falling gently|Falling slowly|Getting fast|Too fast|Time to land|lift off/i.test(text))) game.focusUntil = performance.now() + 2000;
   if (kind && (kind === 'burn' || kind === 'stop' || kind === 'wait')
     && /BURN NOW|Let go of Space|window in [1-3] s\./.test(text)) game.slowUntil = performance.now() + 200;
-  if (game.autopilot?.on && kind) text = narrate(kind, text);
+  if (game.autopilot?.on && kind) {
+    // Keep the raw guidance for steering. Only describe a burn while it is happening.
+    if (kind === 'burn' && !game.firing) kind = null;
+    else text = narrate(kind, text);
+  }
   slowChip.style.display = kind && !game.autopilot?.on && slowMoNow() ? 'block' : 'none';
   if (!kind) { burnCue.style.display = 'none'; return; }
   const look = {
@@ -757,6 +778,7 @@ function setCue(kind, text) {
   burnCue.style.display = bottomPanelUp() ? 'none' : 'block';
   burnCue.style.background = look[0];
   burnCue.style.color = look[1];
+  if (touch.enabled) text = text.replaceAll('Space', '▲');
   if (burnCue.textContent !== text) burnCue.textContent = text;
 }
 
@@ -1453,9 +1475,11 @@ let tutorialAspect = 0;
 let practiceScale = 1;
 let practiceStep = null;
 let practiceBoost = 0;
+let practicePlume = 0;
 let practicePressed = false;
 let practiceShots = 0;
 let practiceTurn = false;
+let firstBurnHeading = null;
 let wasFiring = false;
 const practiceHint = document.createElement('div');
 practiceHint.className = 'sp-practice-hint';
@@ -1495,12 +1519,12 @@ function tick(realDt, render = true, practiceDt = realDt) {
     game.kidSteering = false; // on foot or in a mini-scene: not flying
     const mouse = controls.takeMouse();
     // The view button names the walk's own view while she walks (instruments.js).
-    hud.instruments.setCameraLabel(activeScene.toggleView ? t('Change view', 'Change view') : null);
+    hud.instruments.setCameraLabel(activeScene.toggleView ? activeScene.viewLabel || t('Change view', 'Change view') : null, activeScene.view === 'close');
     // Walking (or a drag) is her playing too: the words wait until she stops (readGate).
     if (input.thrust || input.turn || input.strafe || input.steady || (mouse.dragging && (mouse.dx || mouse.dy))) noteInput();
     activeScene.tick(realDt, input, modalOpen ? { dx: 0, dy: 0, wheel: 0, dragging: false } : mouse, modalOpen);
     missions.tickCalm(realDt, modalOpen || game.paused || game.frozen);
-    touch.update({ onFoot: true, cinematic: false, autoAim: game.mode.autoAim, ringRun: !!activeScene.ringRun });
+    touch.update({ onFoot: true, cinematic: false, autoAim: game.mode.autoAim, ringRun: !!activeScene.ringRun, closeFollow: activeScene.view === 'close' });
     // On foot the flight panels and switches go (hud.css, body.sp-on-foot); the mission card and toasts stay.
     document.body.classList.toggle('sp-on-foot', !!activeScene.onFoot);
     // Ring Run needs a stable view for aiming. Render its opaque scene directly
@@ -1538,23 +1562,45 @@ function tick(realDt, render = true, practiceDt = realDt) {
       ? instruction.replace('Space', '▲') : instruction;
     practiceStep = tutorialStep;
     practiceBoost = practiceShots = 0;
+    practicePlume = 0;
     practiceTurn = false;
+    firstBurnHeading = null;
+    game.practiceDone = false;
   }
-  if (!practicing || paused) practiceBoost = 0;
+  if (!practicing || paused) { practiceBoost = 0; practicePlume = 0; }
   else if ((input.tapped || (pressed && !practicePressed)) && practiceShots < 2 && ship.fuel > 0) {
     // Two small impulses per exercise. Holding Space never becomes a continuous burn.
     practiceShots++;
+    firstBurnHeading ??= ship.angle;
     practiceBoost = 0.27;
+    practicePlume = 0.5;
     const v = relativeSpeed(game.states);
     const along = v.vx * Math.cos(ship.angle) + v.vz * Math.sin(ship.angle);
+    if (tutorialStep === 'a1_orbit' && practiceTurn && along < -0.5 * v.speed) game.practiceDone = true;
     practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Your rocket slows down.'
       : along > 0.5 * v.speed ? 'Boost! Now turn around with the arrows.'
         : 'Sideways push! Watch your path bend.';
     if (practiceShots === 2) practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Now watch your speed.' : 'Two boosts done. Watch your path!';
-  } else if (input.turn && !practiceTurn && !pressed) {
+  } else if (input.turn && !practiceTurn) {
     practiceTurn = true;
     if (practiceShots < 2) practiceHint.textContent = 'Turning changes your aim. Fire backward to brake!';
   }
+  if (practicing && !paused) {
+    if (tutorialStep === 'a1_arrive' && !game.practiceDone && practiceTurn && firstBurnHeading !== null) {
+      // Crossing into the opposite cone is a flip. A brief key tap isn't.
+      game.practiceDone = Math.cos(ship.angle - firstBurnHeading) < -0.7;
+      if (game.practiceDone) practiceHint.textContent = 'Turn complete! Watch your path.';
+    }
+    if (tutorialStep === 'a1_float') game.practiceDone = practiceTurn;
+    if (tutorialStep === 'a1_orbit' && !game.practiceDone && practiceShots >= 2) {
+      // Only unlock a final attempt once the nose actually points back.
+      const v = relativeSpeed(game.states);
+      const ready = practiceTurn && v.vx * Math.cos(ship.angle) + v.vz * Math.sin(ship.angle) < -0.5 * v.speed;
+      if (ready) practiceShots = 1;
+      practiceHint.textContent = ready ? 'Tap the engine now to brake!' : 'Turn against your path to try braking again.';
+    }
+  }
+  if (practicePlume > 0) practicePlume = Math.max(0, practicePlume - realDt);
   practicePressed = pressed;
   const flyThrust = earlyEarthTutorial ? Number(practiceBoost > 0) : (input.fire && input.thrust >= 0 ? 1 : input.thrust);
   let wantThrust = flyThrust;
@@ -1652,13 +1698,15 @@ function tick(realDt, render = true, practiceDt = realDt) {
     const _ts = performance.now();
     const paceDt = realDt * FLIGHT_PACE * (slowMoNow() ? SLOW_MO : 1);
     if (practiceBoost > 0) physInput.burnBudget = { remaining: practiceBoost, aim: null };
-    const res = stepWorld(ship, physInput, paceDt, WARP_LEVELS[game.warpIndex], { warpSafeRadii: WARP_SAFE_RADII * game.mode.warpSafeScale, safeBody, pathClear, target: game.target, autopilot: !!game.autopilot?.on, boost: !!game.warpBoost, cruise: OUTER });
+    const fuelBeforeStep = ship.fuel;
+    const res = stepWorld(ship, physInput, paceDt, WARP_LEVELS[game.warpIndex], { warpSafeRadii: WARP_SAFE_RADII * game.mode.warpSafeScale, safeBody, pathClear, target: game.target, autopilot: !!game.autopilot?.on, boost: !!game.warpBoost, cruise: OUTER, autopilotWarpMax: game.autopilotWarpMax });
     prof('step', _ts);
     if (practiceBoost > 0) practiceBoost = Math.max(0, practiceBoost - res.dvUsed);
     if (burnPlan && physInput.burnBudget && res.dvUsed) burnPlan.delivered += res.dvUsed;
     game.firing = physInput.thrust > 0 && !ship.landedOn; // debug: lab/xferwatch.js
-    if (game.firing && !wasFiring && ship.fuel > 0 && !game.cinematic) audio.exhaust();
-    wasFiring = game.firing;
+    const burning = game.firing && !game.cinematic && ship.fuel < fuelBeforeStep;
+    if (burning) audio.flightBurn(!wasFiring);
+    wasFiring = burning;
     warpState = res;
     if (!res.warpAllowed && game.warpIndex > 0) {
       game.warpIndex = 0;
@@ -1703,7 +1751,10 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // and with those kept the ship is drawn mirrored: it turns against the chase camera (lead 2026-10-10:
   // "Ch6 says Behind the ship but it behaves like a free rotation").
   shipView.group.rotation.set(0, yawFor(ship.angle), 0);
-  shipView.setThrottle(paused ? 0 : (aimHoldFlame ? 0.25 : physInput.thrust) * (input.precision ? 0.35 : 1));
+  // Keep even a one-frame practice impulse visible without burning extra fuel.
+  const displayThrust = practicing ? Math.max(physInput.thrust, Number(practicePlume > 0))
+    : (aimHoldFlame ? 0.25 : physInput.thrust) * (input.precision ? 0.35 : 1);
+  shipView.setThrottle(paused ? 0 : displayThrust);
   shipView.setTurn(paused ? 0 : input.turn);
   shipView.setPrecision(input.precision);
   _sunDir.set(-ship.x, 0, -ship.z).normalize();
@@ -1726,7 +1777,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // Time warp: the camera holds its direction (her path and the planet
   // beside her both sweep round once per orbit in a second or two). The
   // autopilot's turns are followed gently. Both ease back afterwards.
-  const wide = practicing && flightCam.mode === 'chase';
+  const wide = (practicing || game.cinematic?.earthOpening) && flightCam.mode === 'chase';
   if (wide && tutorialAspect !== camera.aspect) {
     flightCam.frameEarthTutorial(camera.aspect);
     tutorialAspect = camera.aspect;
@@ -1735,6 +1786,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
     tutorialAspect = 0;
   }
   flightCam.update({
+    rocket: !game.aboardStarship,
     earth: wide ? { x: states.earth.x - ship.x, z: states.earth.z - ship.z } : null,
     dt: realDt, yaw: shipView.group.rotation.y,
     hold: game.warpIndex > 0, follow: game.autopilot?.on ? 0.9 : 2.4,
@@ -1874,7 +1926,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
     // big her panels are; `power` above is what her panels actually make.
     solar: { power, distanceFromSun: realAU(Math.hypot(ship.x, ship.z)), fractionOfEarth: solarPower(ship.x, ship.z, 1) / SOLAR.panelPowerAtEarth },
     // Chapter 5's cruise runs faster than the top button says: show it.
-    warp: OUTER && warpState.warp > WARP_LEVELS[game.warpIndex] ? warpState.warp : WARP_LEVELS[game.warpIndex],
+    warp: warpState.warp ?? WARP_LEVELS[game.warpIndex],
     // The camera view button's name (instruments.js).
     cameraMode: wide ? 'earth' : flightCam.mode,
     autopilotOn: !!game.autopilot?.on,
@@ -1897,7 +1949,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
     samples: game.samples,
     // The belt's mined tally (acts/mining.js), null off the belt's steps.
     tally: game.getMiningTally?.() ?? null,
-    orbit: { periapsis: orbit.periapsis, apoapsis: orbit.apoapsis, bound: orbit.bound, body: orbit.body },
+    orbit: { periapsis: orbit.periapsis, apoapsis: orbit.apoapsis, bound: orbit.bound, body: orbit.body, approaching: orbit.approaching },
   });
   hud.map.update({
     time: ship.t,
@@ -1925,7 +1977,11 @@ function tick(realDt, render = true, practiceDt = realDt) {
   prof('markers', _tk);
 
   const _tr = performance.now();
-  if (render) composer.render();
+  // A static card can keep the previous flight picture. The HUD, input,
+  // and card still tick normally. Redraw after resize or when it closes.
+  const hold = modalOpen && game.holdFlightView && !game.cinematic;
+  if (render && !(hold && heldFlightFrame)) composer.render();
+  heldFlightFrame = render && hold;
   prof('render', _tr);
 }
 
@@ -1965,7 +2021,23 @@ game.runScene = async (sceneObj) => {
   // A walk from the flight view may first play its film (the flight view is still up
   // here, so the film runs on the flight frame; see ch7/boardFilm.js).
   if (sceneObj.onFoot && game.beforeWalk && !activeScene) {
-    try { await game.beforeWalk(); } catch (e) { console.error('before walk', e); }
+    try {
+      const film = game.beforeWalk();
+      if (film) {
+        // Match the interior's linear render target. Return control to the
+        // flight camera immediately, even if the driver rejects preparation.
+        const previous = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(composer.readBuffer);
+          renderer.compile(sceneObj.scene, sceneObj.camera);
+        } catch (e) {
+          console.warn('Interior shader preparation skipped', e);
+        } finally {
+          renderer.setRenderTarget(previous);
+        }
+        await film;
+      }
+    } catch (e) { console.error('before walk', e); }
   }
   activeScene = sceneObj;
   game.activeScene = sceneObj; // tests reach its debug handle through this

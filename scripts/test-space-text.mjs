@@ -256,6 +256,19 @@ advance(11000);
   advance(300);
   check('...then goes', hud._goal.classList.contains('is-gone'));
   advance(3000); // a read pause is followed by a 3 s gap before the next words (PAUSE_GAP_MS)
+  hud.root.classList.add('is-touch');
+  const beforeTouchGoal = emittedModal().length;
+  hud.announce(title, text);
+  check('touch goal uses the burn button label', hud._goalText.textContent.includes('▲'));
+  check('a short touch goal leaves both thumbs live', emittedModal().length === beforeTouchGoal);
+  advance(10000);
+  const route = 'Take the lift between decks. Tap Use at a station.';
+  const beforeRoute = emittedModal().length;
+  hud.toast(route, { navigationHint: true });
+  check('a touch route reminder is visible without pausing the deck',
+    hud._toasts.some(e => e.message === route) && emittedModal().length === beforeRoute);
+  advance(15000);
+  hud.root.classList.remove('is-touch');
   hud.announce('Next goal: Jupiter', LONG);
   await flush();
   check('a long goal banner becomes a card with a click', cardOpen() && hud._modalHost.card.textContent.includes('Next goal: Jupiter'));
@@ -265,7 +278,7 @@ advance(11000);
   check('...and closes on OK', !cardOpen());
 }
 
-// --- 5. at most two toasts on screen, the rest wait; each stays its reading time
+// --- 5. one toast on screen, the rest wait; each stays its reading time
 {
   const msgs = ['First toast here, reading it.', 'Second toast, a little later.', 'Third toast waits for a slot.'];
   for (const m of msgs) hud.toast(m, { kind: 'info' });
@@ -289,7 +302,7 @@ advance(11000);
     worst = Math.min(worst, s.last - s.first + step - readMs(m));
   }
   check('all three toasts were shown', all);
-  check('never more than two toasts on screen', maxVisible === 2, `max ${maxVisible}`);
+  check('one toast at a time', maxVisible === 1, `max ${maxVisible}`);
   check('every toast in the queue stayed up at least its reading time', all && worst >= -step, `worst margin ${worst} ms`);
 }
 
@@ -304,7 +317,7 @@ advance(11000);
   check('a warning gets through in focus mode', hud._toasts.some((e) => e.message === 'Fuel is low!'));
   // Focus off well inside the stale limit (a message older than TOAST_STALE_MS is dropped).
   hud.setFocus(false);
-  advance(1600);
+  for (let i = 0; i < 100 && !hud._toasts.some(e => e.message.startsWith('Hold the ship')); i++) advance(100);
   check('the held toast shows once focus is off', hud._toasts.some((e) => e.message === 'Hold the ship steady for a moment.'));
   advance(12000);
 }
@@ -334,7 +347,9 @@ advance(20000);
   advance(3500);
   const shown = hud._toasts.map((e) => e.message);
   check('a good message queued behind a 15 s card is not dropped', shown.includes('Samples complete! On to Ceres.'), shown.join(' | ') || 'none');
-  check('a plain message queued behind a 15 s card is not dropped either', shown.includes('A plain message, queued behind the card.'));
+  check('only one message is visible at a time', shown.length === 1);
+  for (let i = 0; i < 100 && !hud._toasts.some(e => e.message.startsWith('A plain message')); i++) advance(100);
+  check('a plain message queued behind a 15 s card is not dropped either', hud._toasts.map(e => e.message).includes('A plain message, queued behind the card.'));
   advance(20000);
 }
 {
@@ -368,7 +383,7 @@ advance(20000);
   const src = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
   const ring = src('src/space/ch5/ringRun.js');
   const util = src('src/space/acts/util.js');
-  check('the ring run tip stays for its reading time, not a fixed 4 s', !/panel\.tip\(''\), 4000\)/.test(ring) && ring.includes('readMs(tip)'));
+  check('the ring run tip stays for its reading time, not a fixed 4 s', !/panel\.tip\(''\), 4000\)/.test(ring) && ring.includes('panel.tip(visibleTip)') && ring.includes("setTimeout(() => panel.tip(''), readMs(visibleTip))"));
   check('the Landed card stays for its reading time, not 1.8 s', !/setTimeout\(card\.close, 1800\)/.test(util) && util.includes('readMs([title, sub])'));
   const tally = src('src/space/hud/tally.js');
   check('the upgrade bay labels have no key letter (a string ending in (U))', !/\(U\)['`]/.test(tally));
@@ -461,6 +476,8 @@ const GUIDE = 'Keep the arrow on the planet and wait for the ring to close, then
   // without input, and stays open 1.5 s before it may fold again (critic 2026-10-09).
   const card = hud._missionCard;
   const folded = () => card.classList.contains('is-collapsed');
+  check('mission starts collapsed unless requested', !hud._restoreMissionOpen());
+  hud._setMissionOpen(true);
   hud.setMission({ act: 'Act 1', title: 'Reach Mars', objective: 'Fly to Mars and wait by it.', steps: [] });
   advance(3100);
   check('the mission card is open while she is idle', !folded());

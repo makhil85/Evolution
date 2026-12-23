@@ -20,7 +20,7 @@ import { t } from '../level.js';
 import { skipButton } from '../../play/grownUp.js';
 import { FLIGHT_MODE_KEY } from '../contracts.js';
 import {
-  SHADOW_SHARE, newGame, tapGame, truePoint, seenPoint, faintPoint, lightPath, ruleTap,
+  SHADOW_SHARE, newGame, tapGame, truePoint, seenPoint, faintPoint, lightPath, ruleTap, missDirection,
 } from './lensLogic.js';
 
 const W = 800; const H = 450; // the same stage as the lessons and the 2-D cards
@@ -37,6 +37,19 @@ const CSS = `
 .lens-card .ls-line { min-height: 1.45em; margin: 4px 0 0; font-size: 15px; }
 .lens-card .lens-canvas { display: block; width: min(100%, 640px, max(320px, calc((100vh - 340px) * 16 / 9))); height: auto; margin: 8px auto 0; border-radius: 12px; background: #05060c; touch-action: none; cursor: crosshair; }
 .lens-card .ls-actions { margin-top: 10px; }
+@media (orientation: landscape) and (max-height: 740px) and (min-width: 700px) {
+  .ls-card.lens-card {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(265px, 33%);
+    grid-template-rows: auto auto auto 1fr auto; gap: 10px 16px; padding: 12px 14px;
+  }
+  .lens-card .pl-eyebrow { display: none; }
+  .lens-card .pl-title { grid-column: 1 / -1; margin: 0; font-size: 21px; }
+  .lens-card .lens-canvas { grid-column: 1; grid-row: 2 / 5; width: min(100%, calc((100dvh - 162px) * 16 / 9)); margin: auto; }
+  .lens-card .ls-line { grid-column: 2; line-height: 1.35; margin: 0; }
+  .lens-card .ls-actions { grid-column: 1 / -1; margin: 0; }
+}
+.lens-card .lens-count { font-weight: 700; color: #ffd27a; }
+.lens-card [role="status"] { color: #a6eaff; min-height: 3em; }
 .lens-card .lens-canvas:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
 `;
 function injectCss() {
@@ -120,7 +133,14 @@ function paint(c, g, field, mode, fb, now) {
   g.stars.forEach((star, i) => {
     if (i < g.next) return;
     const p = toPx(seenPoint(star));
-    drawDot(c, p.x, p.y, 4, '#cfeaff');
+    // Only the next star scores. Keep the other images visible for context.
+    if (i === g.next) {
+      c.save();
+      c.strokeStyle = '#72eaff'; c.lineWidth = 3;
+      c.beginPath(); c.arc(p.x, p.y, 18, 0, Math.PI * 2); c.stroke();
+      drawDot(c, p.x, p.y, 6, '#9eeaff');
+      c.restore();
+    } else drawDot(c, p.x, p.y, 4, '#cfeaff');
     if (mode === 'hard') { const f = toPx(faintPoint(star)); c.fillStyle = 'rgba(207,234,255,0.35)'; c.beginPath(); c.arc(f.x, f.y, 3, 0, Math.PI * 2); c.fill(); }
   });
 
@@ -152,13 +172,14 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
   const eyebrow = el('div', 'pl-eyebrow', t('Holodeck · Echo the robot', 'Holodeck · Echo'));
   const title = el('h2', 'pl-title', t('Where is it really?', 'Where is it really?'));
   const tip = el('p', 'ls-line', t(
-    'Bent light makes stars look farther out. Tap their real positions or aim with arrows and press Enter.',
-    'Stars look pushed out. Tap the real spot or use arrows and Enter.',
+    'Bent light shifts the image outward. Find the real star between the blue circle and the black hole. Tap or use arrows and Enter.',
+    'Blue circle to hole. Tap closer to the hole, or use arrows and Enter.',
   ));
   const canvas = el('canvas', 'lens-canvas');
   canvas.width = W; canvas.height = H;
-  const status = el('p', 'ls-line');
+  const status = el('p', 'ls-line lens-count');
   const msg = el('p', 'ls-line');
+  msg.setAttribute('role', 'status');
   const actions = el('div', 'ls-actions');
   const againBtn = el('button', 'ls-btn', t('Try again', 'Try again')); againBtn.type = 'button'; againBtn.hidden = true;
   const doneBtn = el('button', 'ls-btn', t('Done ✓', 'Done ✓')); doneBtn.type = 'button'; doneBtn.disabled = true;
@@ -179,11 +200,19 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
 
   const hardText = () => (mode === 'hard' ? t('Hard: a faint second image is on the far side. Read the bright one.', 'Read the bright star.') : '');
   function refresh() {
+    redraw();
     const lives = '♥'.repeat(Math.max(0, g.lives));
     status.textContent = `${t('Stars found', 'Found')}: ${g.next} / ${g.stars.length}   ${lives}`;
     if (g.status === 'won') msg.textContent = t('You found them all! You read the bent light like a scientist.', 'You found them all!');
     else if (g.status === 'lost') msg.textContent = t('Out of tries. Light can be tricky! Have another go.', 'Oops! Have another go.');
-    else if (fb && !fb.hit) msg.textContent = t('Not there. Try again.', 'Not there. Try again.');
+    else if (fb && !fb.hit) {
+      const direction = missDirection(g.stars[fb.star], fb.tap);
+      msg.textContent = direction === 'line'
+        ? t('Aim along the line from the blue circle to the center of the hole.', 'Stay on the line from the blue circle to the hole.')
+        : direction === 'in'
+          ? t('Too far out. Move a little closer to the black hole.', 'Try closer to the hole.')
+          : t('Too far in. Move back toward the blue circle.', 'Try closer to the blue circle.');
+    }
     else if (fb && fb.hit) msg.textContent = mode === 'easy'
       ? t('Yes! The real star was a little nearer the hole than it looked.', 'Yes! The real star was a little nearer the hole.')
       : t('Yes! The light bent round the hole, so the star looked further out.', 'Yes! That is where it really is.');
@@ -195,25 +224,33 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
     else if (g.status === 'won') doneBtn.focus();
   }
 
-  function act(pt) {
+  function act(pt, silent = false) {
     if (closed || g.status !== 'playing') return;
     g = tapGame(g, pt);
+    if (!silent) bus?.emit?.('game-sound', g.status === 'won' ? 'lens-complete' : g.last.hit ? 'lens-hit' : 'lens-miss');
     fb = { tap: pt, hit: g.last.hit, star: g.last.star };
     refresh();
   }
 
   function frame(now) {
     if (closed) return;
-    paint(c, g, field, mode, fb, now);
-    if (keyboardAim && document.activeElement === canvas) {
+    paint(c, g, field, mode, fb, reduced.matches ? 0 : now);
+    if (keyboardAim && g.status === 'playing' && document.activeElement === canvas) {
       const p = toPx(keyPt);
       c.save(); c.strokeStyle = '#ffd27a'; c.lineWidth = 3;
       c.strokeRect(p.x - 14, p.y - 14, 28, 28);
       c.beginPath(); c.moveTo(p.x - 20, p.y); c.lineTo(p.x + 20, p.y);
       c.moveTo(p.x, p.y - 20); c.lineTo(p.x, p.y + 20); c.stroke(); c.restore();
     }
-    raf = requestAnimationFrame(frame);
+    raf = 0;
+    if (g.status === 'won' && !reduced.matches) redraw();
   }
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function redraw() {
+    if (!closed && !raf) raf = requestAnimationFrame(frame);
+  }
+  canvas.addEventListener('focus', redraw);
+  canvas.addEventListener('blur', redraw);
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || g.status !== 'playing') return;
@@ -231,7 +268,7 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
       if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return; }
       if (document.activeElement !== canvas || g.status !== 'playing') return;
       if (e.key.startsWith('Arrow')) {
-        e.preventDefault(); keyboardAim = true; keyboardMoved = true;
+        e.preventDefault(); redraw(); keyboardAim = true; keyboardMoved = true;
         const d = 0.12; const maxX = (W / 2) / UNIT; const maxY = (H / 2) / UNIT;
         keyPt.x += e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0;
         keyPt.y += e.key === 'ArrowUp' ? d : e.key === 'ArrowDown' ? -d : 0;
@@ -258,7 +295,7 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
     get open() { return !closed; },
     state: () => ({ mode, status: g.status, found: g.next, total: g.stars.length, lives: g.lives }),
     /** Finds every star (the grown-up Skip, and the bot test). */
-    solve() { while (g.status === 'playing') act(truePoint(g.stars[g.next])); return g.status === 'won'; },
+    solve() { while (g.status === 'playing') act(truePoint(g.stars[g.next]), true); return g.status === 'won'; },
     /** One tap, in theta_E units (y up): the bot test and the console use it. */
     tap(x, y) { act({ x, y }); return g.status; },
     /** Test hook only: where the next star really is, and where it looks (theta_E units). */
@@ -274,6 +311,5 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
 
   refresh();
   canvas.focus();
-  raf = requestAnimationFrame(frame);
   return done;
 }

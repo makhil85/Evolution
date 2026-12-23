@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import {
-  PUSH, DROP_H, G_EARTH, fallSeconds, landSpeed, QUICKER, MODES, ROOM, SHIP, TOOLS, PUSH_SPEED, throwGain, throwSum,
+  PUSH, DROP_H, G_EARTH, fallSeconds, landSpeed, QUICKER, MODES, MODE_BLURB, contactHint, ROOM, SHIP, TOOLS, PUSH_SPEED, throwGain, throwSum,
   newGame, step, push, throwTool, playOut, sensibleAct, randomAct, rng, nextTarget, route,
 } from '../src/space/ch7/floatLogic.js';
 import { LESSON_7A } from '../src/lesson/lessons/ch7a.js';
@@ -108,7 +108,8 @@ ok('floating, she keeps a steady speed until she touches something (no friction 
     }
   }
 });
-ok('Easy has the arrow to the next part; Medium and Hard do not', () => {
+ok('the mode text matches the no-arrow rule', () => {
+  assert.doesNotMatch(MODE_BLURB.easy.join(' '), /arrow/i);
   assert.equal(MODES.easy.hint, false); assert.equal(MODES.medium.hint, false); assert.equal(MODES.hard.hint, false);
 });
 ok('a room is the same for the same mode and seed, and has 3 parts to collect', () => {
@@ -152,6 +153,20 @@ for (const r of rows) {
 }
 ok('do-nothing play never wins on any mode', () => { for (const r of rows) assert.equal(r.none, 0, r.mode); });
 ok('random play wins at most 10% on Hard', () => { const h = rows.find((r) => r.mode === 'hard'); assert.ok(h.rnd <= 0.1 * N, `${h.rnd}/${N}`); });
+ok('contact hints use the free direction and report the remaining parts at a locked hatch', () => {
+  const s = newGame('hard', 12);
+  s.pos = P(ROOM.w - SHIP.r - 0.01, 3);
+  s.vel = P(1, 0);
+  step(s, 1 / 30);
+  assert.equal(s.stuck.surface, 'hatch');
+  assert.match(contactHint(s), /3 more parts/);
+  assert.equal(throwTool(s, 'wrench', P(ROOM.w, 3)), false);
+  assert.equal(s.throws, 3);
+  assert.match(contactHint(s, true), /left/);
+  s.stuck = { kind: 'wall', surface: 'crate', n: P(0, 1) };
+  assert.match(contactHint(s, true), /down.*crate/);
+});
+
 ok('the bot clears every Easy room (no hint arrow: lead 2026-10-09)', () => {
   const e = rows.find((r) => r.mode === 'easy');
   assert.equal(e.bot, N);

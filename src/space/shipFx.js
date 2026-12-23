@@ -54,7 +54,9 @@ const PLUME_FRAG = /* glsl */`
     float facing = abs( dot( normalize( vN ), normalize( vV ) ) );
     // The floor keeps the cone lit when it is seen end-on (the chase camera sits behind the nozzle).
     float edge = mix( uFloor, 1.0, pow( facing, uEdge ) );
-    float t = vT;
+    // MSAA can extrapolate just beyond the cone tip. A negative base in
+    // the fractional power below produces NaNs that spread through bloom.
+    float t = clamp( vT, 0.0, 1.0 );
     float along = smoothstep( 0.0, uFadeIn, t ) * pow( 1.0 - t, 1.35 );
     vec2 q = vec2( t * 6.0 - uTime * 9.0, vObj.x * 3.1 + vObj.y * 2.3 );
     float n = vnoise( q ) * 0.55 + vnoise( q * 2.3 + vec2( -uTime * 7.0, 1.7 ) ) * 0.45;
@@ -147,7 +149,7 @@ const PUFF_FRAG = /* glsl */`
     if ( vKind < 0.5 ) {
       float a = 1.0 - r2;
       a *= a;
-      a *= 0.8 * pow( 1.0 - vAge, 1.5 );
+    a *= 0.8 * pow( max( 0.0, 1.0 - vAge ), 1.5 );
       // toon-ish: a brighter core disc so a puff reads as a puff, not fog
       float core = smoothstep( 0.42, 0.36, r2 ) * 0.25 * ( 1.0 - vAge );
       gl_FragColor = vec4( vec3( 0.95, 0.97, 1.0 ) * 1.2, clamp( a + core, 0.0, 0.95 ) );
@@ -217,6 +219,19 @@ export function createShipFx({ mainNozzle, reverseNozzles, rcs, strobe }) {
   exitGlow.renderOrder = 3;
   group.add(exitGlow);
 
+  {
+    const cameraLocal = new THREE.Vector3();
+    const inverseFx = new THREE.Matrix4();
+    const rearPlumeDepth = (renderer, scene, camera, geometry, material) => {
+      inverseFx.copy(group.matrixWorld).invert();
+      cameraLocal.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverseFx).sub(mainNozzle.pos);
+      // Within 60 degrees of the rear (+Z) axis, the bell otherwise hides
+      // the additive flame from the chase camera.
+      const rear = cameraLocal.z > 0 && cameraLocal.x * cameraLocal.x + cameraLocal.y * cameraLocal.y < 3 * cameraLocal.z * cameraLocal.z;
+      material.depthTest = !rear;
+    };
+    for (const plume of [outer, core, flare, throat, exitGlow]) plume.onBeforeRender = rearPlumeDepth;
+  }
   // ---- reverse thrusters: two small plumes out of the nose, one mesh ----
   const revZ = reverseNozzles[0].z;
   const revParts = reverseNozzles.map((p) => {

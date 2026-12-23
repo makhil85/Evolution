@@ -96,6 +96,15 @@ for (const id of BODY_ORDER) {
   const src = SOURCES[id];
   if (!src || src.xs) continue;
   src.xs = new Float64Array(src.length); src.zs = new Float64Array(src.length); src.t = NaN;
+  // At ship radius r the nearest a moon can be is orbit - r. Solve
+  // GMmoon / (orbit - r)^2 < 0.1 * GMplanet / r^2 for every moon.
+  // Inside this disk all moons fail the existing 10% cutoff, even aligned.
+  let inner = Infinity;
+  for (let i = 1; i < src.length; i++) {
+    const moon = BODIES[src[i].id];
+    inner = Math.min(inner, moon.orbit / (1 + Math.sqrt(10 * moon.gm / src[0].gm)));
+  }
+  src.innerRadiusSq = (inner * 0.999) ** 2; // stay clear of rounding at the boundary
 }
 /**
  * Acceleration of the ship relative to frame body `frameId`, at offset
@@ -105,9 +114,9 @@ for (const id of BODY_ORDER) {
  */
 export function accelRel(frameId, rx, rz, t, out) {
   const src = moonPulls ? SOURCES[frameId] : null;
-  if (!src) {
+  const r2 = rx * rx + rz * rz;
+  if (!src || (r2 > 0 && r2 < src.innerRadiusSq)) {
     const gm = BODIES[frameId].gm;
-    const r2 = rx * rx + rz * rz;
     const r = Math.sqrt(r2) || 1e-9;
     const g = -gm / (r2 * r);
     out.ax = g * rx; out.az = g * rz; out.tau = Math.sqrt((r2 * r) / gm);

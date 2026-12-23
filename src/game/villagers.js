@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toonRamp } from './toonPipeline.js';
 import { VILLAGE_PATHS, ROCKET_VILLAGE } from './rocketVillageLayout.js';
-import { AVATAR_HEIGHT } from './contracts.js';
+import { HERO_HEIGHT } from './contracts.js';
 import { RIVER, CROSSINGS } from './village.js';
 
 /** ONE material for the entire crowd. Colours are baked into vertex colours. */
@@ -54,10 +54,10 @@ export function coversScientist(p, eye, feet) {
   const margin = p.occluded ? 0.1 : 0;
   const width = 0.23 * p.scale + 0.17 * (1 - t) + margin;
   if ((x - dx * t) ** 2 + (z - dz * t) ** 2 > width ** 2) return false;
-  const base = feet.y + 0.35 * AVATAR_HEIGHT;
+  const base = feet.y + 0.35 * HERO_HEIGHT;
   const sight = base + t * (eye.y - base);
   return sight <= p.y + TOWNSPERSON_MODEL_HEIGHT * p.scale + margin
-    && sight + AVATAR_HEIGHT * (1 - t) >= p.y - margin;
+    && sight + HERO_HEIGHT * (1 - t) >= p.y - margin;
 }
 
 /** Paint every vertex of a geometry a flat colour, so it can be merged. */
@@ -396,7 +396,7 @@ export class Villagers {
           // A pause timer means the crowd is not a conveyor belt of walkers.
           pause: rng() * 6,
           phase: rng() * 6.28,
-          scale: AVATAR_HEIGHT * (0.88 + rng() * 0.18) / TOWNSPERSON_MODEL_HEIGHT,
+          scale: HERO_HEIGHT * (0.95 + rng() * 0.10) / TOWNSPERSON_MODEL_HEIGHT,
           loop: route === plaza,
           dir: rng() < 0.5 ? 1 : -1,
           x: 0, z: 0, y: 0, heading: 0, swing: 0,

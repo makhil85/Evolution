@@ -8,7 +8,7 @@
 //
 // Opens in the play-mode modal layer; pauses the space game through the
 // bus's 'ui-modal'. Test hook: window.__hunt = { open, state(), scanAll(), choose(id), solve() }.
-import { el, openLayer } from '../../play/ui.js';
+import { el, openLayer, prefersReducedMotion } from '../../play/ui.js';
 import { t } from '../level.js';
 import { injectStyles } from '../../lesson/card.js';
 import { label, circle, rect, nightSky, span, STAGE_W, STAGE_H } from '../../lesson/draw.js';
@@ -18,11 +18,16 @@ const TAU = Math.PI * 2;
 
 /** The checklist, from the design: each check reads one fact of a rock. */
 export const CHECKS = [
-  { id: 'size', text: ['Big enough: at least 100 m wide', 'Big enough'], pass: (r) => r.width >= 100, no: ['it is too small for a front cap and a ring', 'too small'] },
-  { id: 'ice', text: ['Has ice (water and fuel)', 'Has ice'], pass: (r) => r.ice >= 20, no: ['it has almost no ice, so no water or fuel', 'no ice'] },
-  { id: 'metal', text: ['Has metal (for parts)', 'Has metal'], pass: (r) => r.metal >= 5, no: ['it has almost no metal to make parts', 'no metal'] },
-  { id: 'solid', text: ['Solid: no big cracks', 'No cracks'], pass: (r) => !r.cracked, no: ['it is cracked right through, so the engine could break it apart', 'it is cracked'] },
-  { id: 'spin', text: ['Spins slowly', 'Spins slowly'], pass: (r) => r.spinHours >= 6, no: ['it spins so fast that everything inside would be flung about', 'it spins too fast'] },
+  { id: 'size', text: ['Width · at least 100 m', 'Big enough'], pass: (r) => r.width >= 100,
+    value: (r) => `${r.width} m`, no: ['more room for the shield and ring', 'a bigger rock'] },
+  { id: 'ice', text: ['Ice · at least 20%', 'Enough ice'], pass: (r) => r.ice >= 20,
+    value: (r) => `${r.ice}%`, no: ['more ice for water and fuel', 'more ice'] },
+  { id: 'metal', text: ['Metal · at least 5%', 'Enough metal'], pass: (r) => r.metal >= 5,
+    value: (r) => `${r.metal}%`, no: ['more metal for parts', 'more metal'] },
+  { id: 'solid', text: ['Solid · no big cracks', 'No big cracks'], pass: (r) => !r.cracked,
+    value: (r) => r.cracked ? 'Cracked' : 'Solid', no: ['solid rock that can withstand the engine’s push', 'a rock with no big cracks'] },
+  { id: 'spin', text: ['One turn · at least 6 hours', 'Spins slowly'], pass: (r) => r.spinHours >= 6,
+    value: (r) => `${r.spinHours} hours`, no: ['a slower spin for a safer ride', 'a slower spin'] },
 ];
 
 export const ROCKS = [
@@ -34,6 +39,26 @@ export const ROCKS = [
 
 /** The checks rock `r` fails (none for the right one). */
 export const failures = (r) => CHECKS.filter((c) => !c.pass(r));
+
+export function scanHint(rock, simple) {
+  const needs = failures(rock).map((check) => check.no[simple ? 1 : 0]);
+  return needs.length ? `Look for ${needs.join(' and ')}.` : '';
+}
+
+// Use the same backing-store coordinates for drawing and picking, including
+// the padding above or beside the stage on different screen shapes.
+function stageFit(width, height) {
+  const scale = Math.min(width / STAGE_W, height / STAGE_H);
+  return { scale, left: (width - STAGE_W * scale) / 2, top: (height - STAGE_H * scale) / 2 };
+}
+
+export function rockAt(x, y, width, height) {
+  const fit = stageFit(width, height);
+  if (!(fit.scale > 0)) return null;
+  const u = (x - fit.left) / fit.scale, v = (y - fit.top) / fit.scale;
+  if (u < 0 || u >= STAGE_W || v < 0 || v >= STAGE_H) return null;
+  return ROCKS[Math.floor(u / (STAGE_W / ROCKS.length))]?.id ?? null;
+}
 
 function drawRock(ctx, x, y, rock, T, scanned, picked) {
   const { r, col, seed } = rock.look;
@@ -71,6 +96,8 @@ export function playRockHunt({ bus = null } = {}) {
   const info = el('p', 'ls-prompt', t('Scan each rock, then pick the one that passes every check.', 'Scan the rocks. Pick the one with all ticks.'));
   const list = el('div', 'ls-choices');
   const fb = el('div', 'ls-feedback'); fb.hidden = true;
+  fb.setAttribute('role', 'status');
+  info.setAttribute('aria-live', 'polite');
   box.append(el('div', 'ls-who', t('Checklist', 'Checklist')), info, list, fb);
   side.append(box);
   stage.append(view, side);
@@ -86,35 +113,57 @@ export function playRockHunt({ bus = null } = {}) {
   let closed = false; let finishFn;
   const promise = new Promise((r) => { finishFn = r; });
   const layer = openLayer(card, {
-    onKey(e) { if (/^[1-4]$/.test(e.key)) scan(ROCKS[+e.key - 1].id); else if (e.key === 'Enter' && !chooseBtn.disabled) choose(focus); },
+    onKey(e) {
+      if (/^[1-4]$/.test(e.key)) {
+        e.preventDefault();
+        if (card.contains(e.target)) e.target.blur();
+        scan(ROCKS[+e.key - 1].id);
+      } else if (e.key === 'Enter') {
+        if (e.repeat) { e.preventDefault(); return; }
+        if (!picked && e.target?.closest?.('button') && e.target !== chooseBtn) return;
+        e.preventDefault();
+        if (!chooseBtn.disabled) chooseBtn.click();
+      }
+    },
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
-  chooseBtn.addEventListener('click', () => choose(focus));
+  chooseBtn.addEventListener('click', () => { if (picked) finish(); else choose(focus); });
   canvas.addEventListener('click', (e) => {
-    const b = canvas.getBoundingClientRect(); const x = ((e.clientX - b.left) / b.width) * STAGE_W;
-    const i = Math.max(0, Math.min(3, Math.floor(x / (STAGE_W / 4))));
-    scan(ROCKS[i].id);
+    const b = canvas.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const id = rockAt((e.clientX - b.left) * canvas.width / b.width,
+      (e.clientY - b.top) * canvas.height / b.height, canvas.width, canvas.height);
+    if (id) scan(id);
   });
-
+  let dirty = true;
   function renderList() {
+    dirty = true;
     list.textContent = '';
     const r = ROCKS.find((x) => x.id === focus);
     for (const c of CHECKS) {
       const ok = r && scanned.has(r.id) ? c.pass(r) : null;
       const row = el('div', 'ls-choice', `${ok === null ? '◻' : ok ? '✅' : '❌'} ${t(c.text[0], c.text[1])}`);
+      if (ok !== null) {
+        row.classList.add(ok ? 'scan-pass' : 'scan-fail');
+        row.appendChild(el('span', 'scan-value', c.value(r)));
+      }
       list.appendChild(row);
     }
-    if (r && scanned.has(r.id)) {
-      info.textContent = t(`${r.name}: ${r.width} m wide, ${r.ice}% ice, ${r.metal}% metal, ${r.cracked ? 'cracked right through' : 'solid'}, turns once every ${r.spinHours} hours.`,
-        `${r.name}: ${r.width} m wide. ${r.ice}% ice. ${r.metal}% metal.`);
+    if (r && !scanned.has(r.id)) info.textContent = t(`Scanning ${r.name}…`, `Scanning ${r.name}…`);
+    else if (r && scanned.has(r.id)) {
+      const passed = CHECKS.length - failures(r).length;
+      info.textContent = t(`${r.name} passes ${passed} of ${CHECKS.length} checks.`, `${r.name} gets ${passed} of ${CHECKS.length} ticks.`);
     }
     chooseBtn.disabled = picked === null && (!r || !scanned.has(r.id));
   }
   function scan(id) {
-    if (closed || picked) return;
+    if (closed || picked || focus === id) return;
     focus = id; scanT = scanned.has(id) ? 2 : 0; fb.hidden = true;
-    scanBtns.forEach((b, i) => b.classList.toggle('is-ready', ROCKS[i].id === id));
+    scanBtns.forEach((b, i) => {
+      b.classList.toggle('is-ready', ROCKS[i].id === id);
+      b.setAttribute('aria-pressed', String(ROCKS[i].id === id));
+    });
     renderList();
   }
   function choose(id) {
@@ -124,30 +173,44 @@ export function playRockHunt({ bus = null } = {}) {
     if (fails.length) {
       wrong++;
       fb.className = 'ls-feedback is-warn';
-      fb.textContent = t(`Not ${r.name}: ${fails.map((c) => c.no[0]).join(', and ')}.`, `Not this one: ${fails[0].no[1]}! Look for the ❌.`);
+      fb.textContent = t(scanHint(r, false), scanHint(r, true));
       fb.hidden = false;
       return;
     }
     picked = id;
+    dirty = true;
     fb.className = 'ls-feedback is-good';
     fb.textContent = t(`${r.name} passes every check! 140 m of icy, metal-rich rock: ice for water and fuel, metal for parts.`, `${r.name} has all the ticks! This is our ship!`);
     fb.hidden = false;
     chooseBtn.textContent = t('Start building!', 'Build it!'); chooseBtn.disabled = false;
-    chooseBtn.onclick = finish;
   }
   function finish() {
     if (closed) return;
-    closed = true; layer.close();
+    closed = true; resize?.disconnect(); layer.close();
     if (window.__hunt === api) delete window.__hunt;
     finishFn({ rock: picked, wrongPicks: wrong });
   }
 
+  const reduced = prefersReducedMotion();
+  const resize = reduced && typeof ResizeObserver !== 'undefined'
+    ? new ResizeObserver(() => { dirty = true; }) : null;
+  resize?.observe(canvas);
   let T = 0; let last = performance.now();
   function frame(now) {
     if (closed) return;
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; T += dt;
-    if (focus && !scanned.has(focus)) { scanT += dt; if (scanT >= 1.5) { scanned.add(focus); renderList(); } }
-    draw();
+    if (focus && !scanned.has(focus)) {
+      scanT += dt;
+      if (scanT >= 1.5) {
+        scanned.add(focus);
+        renderList();
+        bus?.emit?.('game-sound', 'scan-ready');
+      }
+    }
+    if (!resize || dirty) {
+      draw();
+      dirty = false;
+    }
     requestAnimationFrame(frame);
   }
   function draw() {
@@ -156,12 +219,12 @@ export function playRockHunt({ bus = null } = {}) {
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     const ctx = canvas.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b1222'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const s = Math.min(W / STAGE_W, H / STAGE_H) * dpr;
-    ctx.setTransform(s, 0, 0, s, (canvas.width - STAGE_W * s) / 2, (canvas.height - STAGE_H * s) / 2);
+    const { scale, left, top } = stageFit(canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, left, top);
     nightSky(ctx, 83);
     ROCKS.forEach((r, i) => {
       const x = 100 + i * 200; const y = 200;
-      drawRock(ctx, x, y, r, T, scanned.has(r.id), picked === r.id);
+      drawRock(ctx, x, y, r, reduced ? 0 : T, scanned.has(r.id), picked === r.id);
       label(ctx, r.name, x, 335, { size: 22, color: focus === r.id ? '#7ff3ff' : '#fff', halo: 'rgba(0,0,0,0.6)' });
       if (scanned.has(r.id)) {
         const n = failures(r).length;
@@ -171,7 +234,7 @@ export function playRockHunt({ bus = null } = {}) {
       if (focus === r.id && !scanned.has(r.id)) {
         const k = span(scanT, 0, 1.5);
         const sy = y - 90 + k * 180;
-        rect(ctx, x - 95, sy - 2, 190, 4, 'rgba(127,243,255,0.8)', 2);
+        if (!reduced) rect(ctx, x - 95, sy - 2, 190, 4, 'rgba(127,243,255,0.8)', 2);
         label(ctx, t('scanning...', 'scanning...'), x, 60, { size: 16, color: '#7ff3ff', halo: 'rgba(0,0,0,0.6)' });
       }
     });

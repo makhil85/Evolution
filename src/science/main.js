@@ -14,6 +14,7 @@ import { createHeldKeys } from '../game/heldKeys.js';
 import { bindCameraDrag, createCameraView } from '../game/cameraView.js';
 import { addVillageJump, isGrownUp } from '../play/grownUp.js';
 import { loadAvatar } from '../game/avatar.js';
+import { HERO_HEIGHT } from '../game/contracts.js';
 import { createEmotes } from '../game/emotes.js';
 import { guardContext } from '../game/contextGuard.js';
 import { createFrameMonitor } from '../game/frameMonitor.js';
@@ -301,6 +302,7 @@ function interact() {
     if (!r) return;
     if (r.refused) { hud.toast(r.text, 'warn'); return; }
     world.setCollected(n.id);
+    audio.pickup(true);
     flyToSupplies({ camera, canvas: renderer.domElement, from: { x: n.x, y: 0.8, z: n.z }, cell: hud.resourceCell(r.res), amount: r.amount });
     // Short, like Chapter 3: the icon flies into Supplies, which says the rest.
     hud.toast(`+${r.amount} ${r.res}`, 'good');
@@ -363,7 +365,7 @@ async function main() {
   for (const p of PICKUPS) if (rules.isCollected(p.id)) world.setCollected(p.id);
   world.setBuilt(rules.state.built ? SCIENCE_CENTER_PIECES : 0);
 
-  avatar = await loadAvatar({ height: 1.4 }); // matches the townsfolk (Chapter 3 keeps its own)
+  avatar = await loadAvatar();
   player.add(avatar.group);
   scene.add(player);
 
@@ -390,14 +392,14 @@ async function main() {
     location.reload();
   };
   emotes = createEmotes({
-    getAvatar: () => avatar, getTarget: () => player, height: 1.4,
+    getAvatar: () => avatar, getTarget: () => player, height: HERO_HEIGHT,
     isBlocked: playBlocked,
   });
   hud.setParentHints(Object.values(QUESTIONS).map((q) => ({ id: q.id, title: q.title, parentHint: q.hint })));
   // Play modes: arrow, mining, the treasure hunt and the "Help" chip.
   nav = createNavArrow(scene);
   miner = createMiner({ scene });
-  tools = createToolHands({ getAvatar: () => avatar, getPlayer: () => player, height: 1.4 });
+  tools = createToolHands({ getAvatar: () => avatar, getPlayer: () => player, height: HERO_HEIGHT });
   const hd = huntFor(LEVEL);
   const keySpot = hd.steps[hd.steps.length - 1].at;
   hunt = createHunt({
@@ -540,7 +542,7 @@ function tick(dt) {
   if (nav && world && rules) {
     navTimer -= gdt;
     if (navTimer <= 0) { navTimer = 0.2; navGoal = currentTarget(); nav.setTarget(navGoal); }
-    nav.update(gdt, player.position);
+    nav.update(gdt, player.position, camera.position);
     hud?.setDestination(!filming && mode.targetBeacon && !mode.navArrow ? navGoal : null, player.position, INTERACT_RADIUS);
   }
   if (miner) miner.update(gdt);

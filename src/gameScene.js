@@ -31,7 +31,7 @@ function shortfallMessage(engine, step) {
   return `You still need ${parts.join(' and ')}.`;
 }
 import { ROCKET_VILLAGE } from './game/rocketVillageLayout.js';
-import { BUDGET, AVATAR_HEIGHT } from './game/contracts.js';
+import { BUDGET, HERO_HEIGHT } from './game/contracts.js';
 import { createEmotes } from './game/emotes.js';
 import { guardContext } from './game/contextGuard.js';
 import { createFrameMonitor } from './game/frameMonitor.js';
@@ -41,7 +41,7 @@ import { createHud } from './game/hud.js';
 import { install, whenIdle } from './play/readGate.js';
 import { audio } from './game/audio.js';
 import { QUESTIONS } from './game/questions.js';
-import { createNavArrow } from './play/navArrow.js';
+import { createNavArrow, schoolWalkWaypoint } from './play/navArrow.js';
 import { createMiner } from './play/mining.js';
 import { createToolHands, flyToSupplies } from './play/tools.js';
 import { createHunt, createKeyBlockMesh } from './play/hunt.js';
@@ -471,7 +471,7 @@ async function main() {
   };
   pickups = new Pickups(scene, { village, engine, hud });
   emotes = createEmotes({
-    getAvatar: () => avatar, getTarget: () => player, height: AVATAR_HEIGHT,
+    getAvatar: () => avatar, getTarget: () => player, height: HERO_HEIGHT,
     isBlocked: () => !!(hud && hud.isModalOpen()) || playBlocked() || !!(launch && launch.active),
   });
 
@@ -639,7 +639,7 @@ async function main() {
   // Play modes: navigation arrow, mining presses, Hard's treasure hunt.
   nav = createNavArrow(scene);
   miner = createMiner({ scene });
-  tools = createToolHands({ getAvatar: () => avatar, getPlayer: () => player, height: AVATAR_HEIGHT });
+  tools = createToolHands({ getAvatar: () => avatar, getPlayer: () => player, height: HERO_HEIGHT });
   pickups.onCollect = (n) => flyToSupplies({ camera, canvas: renderer.domElement, from: { x: n.x, y: (n.y ?? 0) + 0.8, z: n.z }, cell: hud.resourceCell(n.resource), amount: n.amount });
   hunt = createHunt({
     data: huntFor(playLevel),
@@ -666,6 +666,7 @@ async function main() {
   }
   const LESSON_BEFORE = { rocket_thrust: LESSON_3A, rocket_fuel: LESSON_3C, bonus_mass: LESSON_3B, bonus_liftoff_mass: LESSON_3B };
   onInteract = () => {
+    if (launch?.active) return;
     // Hard: the treasure hunt gets the first look at every press.
     if (playMode.treasureHunt && hunt && !crystalFound()) {
       const r = hunt.tryHere(player.position);
@@ -959,14 +960,18 @@ function tick(dt, now = performance.now()) {
   if (effects) effects.update();
   if (village) village.update(elapsed);
   if (villagers) villagers.update(dt, elapsed, walkingCamera ? camera.position : null, player.position);
-  const goalSpot = playMode.navArrow || playMode.targetBeacon ? objective() : null;
-  if (nameSigns) nameSigns.update(player.position, camera.position, camera, goalSpot);
+  const goalSpot = !flying && (playMode.navArrow || playMode.targetBeacon) ? objective() : null;
+  if (nameSigns) {
+    nameSigns.root.visible = !flying;
+    if (!flying) nameSigns.update(player.position, camera.position, camera, goalSpot);
+  }
   if (pickups) pickups.update(gameTime, player.position);
   if (miner) miner.update(gdt);
   if (tools) tools.update(gdt);
   if (nav) {
     nav.setTarget(goalSpot);
-    nav.update(gdt, player.position);
+    const waypoint = schoolWalkWaypoint(player.position, goalSpot, playMode.id === 'easy' && engine?.current()?.id === 'step_cadet');
+    nav.update(gdt, player.position, camera.position, waypoint);
     hud?.setDestination(walkingCamera && playMode.targetBeacon && !playMode.navArrow ? goalSpot : null, player.position, INTERACT_RADIUS);
   }
   if (stations) {
@@ -975,7 +980,7 @@ function tick(dt, now = performance.now()) {
       const step = engine && engine.current();
       const isTarget = near && step && step.stationId === near.id;
       const mineable = pickups && !pickups.autoCollect ? pickups.nearestWithin(player.position, MINE_REACH) : null;
-      if (hud.isModalOpen() || playBlocked()) hud.hideInteract();
+      if (flying || hud.isModalOpen() || playBlocked()) hud.hideInteract();
       else if (mineable) hud.setInteract(`Mine ${mineable.node.resource} ${miner.progressOf(mineable.id)}/${playMode.mineHits}`, 'E');
       else if (huntZoneHere()) hud.setInteract('Look here', 'E');
       else if (!near) hud.hideInteract();

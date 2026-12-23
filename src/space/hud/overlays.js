@@ -194,13 +194,14 @@ export function createOverlays(host) {
    * A picker of a few options (a mini-game's level, say).
    * options: [{id, label, blurb, tag?}]; resolves the chosen id, or null on Esc.
    */
-  function choose({ eyebrow = '', title = '', body = '', options = [], current = null } = {}) {
+  function choose({ eyebrow = '', title = '', body = '', options = [], current = null, compactColumns = false } = {}) {
     return new Promise((resolve) => {
       host.open((root) => {
         if (eyebrow) root.appendChild(el('div', 'sp-modal__eyebrow', eyebrow));
         root.appendChild(el('h3', 'sp-modal__title', title));
         if (body) root.appendChild(el('p', 'sp-modal__body', body));
         const grid = el('div', 'sp-upgrades sp-modes');
+        if (compactColumns) grid.classList.add('sp-modes--compact');
         for (const o of options) {
           const btn = el('button', `sp-upgrade sp-mode sp-pick${o.id === current ? ' is-current' : ''}`);
           btn.type = 'button';

@@ -5,6 +5,7 @@
 // map edge they form a deep forest belt. Everything is instanced per species,
 // so the whole treeline is a handful of draw calls.
 import * as THREE from 'three';
+import { varyFoliage, clusterPlants } from '../game/foliage.js';
 import { instanceAsset, loadShared } from '../game/board.js';
 import { asset, packScaleFor, SCALE } from '../game/contracts.js';
 import { makeRng } from './worldKit.js';
@@ -132,10 +133,11 @@ export async function buildScenery(root, { isFree }) {
 
   // --- instance everything -----------------------------------------------------
   const tintOf = Object.fromEntries(TREES.map((t) => [t.asset, t.tints]));
+  clusterPlants(buckets, isFree, MAP_W, MAP_H, TILE);
   const jobs = [];
   for (const t of TREES) {
     const b = buckets[t.asset];
-    if (b) jobs.push(instanceAsset(group, KENNEY(t.asset), b.list, { outline: false, castShadow: true, partTints: tintOf[t.asset] }));
+    if (b) jobs.push(instanceAsset(group, KENNEY(t.asset), b.list, { outline: false, castShadow: true, partTints: tintOf[t.asset] }).then(meshes => varyFoliage(meshes, b.list)));
   }
   const simple = [
     ['bush', KENNEY('plant_bushDetailed'), { partTints: { grass: 0x4a9448 }, castShadow: false }],
@@ -146,7 +148,7 @@ export async function buildScenery(root, { isFree }) {
   ];
   for (const [key, path, opts] of simple) {
     const b = buckets[key];
-    if (b) jobs.push(instanceAsset(group, path, b.list, { outline: false, ...opts }));
+    if (b) jobs.push(instanceAsset(group, path, b.list, { outline: false, ...opts }).then(meshes => { if (key === 'bush') varyFoliage(meshes, b.list); }));
   }
   await Promise.all(jobs);
 

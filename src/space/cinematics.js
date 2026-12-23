@@ -18,7 +18,7 @@
 //
 // Everything is skippable (Space, Enter, Esc or a click) after 1.5 s.
 import * as THREE from 'three';
-import { SHIP, INK, SHIP_PALETTE } from './contracts.js';
+import { SHIP, INK, SHIP_PALETTE, BODIES } from './contracts.js';
 import { toonRamp } from '../game/toonPipeline.js';
 import { heroName } from './hud/hud.js';
 import { readMs } from '../play/readTime.js';
@@ -40,6 +40,7 @@ const CSS = `
   text-align: center; color: #fff7ea; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   text-shadow: 0 2px 24px rgba(0,0,0,.65); opacity: 0; transition: opacity 900ms ease; }
 .cine__title.is-shown { opacity: 1; }
+.cine--boarding .cine__title { padding: 18px 16px; background: linear-gradient(90deg, transparent, rgba(5,12,25,.82) 22%, rgba(5,12,25,.82) 78%, transparent); text-shadow: 0 2px 5px #000, 0 0 20px #000; }
 .cine__eyebrow { font-size: clamp(14px, 1.3vw, 20px); letter-spacing: .38em; text-transform: uppercase;
   color: #ffb347; margin-bottom: 12px; }
 .cine__name { font-size: clamp(38px, 5.4vw, 86px); font-weight: 800; letter-spacing: .02em; line-height: 1.05; }
@@ -50,6 +51,7 @@ const CSS = `
 .cine__skip { position: absolute; right: 22px; bottom: calc(11vh + 14px); color: rgba(255,247,234,.7);
   font: 600 14px system-ui, sans-serif; letter-spacing: .06em; opacity: 0; transition: opacity 600ms ease; }
 .cine__skip.is-shown { opacity: 1; }
+.cine--boarding .cine__skip { color: #fff7ea; background: rgba(5,12,25,.86); padding: 5px 10px; border-radius: 8px; }
 body.in-cinematic .sp-hud > *:not(.sp-modal-host):not([class*="modal"]) { opacity: 0; transition: opacity 600ms ease; }
 body:not(.in-cinematic) .sp-hud > * { transition: opacity 900ms ease; }
 @media (prefers-reduced-motion: reduce) {
@@ -231,6 +233,7 @@ export function playIntro(game) {
     sub: `${heroName()}'s journey to Jupiter's icy moon`,
     startBlack: true,
   });
+  overlay.root.querySelector('.cine__title').style.top = '25%';
   document.body.classList.add('in-cinematic');
   game.controls.setEnabled(false);
 
@@ -246,6 +249,7 @@ export function playIntro(game) {
   let boosterVel = new THREE.Vector3();
   let boosterSpin = new THREE.Vector3();
   const tailLocal = new THREE.Vector3(0, 0, 3.45 + 3.9); // ship tail + half the booster, model units
+  const globe = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
@@ -259,15 +263,26 @@ export function playIntro(game) {
   setTimeout(() => overlay.bars(true), 250);
 
   game.cinematic = {
+    earthOpening: true,
     apply(dt, camera, states) {
       t += dt;
       const shipGroup = shipView.group;
       const earth = states.earth;
       const toEarth = tmp.set(earth.x - game.ship.x, 0, earth.z - game.ship.z).normalize();
 
+      // Fit the Earth inside the letterbox in both portrait and landscape.
+      const radius = BODIES.earth.radius;
+      const earthDistance = Math.hypot(earth.x - game.ship.x, earth.z - game.ship.z);
+      const halfAngle = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.min(0.66, camera.aspect * 0.9));
+      const pullback = Math.max(7.5, radius / Math.sin(halfAngle) - earthDistance);
+      const transition = ease((t - 4.5) / 5.5);
+      const displayScale = THREE.MathUtils.lerp(Math.max(1, pullback / 7.5), shipGroup.scale.x / SHIP.flightScale, transition);
+      shipGroup.scale.setScalar(SHIP.flightScale * displayScale);
+      booster.scale.setScalar(SHIP.flightScale * displayScale);
+
       // Booster: attached until 3.6 s, then pushed away and tumbling.
       if (!separated) {
-        booster.position.copy(tailLocal).multiplyScalar(SHIP.flightScale).applyAxisAngle(UP, shipGroup.rotation.y);
+        booster.position.copy(tailLocal).multiplyScalar(SHIP.flightScale * displayScale).applyAxisAngle(UP, shipGroup.rotation.y);
         booster.rotation.set(0, shipGroup.rotation.y, 0);
         shipView.setThrottle(0);
         if (t > 3.6) {
@@ -287,16 +302,18 @@ export function playIntro(game) {
       }
       puffs.update(dt);
 
-      // Camera. Shot A (0-4.5 s): wide and low, Earth filling the frame behind
-      // the ship, slowly drifting. Shot B (4.5-10.5 s): swoop into the chase.
+      // Sweep around the globe to the practice view, keeping the camera
+      // outside the planet instead of taking a chord through it.
       const side = new THREE.Vector3().crossVectors(UP, toEarth).normalize();
       const aT = Math.min(1, t / 4.5);
-      camPos.copy(toEarth).multiplyScalar(-7.5 + aT * 1.5)
+      camPos.copy(toEarth).multiplyScalar(-pullback + aT * 1.5)
         .addScaledVector(side, 2.2 - aT * 1.2)
         .addScaledVector(UP, 1.1 + aT * 0.4);
-      camLook.copy(toEarth).multiplyScalar(4);
-      const w = 1 - ease((t - 4.5) / 5.5);
-      blendCamera(camera, camPos, camLook, w);
+      globe.copy(toEarth).multiplyScalar(earthDistance);
+      const range = THREE.MathUtils.lerp(camPos.distanceTo(globe), camera.position.distanceTo(globe), transition);
+      camera.position.lerp(camPos, 1 - transition).sub(globe).setLength(range).add(globe);
+      camLook.copy(globe).addScaledVector(UP, radius * 0.12);
+      camera.lookAt(camLook);
 
       if (t > 1.2 && !overlay._titled) { overlay._titled = true; overlay.showTitle(); }
       if (t > 1.2 + overlay.readS && !overlay._untitled) { overlay._untitled = true; overlay.hideTitle(); }
@@ -316,6 +333,7 @@ export function playIntro(game) {
     setTimeout(() => overlay.remove(), 1000);
     game.controls.setEnabled(true);
     shipView.setThrottle(0);
+    shipView.group.scale.setScalar(SHIP.flightScale);
     // The booster keeps tumbling away for a few seconds, then goes.
     setTimeout(() => { scene.remove(booster); puffs.dispose(); }, 6000);
     const drift = () => {

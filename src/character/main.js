@@ -24,6 +24,7 @@ function loadChoices() {
 }
 
 let choices = loadChoices();
+let closeUp = false;
 let animId = 'idle';
 let playbackRate = 1;
 
@@ -63,7 +64,7 @@ scene.add(rim);
 // The ground she stands on, so she is not floating in a gradient.
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(1.7, 48).rotateX(-Math.PI / 2),
-  new THREE.MeshStandardMaterial({ color: 0xbcd6a8, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0xbbcaff, roughness: 1 })
 );
 ground.receiveShadow = true;
 scene.add(ground);
@@ -91,6 +92,7 @@ function rebuild() {
   if (rig) {
     turntable.remove(rig.group);
     rig.geometry.dispose();
+    rig.skeleton.dispose();
     if (rig.hull) rig.hull.material.dispose();
   }
 
@@ -116,6 +118,7 @@ function rebuild() {
 
   try { gameStorage().setItem(STORE_KEY, JSON.stringify(choices)); } catch { /* ignore */ }
   saveSpritePalette();
+  refreshPortraits();
 }
 
 /**
@@ -161,7 +164,7 @@ function saveSpritePalette() {
       accent: hexOf('trousers', choices.trousers),
       style: SPRITE_STYLE[choices.hairStyle] || 'pony',
       glasses: choices.glasses !== 'none',
-      eye: '#3b2a1e',
+      eye: hexOf('eyeColor', choices.eyeColor),
     }));
   } catch { /* private mode */ }
 }
@@ -185,8 +188,9 @@ function fit() {
   camera.updateProjectionMatrix();
   // Framed on the whole figure with a little air, from slightly above her eye
   // line - the angle you judge a character from.
-  camera.position.set(0, 1.05, 3.4);
-  camera.lookAt(0, 0.78, 0);
+  const distance = closeUp ? Math.max(1.34, 1.08 / camera.aspect) : Math.max(3.28, 1.58 / camera.aspect);
+  camera.position.set(0, closeUp ? 1.39 : 1.05, distance);
+  camera.lookAt(0, closeUp ? 1.32 : 0.78, 0);
 }
 new ResizeObserver(fit).observe(host);
 
@@ -194,17 +198,114 @@ new ResizeObserver(fit).observe(host);
 
 const panel = document.getElementById('choices');
 
+const looks = [
+  ['Nova', '#a7d9ff', 'comet', 'indigo', 'aqua', 'sky', 'jumpsuit', 'navy', 'boots', 'none'],
+  ['Sakura', '#ffb9ce', 'hime', 'pink', 'violet', 'pink', 'uniform', 'white', 'school', 'stars'],
+  ['Aurora', '#a0e9df', 'bunches', 'mint', 'amber', 'yellow', 'hoodie', 'teal', 'sneakers', 'clips'],
+  ['Luna', '#d6c2ff', 'long', 'pearl', 'blue', 'purple', 'jacket', 'purple', 'boots', 'headband'],
+].map(([name, tint, hairStyle, hairColor, eyeColor, accentColor, outfit, outfitColor, shoes, hairAccessory]) =>
+  ({ name, tint, values: { hairStyle, hairColor, eyeColor, accentColor, outfit, outfitColor, shoes, hairAccessory,
+    faceShape: { Nova: 'square', Sakura: 'round', Aurora: 'oval', Luna: 'sharp' }[name],
+    trousers: 'navy', glasses: 'none' } }));
+
+// Render the actual saved rig for each portrait, one per frame, with the same
+// lighting as the main preview. Reuse the current WebGL context.
+const portraits = document.getElementById('portraits');
+let pending = [];
+let identity;
+function refreshPortraits() {
+  const next = [choices.hero, choices.skin, choices.freckles].join('/');
+  if (identity !== next) {
+    identity = next;
+    pending = [];
+    portraits.replaceChildren();
+    for (const look of looks) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'style-card';
+      button.style.setProperty('--tint', look.tint);
+      const face = document.createElement('canvas');
+      face.width = 200; face.height = 180;
+      face.setAttribute('aria-hidden', 'true');
+      button.append(face, look.name);
+      portraits.append(button);
+      pending.push({ face, look });
+      button.addEventListener('click', () => {
+        Object.assign(choices, look.values);
+        turntable.rotation.y = 0;
+        buildControls();
+        rebuild();
+        setStatus('');
+      });
+    }
+  }
+  looks.forEach(({ values }, i) => {
+    const selected = Object.entries(values).every(([key, v]) => choices[key] === v);
+    portraits.children[i].setAttribute('aria-pressed', String(selected));
+  });
+}
+function drawPortrait() {
+  if (!pending.length || !host.clientHeight || !host.clientWidth) return;
+  const { face, look } = pending.shift();
+  const model = buildGirlRig({ ...choices, ...look.values }, { material, outline: false });
+  const preview = new THREE.Scene();
+  preview.add(model.group);
+  for (const light of scene.children) if (light.isLight) {
+    const copy = light.clone();
+    copy.castShadow = false;
+    preview.add(copy);
+  }
+  const view = new THREE.OrthographicCamera(-0.31, 0.31, 0.279, -0.279, 0.1, 10);
+  view.position.set(0, 1.37, 3);
+  model.group.rotation.y = -0.17;
+  renderer.render(preview, view);
+  face.getContext('2d').drawImage(renderer.domElement, 0, 0, face.width, face.height);
+  model.geometry.dispose();
+  model.skeleton.dispose();
+}
+
+let category = 'Looks';
+function showCategory(name) {
+  category = name;
+  for (const btn of document.querySelectorAll('#categories button')) {
+    btn.setAttribute('aria-pressed', String(btn.textContent === name));
+  }
+  for (const group of panel.children) group.hidden = group.dataset.section !== name;
+  portraits.hidden = name !== 'Looks';
+  document.getElementById('wardrobe').scrollTop = 0;
+}
+for (const btn of document.querySelectorAll('#categories button')) {
+  btn.addEventListener('click', () => {
+    showCategory(btn.textContent);
+    setClose(category === 'Face' || category === 'Hair');
+  });
+}
+function setClose(value) {
+  closeUp = value;
+  document.getElementById('zoom').textContent = closeUp ? 'Full body' : 'Face view';
+  if (value) {
+    turntable.rotation.y = 0;
+    playAnimation('idle');
+    const idle = document.querySelector('#anim input[value="idle"]');
+    if (idle) idle.checked = true;
+    const picker = document.querySelector('#anim select');
+    if (picker) picker.value = 'idle';
+    if (spinning) spinBtn.click();
+  }
+  fit();
+}
+document.getElementById('zoom').addEventListener('click', () => setClose(!closeUp));
+
 function buildControls() {
+  let section;
   panel.innerHTML = '';
   for (const [key, group] of Object.entries(OPTIONS)) {
     // Group the long list under Face / Hair / Clothes / Extras.
     if (group.section) {
-      const h = document.createElement('h2');
-      h.className = 'section-title';
-      h.textContent = group.section;
-      panel.appendChild(h);
+      section = group.section === 'Who' ? 'Looks' : group.section;
     }
     const set = document.createElement('fieldset');
+    set.dataset.section = section;
     const legend = document.createElement('legend');
     legend.textContent = group.label;
     set.appendChild(legend);
@@ -219,9 +320,11 @@ function buildControls() {
       const input = document.createElement('input');
       input.type = 'radio';
       input.name = key;
+      input.setAttribute('aria-label', value.label);
       input.value = value.id;
       input.checked = choices[key] === value.id;
       input.addEventListener('change', () => {
+        choices[key] = value.id;
         if (key === 'hero') {
           // Girl <-> boy starts from that hero's look (hair, outfit), keeping
           // skin, eyes and the rest; the launcher remembers the choice so the
@@ -231,7 +334,6 @@ function buildControls() {
           saveProfile({ hero: value.id });
           buildControls();
         }
-        choices[key] = value.id;
         rebuild();
         setStatus('');
       });
@@ -253,12 +355,25 @@ function buildControls() {
     set.appendChild(opts);
     panel.appendChild(set);
   }
+  showCategory(category);
 }
 
 /** The clip picker, built from the clip list so the two cannot drift. */
 function buildAnimControls() {
   const bar = document.getElementById('anim');
   bar.innerHTML = '';
+  if (document.body.classList.contains('onboarding')) {
+    const picker = document.createElement('select');
+    picker.setAttribute('aria-label', 'Preview animation');
+    for (const clip of CLIPS) picker.add(new Option(clip.label, clip.id));
+    picker.value = animId;
+    picker.addEventListener('change', () => {
+      if (closeUp) setClose(false);
+      playAnimation(picker.value);
+    });
+    bar.append(picker);
+    return;
+  }
   for (const clip of CLIPS) {
     const label = document.createElement('label');
     label.className = 'opt';
@@ -312,6 +427,7 @@ document.getElementById('load-json').addEventListener('change', async (e) => {
   try {
     const loaded = JSON.parse(await file.text());
     choices = { ...defaultChoices(), ...loaded };
+    if (choices.hero === 'girl' || choices.hero === 'boy') saveProfile({ hero: choices.hero });
     buildControls();
     rebuild();
     setStatus(`Loaded ${file.name}.`);
@@ -349,6 +465,7 @@ try {
 } catch { /* private mode */ }
 
 if (new URLSearchParams(location.search).get('from') === 'launcher') {
+  document.body.classList.add('onboarding');
   const back = document.getElementById('to-chapters');
   back.hidden = false;
   // Her choices are already written to localStorage on every change by
@@ -357,7 +474,9 @@ if (new URLSearchParams(location.search).get('from') === 'launcher') {
 }
 
 const spinBtn = document.getElementById('spin');
-let spinning = true;
+let spinning = false;
+spinBtn.textContent = 'Spin';
+spinBtn.setAttribute('aria-pressed', 'false');
 spinBtn.addEventListener('click', () => {
   spinning = !spinning;
   spinBtn.textContent = spinning ? 'Pause spin' : 'Spin';
@@ -403,5 +522,6 @@ renderer.setAnimationLoop((ms) => {
   if (spinning && !dragging) turntable.rotation.y += dt * 0.45;
   if (mixer) mixer.update(dt * playbackRate);
   rig?.updateFace(dt * playbackRate, animId);
+  drawPortrait();
   renderer.render(scene, camera);
 });

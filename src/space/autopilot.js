@@ -15,14 +15,11 @@
 // exactly as the touch pad does. Mining and the Moon/Europa walks move her
 // straight to the spot ("the autopilot takes her there").
 
-import { t } from './level.js';
-import { OUTER } from './chapter.js';
 import { toggleBar, paintToggle } from './hud/toggleBar.js';
 import { anyCardOpen } from './hud/modalQueue.js';
 import { BODIES, AP_WARP_FAST } from './contracts.js';
 
-// Its speed limit (game.autopilotWarpMax, an index into WARP_LEVELS) starts at
-// Fast (AP_WARP_FAST: no limit, the cruise boost allowed). Slow (×4) is set by the warp panel.
+// The saved ceiling is an index into WARP_LEVELS. Max allows safe cruise.
 
 const MANUAL_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'Space', 'KeyQ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -57,19 +54,15 @@ export function createAutopilot(game, { controls, hud }) {
   function setOn(v, why) {
     if (on === !!v) return;
     on = !!v;
-    // Each time it is switched on, it starts at Fast (today's behaviour).
-    if (on) game.autopilotWarpMax = AP_WARP_FAST;
+    // Keep the selected pace across manual control and later burns.
+    if (on && game.autopilotWarpMax == null) game.autopilotWarpMax = 1;
     btn.classList.toggle('is-on', on);
     btn.setAttribute('aria-pressed', String(on));
     paint();
     // Hard mode hides the banners; the autopilot flies by them.
     game.debugCues = on;
     if (on) {
-      hud.toast(easyAuto
-        ? (OUTER
-          ? t('Easy: the autopilot flies the ship. You answer the questions and play the games on the way!', 'Easy: the autopilot flies. You answer questions and play the games!')
-          : t('Easy: the autopilot flies the ship. You answer the questions and explore the Moon and Europa!', 'Easy: the autopilot flies. You answer questions and walk on the Moon and Europa!'))
-        : 'Autopilot on. It flies to the next stop - you answer the questions!', { kind: 'info', ms: 4200 });
+      // The switch and pace selector already show who is flying.
       if (!loopRunning) loop();
     } else {
       releaseAll();

@@ -128,6 +128,12 @@ const CSS = `
 .ls-choice:focus-visible { outline: 3px solid var(--pl-cool); outline-offset: 2px; }
 .ls-choice.is-right { border-color: var(--pl-good); background: rgba(126,231,135,.16); }
 .ls-choice.is-wrong { border-color: #ff8a8a; opacity: .7; }
+.ls-card[data-game="rock-hunt"] .ls-choice {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: default;
+}
+[data-game="rock-hunt"] .scan-value { white-space: nowrap; font-variant-numeric: tabular-nums; color: #a4edc7; }
+[data-game="rock-hunt"] .scan-fail .scan-value { color: #ffd27a; }
+[data-game="rock-hunt"] .scan-fail { border-color: #e0a148; }
 .ls-choices.is-done .ls-choice { cursor: default; }
 .ls-feedback { margin-top: 10px; padding: 10px 12px; border-radius: 12px; font-size: 15px; line-height: 1.45; }
 .ls-feedback[hidden] { display: none; }
@@ -145,6 +151,12 @@ const CSS = `
 .ls-btn.is-ready { animation: ls-ready 1.4s ease-in-out infinite; }
 .ls-card.is-asking .ls-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
 .ls-card.is-asking .ls-canvas { height: clamp(180px, 38vh, 330px); }
+@media (max-height: 600px) {
+  .ls-card[data-game="workshop"] { padding: 10px 16px; }
+  [data-game="workshop"] .ls-canvas { height: clamp(120px, calc(100dvh - 230px), 50vh); }
+  [data-game="workshop"] .ls-line { margin: 8px 0; min-height: 0; line-height: 1.3; }
+  [data-game="workshop"] .ls-actions { margin-top: 6px; flex-wrap: wrap; }
+}
 .ls-card.is-asking .ls-talk { display: none; }
 @keyframes ls-ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(86,212,255,.55); } 50% { box-shadow: 0 0 0 7px rgba(86,212,255,0); } }
 @media (max-width: 900px) { .ls-card.is-asking .ls-stage { grid-template-columns: 1fr; } }
@@ -176,6 +188,37 @@ const CSS = `
   [data-game="design-ship"] .pl-title { font-size: 18px; margin: 0 0 4px; }
   [data-game="design-ship"] .ls-prompt { font-size: 15px; line-height: 1.25; }
   [data-game="design-ship"] .ls-choices.is-done .ls-choice:not(.is-right):not(input) { display: none; }
+}
+/* Keep the hunt controls available below its own scrollable checklist. */
+@media (orientation: landscape) and (max-height: 660px), (min-width: 701px) and (max-width: 900px) {
+  .ls-card[data-game="rock-hunt"] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100dvh - 24px); padding: 10px 14px; }
+  [data-game="rock-hunt"] .pl-eyebrow { display: none; }
+  [data-game="rock-hunt"] .pl-title { font-size: 18px; margin: 0 0 4px; }
+  .ls-card.is-asking[data-game="rock-hunt"] .ls-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); min-height: 0; overflow: auto; gap: 8px; margin-top: 0; }
+  .ls-card.is-asking[data-game="rock-hunt"] .ls-canvas { height: min(48vh, 215px); }
+  [data-game="rock-hunt"] .ls-prompt { font-size: 13px; line-height: 1.25; }
+  [data-game="rock-hunt"] .ls-choices { gap: 3px; margin-top: 4px; }
+  [data-game="rock-hunt"] .ls-choice { min-height: 0; padding: 4px 7px; font-size: 13px; line-height: 1.2; }
+  [data-game="rock-hunt"] .ls-feedback { margin-top: 4px; padding: 5px 7px; font-size: 13px; line-height: 1.25; }
+  [data-game="rock-hunt"] .ls-actions { margin-top: 5px; gap: 5px; flex-wrap: wrap; }
+  [data-game="rock-hunt"] .ls-dots { gap: 4px; flex-wrap: wrap; }
+  [data-game="rock-hunt"] .ls-btn { min-height: 36px; padding: 0 9px; font-size: 13px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .ls-card[data-game="rock-hunt"] {
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+    max-height: calc(100dvh - 32px); padding: 12px;
+  }
+  [data-game="rock-hunt"] .pl-eyebrow { display: none; }
+  [data-game="rock-hunt"] .pl-title { font-size: 17px; margin-bottom: 4px; }
+  [data-game="rock-hunt"] .ls-stage { min-height: 0; overflow-y: auto; margin-top: 0; gap: 8px; }
+  .ls-card.is-asking[data-game="rock-hunt"] .ls-canvas { height: min(46vw, 25dvh); }
+  [data-game="rock-hunt"] .ls-prompt { font-size: 14px; }
+  [data-game="rock-hunt"] .ls-choices { gap: 4px; margin-top: 6px; }
+  [data-game="rock-hunt"] .ls-choice { min-height: 0; padding: 6px; font-size: 14px; }
+  [data-game="rock-hunt"] .ls-actions { flex-wrap: wrap; margin-top: 8px; gap: 6px; }
+  [data-game="rock-hunt"] .ls-dots { display: grid; grid-template-columns: repeat(2,1fr); width: 100%; order: -1; }
+  [data-game="rock-hunt"] .ls-btn { flex: 1; min-height: 40px; padding: 0 4px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { .ls-btn.is-ready { animation: none; } }
 `;

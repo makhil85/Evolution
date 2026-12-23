@@ -335,6 +335,17 @@ export function buildDeck(kit) {
   onWall(kit.screen(1.4, 0.8, { title: 'FARM', seed: 12, accent: PALETTE.lilac }), Math.PI + 0.14, R_IN + 0.04, 1.6);
   onWall(kit.screen(1.6, 0.9, { title: 'DECK 2', seed: 7 }), Math.PI + 0.87, R_IN + 0.04, 1.6);
 
+  // Facing out of the lift (+z), +x is screen left and leads to the lab.
+  // The plates sit just in front of the inner wall, clear of its screens.
+  for (const [text, x, color] of [
+    ['← LAB · AIR + WATER', 0.68, PALETTE.peach],
+    ['FARM · FOOD →', -0.68, PALETTE.teal],
+  ]) {
+    const sign = kit.sign(text, { w: 1.28, h: 0.26, color });
+    sign.position.set(x, 1.85, 3.08);
+    sign.rotation.y = Math.PI;
+    group.add(sign);
+  }
   // Star windows in the outer wall: the kit's recessed window, with the star field in front of its glass.
   for (const f of outerFacets) {
     if (!f.pick) continue;

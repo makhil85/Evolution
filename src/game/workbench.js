@@ -13,6 +13,57 @@ function control(parent, label, run) {
   return button;
 }
 
+/** An independent scratch visual for the two Chapter 2 bridge questions. */
+export function createBridgeVisual(q) {
+  if (q.type !== 'text' || q.id !== 'bridge') return null;
+  const short = q.prompt?.startsWith('Six posts. A plank goes');
+  const measured = q.prompt?.startsWith('Bridge posts are placed');
+  if (!short && !measured) return null;
+  const visual = document.createElement('div');
+  visual.className = 'rv-bridge';
+  item('div', 'Tap each gap to add or remove a plank.', visual).className = 'rv-bridge__cue';
+  const river = item('div', '', visual);
+  river.className = 'rv-bridge__river';
+  for (let i = 0; i < 6; i++) {
+    const post = item('span', measured ? `${i * 3} m` : '', river);
+    post.className = 'rv-bridge__post';
+    post.setAttribute('role', 'img');
+    post.setAttribute('aria-label', measured ? `Post ${i + 1}, ${i * 3} metres` : `Post ${i + 1}`);
+    if (i === 5) continue;
+    const gap = control(river, '+', () => {
+      const placed = gap.getAttribute('aria-pressed') !== 'true';
+      gap.setAttribute('aria-pressed', String(placed));
+      gap.setAttribute('aria-label', `${placed ? 'Remove' : 'Add'} plank between posts ${i + 1} and ${i + 2}`);
+      gap.textContent = placed ? '' : '+';
+    });
+    gap.className = 'rv-bridge__gap';
+    gap.setAttribute('aria-pressed', 'false');
+    gap.setAttribute('aria-label', `Add plank between posts ${i + 1} and ${i + 2}`);
+  }
+  return visual;
+}
+/** Interactive marks for the two countdown/rope questions; no answer is filled. */
+export function createLaunchVisual(q) {
+  if (q.id !== 'rocket_launch' || q.type !== 'text') return null;
+  const { label, tiles: values } = q.visual?.rows?.[0] || {};
+  const rope = label === 'Knots';
+  if ((!rope && label !== 'Countdown') || !values?.length) return null;
+  const visual = document.createElement('div');
+  visual.className = `rv-launch-marks${rope ? ' is-rope' : ''}`;
+  item('div', rope ? 'Tap each knot to mark it.' : 'Tap each countdown check to mark it.', visual).className = 'rv-launch-marks__cue';
+  const row = item('div', '', visual);
+  row.className = 'rv-launch-marks__row';
+  for (const value of values) {
+    const button = control(row, String(value), () => {
+      const checked = button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(checked));
+    });
+    button.className = 'rv-launch-marks__mark';
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', rope ? `Knot at ${value}` : `Check at ${value} seconds`);
+  }
+  return visual;
+}
 export function createWorkbench(q) {
   if (q.type !== 'text') return null;
   const carts = q.id === 'm1' && q.prompt.startsWith('Four carts carry logs.');
@@ -21,12 +72,13 @@ export function createWorkbench(q) {
   const tank = q.id === 'rocket_flow' && q.prompt.includes('24 litres');
   if (!carts && !towers && !filter && !tank) return null;
   const panel = document.createElement('details');
-  panel.className = 'rv-workbench';
+  panel.className = carts ? 'rv-workbench rv-workbench--carts' : 'rv-workbench';
   item('summary', filter ? 'Try crossing out numbers' : tank ? 'Try the tank valve'
-    : carts ? 'Try loading the carts' : 'Try filling the towers', panel);
+    : carts ? 'Try it! Load the four carts together' : 'Try filling the towers', panel);
   const status = item('div', '', panel);
   status.setAttribute('aria-live', 'polite');
   const row = item('div', '', panel);
+  if (carts) row.className = 'rv-workbench__carts';
   if (filter) {
     status.textContent = 'Tap a number to cross it out. Tap again to restore it.';
     for (let n = 1; n <= 9; n++) {
@@ -65,10 +117,17 @@ export function createWorkbench(q) {
     bars.forEach((bar, i) => {
       const n = value + step * i;
       bar.textContent = n;
+      if (carts) {
+        bar.dataset.cart = String(i + 1);
+        bar.setAttribute('role', 'img');
+        bar.setAttribute('aria-label', 'Cart ' + (i + 1) + ' with ' + n + ' logs');
+      }
       bar.style.setProperty('--fill', (100 * n / (30 + step * 3)) + '%');
       sum += n;
     });
-    status.textContent = carts ? sum + ' logs in all. Aim for 44.' : sum + ' litres in all. Aim for 74.';
+    status.textContent = carts
+      ? sum + ' of 44 logs. ' + (sum === 44 ? 'Goal reached! Read the last cart.' : sum > 44 ? 'Too many. Try −1 each.' : 'Tap +1 each to add logs.')
+      : sum + ' litres in all. Aim for 74.';
   }
   draw(first);
   return panel;

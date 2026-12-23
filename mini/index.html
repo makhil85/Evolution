@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Evolution Mini · Saturn</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#070e21;color:#f7faff;font:16px system-ui,sans-serif;overscroll-behavior:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+main{padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center;pointer-events:none}
+button{pointer-events:auto;cursor:pointer;background:#10223def;color:inherit;font:700 15px system-ui;min-height:46px;min-width:46px;border:1px solid #557699;border-radius:15px;padding:0 14px;touch-action:none}
+button:active,button.down{filter:brightness(1.4);transform:scale(.97)}
+button[aria-pressed=true],.go{background:#ffbd63;color:#211b16;border-color:#ffe0ad}
+header,footer,.row{width:100%;display:flex;align-items:center;gap:8px}
+header,footer{justify-content:space-between}
+footer{margin-top:auto}
+#brand,.eyebrow{font-size:12px;font-weight:850;letter-spacing:.19em;color:#8defff}
+#brand:before{content:"✦";color:#ffbd63;font-size:20px;margin-right:7px}
+#menu{position:absolute;bottom:max(6%,env(safe-area-inset-bottom));width:min(430px,90%);text-align:center;background:linear-gradient(#06112300,#061123d4 32%);border-radius:30px;padding:10px}
+h1{font-size:clamp(36px,6vh,58px);margin:6px 0;line-height:1.03;letter-spacing:-.045em;text-shadow:0 2px 16px #04132b}
+p{margin:10px 0 18px;line-height:1.45;color:#dae7fc;font-size:clamp(14px,2vh,17px)}
+.row>*{flex:1;padding:4px}
+#launch,#home{width:100%;margin-top:10px}
+#launch{min-height:55px;font-size:18px}
+.go{box-shadow:0 5px 20px #ffad4922}
+#action{width:94px;height:80px;border-radius:32px;font-size:19px}
+#stats,#hint,#notice{background:#08162de8;border:1px solid #304a6c;border-radius:17px;padding:10px 13px;font-weight:750;text-align:center}
+#stats{font-variant-numeric:tabular-nums;font-size:clamp(13px,2vw,17px)}
+#stats b{color:#83f3ff}#stats em{font-style:normal;color:#ffba75}
+#hint{font-size:14px;margin-top:10px;max-width:460px}
+#notice{position:absolute;bottom:28%;max-width:84%;color:#ffdb93}
+#controls{display:flex;gap:7px}
+[hidden]{display:none!important}
+body.rest #menu{background:#07152bf5;padding:24px;border:1px solid #537394;bottom:50%;transform:translateY(50%)}
+@media(min-aspect-ratio:6/5){#menu{right:5%;width:min(420px,46%);bottom:46%;transform:translateY(50%)}body.rest #menu{right:auto}}
+@media(max-height:560px){#menu{bottom:45%;padding:5px}h1{font-size:32px}p{margin:6px 0;font-size:13px}#launch,#home{margin-top:6px;min-height:44px}#hint{font-size:12px;padding:6px}#action{height:58px}header{align-items:flex-start}}
+@media(max-width:420px){main{padding-inline:10px}button{padding-inline:9px}#stats{padding-inline:8px}.row{gap:5px}}
+</style></head><body>
+<canvas id="sky" aria-label="Space playfield"></canvas>
+<main>
+<header><div id="brand">EVOLUTION MINI</div><div id="stats" hidden></div><div id="controls"><button id="sound" aria-label="Sound" aria-pressed="false">♫</button><button id="pause" aria-label="Pause" hidden>Ⅱ</button></div></header>
+<div id="hint" hidden></div>
+<section id="menu">
+<div class="eyebrow" id="tag">SATURN · 01</div><h1 id="title">Ring Run</h1>
+<p id="brief"></p>
+<div id="levels" class="row"><button>Easy</button><button>Medium</button><button>Hard</button></div>
+<button id="launch" class="go">Start Ring Run</button><button id="home">Orbit practice →</button>
+</section>
+<div id="notice" role="status" hidden></div>
+<footer hidden><button id="tilt" aria-pressed="false">Tilt</button><button id="action" class="go">Fire</button></footer>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), canvas=$('#sky'),ctx=canvas.getContext('2d'),back=document.createElement('canvas');
+let W,H,U,wide,dpr,mode=0,level=0,state='menu',ship,targets=[],shots=[],dust=[],time=0,spawn=0,cool=0,stun=0,ice=0,rock=0,elapsed=0,goal,drag=null,held=null,tilting=false,zero=null,tx=0,ty=0,tiltTimer,noticeTimer,permissionId=0,ac,muted=true;
+const tau=2*Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),levels=[[8,4,45,1.0],[12,6,50,.79],[15,8,55,.63]],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function circle(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,tau);c.fill()}
+function planet(c,x,y,r,rings){
+ c.save();c.translate(x,y);c.rotate(-.27);
+ const halo=c.createRadialGradient(0,0,r*.86,0,0,r*1.55);halo.addColorStop(0,rings?'#ffcd8366':'#449eff99');halo.addColorStop(1,'transparent');circle(c,0,0,r*1.56,halo);
+ function band(front){for(let i=0;i<115;i++){if(i>74&&i<80)continue;let a=1.23+i*.009;c.beginPath();c.ellipse(0,0,r*a,r*a*.23,0,front?0:Math.PI,front?Math.PI:tau);c.lineWidth=Math.max(1,r*.011);c.strokeStyle='rgba(255,220,169,'+(.19+.42*Math.sin(i*12.23)**2+(i>40&&i<73?.24:0))+')';c.stroke()}}
+ if(rings)band(false);
+ c.save();c.beginPath();c.arc(0,0,r,0,tau);c.clip();circle(c,0,0,r,rings?'#e1a86d':'#278dc4');
+ if(rings){for(let i=-100;i<100;i++){c.fillStyle='rgba(255,237,189,'+(.34+.15*Math.sin(i*.29)+.12*Math.cos(i*2.71))+')';c.fillRect(-r,i*r/100,r*2,r*.011)}}
+ else{for(let i=0;i<38;i++)circle(c,r*Math.cos(i*.83)*.83,r*Math.sin(i*.54)*.77,r*(.05+.11*Math.sin(i)**2),i%4?'#3ca293':'#c6ebf398')}
+ const shade=c.createRadialGradient(-r*.57,-r*.62,r*.1,0,0,r*1.21);shade.addColorStop(0,'#fff4d54a');shade.addColorStop(.59,'#15142c22');shade.addColorStop(.91,'#070f29d9');shade.addColorStop(1,'#080e20');circle(c,0,0,r,shade);c.restore();if(rings)band(true);c.restore()
+}
+let menuShipY=0;
+function resize(){
+ W=innerWidth;H=innerHeight;U=Math.min(W,H);wide=W/H>=1.2;dpr=Math.min(devicePixelRatio||1,2);
+ for(const c of [canvas,back]){c.width=W*dpr;c.height=H*dpr;c.getContext('2d').setTransform(dpr,0,0,dpr,0,0)}
+ if(state==='menu')menuShipY=Math.min(H*.37,$('#tag').getBoundingClientRect().top-48*clamp(U/240,1.35,2.6));
+ const c=back.getContext('2d'),g=c.createRadialGradient(W*.22,H*.23,0,W*.4,H*.4,Math.max(W,H)*.84);
+ g.addColorStop(0,'#18436a');g.addColorStop(.47,'#101e40');g.addColorStop(1,'#020715');c.fillStyle=g;c.fillRect(0,0,W,H);
+ let seed=17;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(let i=0;i<W*H/1200;i++){const x=rand()*W,y=rand()*H,s=rand();circle(c,x,y,s*1.3+.15,'rgba(210,239,255,'+(.2+rand()*.75)+')');if(s>.98){c.fillStyle='#adf2ff8c';c.fillRect(x-4,y-.4,8,.8);c.fillRect(x-.4,y-4,.8,8)}}
+ if(state==='menu')planet(c,wide?W*.25:W*.5,wide?H*.45:H*.26,U*(wide?.235:.205),!mode);
+ else if(mode)planet(c,W*.5,H*.5,U*.1,false);
+ else{c.globalAlpha=.48;planet(c,W*.83,H*.21,U*.22,true)}
+ drag=null;held=null;zero=null;tx=ty=0;$('#action').classList.remove('down')
+}
+function craft(x,y,a,s,flame){
+ ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(s,s);
+ function poly(points,col){ctx.fillStyle=col;ctx.beginPath();for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);ctx.closePath();ctx.fill()}
+ if(flame){ctx.shadowBlur=14;ctx.shadowColor='#46cdff';poly([-7,16,0,39+5*Math.sin(elapsed*32),7,16],'#4bccff');poly([-4,16,0,30,4,16],'white');ctx.shadowBlur=0}
+ for(let d of [-1,1]){ctx.save();ctx.scale(d,1);poly([4,-12,24,12,24,20,5,13],'#c1d9e7');poly([17,5,24,12,24,20,17,18],'#ff743b');poly([9,-7,15,-1,15,14,9,16],'#ff9c47');ctx.restore()}
+ poly([-9,15,-10,-5,-5,-21,0,-29,5,-21,10,-5,9,15,6,20,-6,20],'#f5f6e8');poly([0,-28,7,-14,10,0,7,18,0,20],'#a6c5df');poly([-6,-17,0,-29,6,-17],'#ff7c3e');circle(ctx,0,-5,7,'#10364d');circle(ctx,0,-6,5,'#43badc');circle(ctx,-1,-8,2,'white');poly([-8,11,8,11,6,17,-6,17],'#fb7c34');ctx.restore()
+}
+function chunk(o){
+ const x=o.x*W,y=o.y*H,r=o.r,cols=o.rock?['#ffb36a','#bc633d','#f08348','#ffe0b6']:['#74e9ff','#408bc8','#2997c0','#ecffff'];
+ ctx.save();ctx.translate(x,y);ctx.rotate(o.rot);for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(-r*.23,-r*.24);for(let j=i;j<=i+1;j++)ctx.lineTo(r*Math.cos(j*tau/7),r*Math.sin(j*tau/7));ctx.fillStyle=cols[[0,1,2,1,3,0,2][i]];ctx.fill()}ctx.restore()
+}
+
+function notify(text){clearTimeout(noticeTimer);$('#notice').textContent=text;$('#notice').hidden=false;noticeTimer=setTimeout(()=>$('#notice').hidden=true,2400)}
+function beep(f,d=.07){
+ if(muted||!ac)return;
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.64,t+d);g.gain.value=.05;g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)
+}
+$('#sound').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;ac??=new Audio();ac.resume();muted=!muted;$('#sound').setAttribute('aria-pressed',!muted);beep(640)}
+function stopTilt(){
+ permissionId++;clearTimeout(tiltTimer);removeEventListener('deviceorientation',motion);zero=null;tx=ty=0;tilting=false;$('#tilt').textContent='Tilt';$('#tilt').setAttribute('aria-pressed','false')
+}
+function calibrate(){
+ clearTimeout(tiltTimer);zero=null;tx=ty=0;
+ $('#tilt').textContent='Hold still';
+ tiltTimer=setTimeout(()=>{stopTilt();notify('Tilt unavailable · drag to steer')},2600)
+}
+function motion(e){
+ if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+ const a=screen.orientation?.angle??window.orientation??0;
+ if(!zero||zero.a!==a){zero={a,b:e.beta,g:e.gamma};clearTimeout(tiltTimer);$('#tilt').textContent='Tilt on';$('#tilt').setAttribute('aria-pressed','true')}
+ // Sensor angles can wrap from 179° to -179° in a two-degree movement.
+ const delta=(angle,origin)=>(angle-origin+540)%360-180;
+ const rad=a*Math.PI/180,dx=delta(e.gamma,zero.g),dy=delta(e.beta,zero.b);
+ const axis=v=>Math.sign(v)*clamp((Math.abs(v)-3)/19,0,1);
+ tx=axis(dx*Math.cos(rad)+dy*Math.sin(rad));ty=axis(dy*Math.cos(rad)-dx*Math.sin(rad))
+}
+$('#tilt').onclick=async()=>{
+ if(tilting)return stopTilt();
+ const sensor=window.DeviceOrientationEvent,id=++permissionId;
+ try{
+ if(!sensor)throw Error();
+ if(sensor.requestPermission&&await sensor.requestPermission()!=='granted')throw Error();
+ if(id!==permissionId||state!=='play')return;
+ tilting=true;calibrate();addEventListener('deviceorientation',motion);
+ }catch{if(id===permissionId){stopTilt();notify('Tilt unavailable · drag to steer')}}
+};
+function ui(next){
+ state=next;held=drag=null;stopTilt();
+ document.body.classList.toggle('rest',next==='paused'||next==='end');
+ $('#brand').hidden=next!=='menu';$('#stats').hidden=next==='menu';$('#pause').hidden=next!=='play';
+ $('footer').hidden=next!=='play';$('#action').hidden=!mode&&level!==2;$('#action').textContent=mode?'Burn':'Fire';
+ $('#hint').hidden=next!=='play';$('#notice').hidden=true;$('#menu').hidden=next==='play';$('#levels').hidden=next!=='menu'||!!mode;
+ if(next==='menu'){
+ $('#tag').textContent=mode?'EARTH · 02':'SATURN · 01';$('#title').textContent=mode?'Orbit practice':'Ring Run';
+ $('#launch').textContent=mode?'Start practice':'Start Ring Run';$('#home').textContent=mode?'← Ring Run':'Orbit practice →';
+ $('#brief').textContent=mode?'Drag to aim. Burn along your path to reach the gold orbit, then coast for three seconds.':'Drag to collect '+levels[level][0]+' blue ice and '+levels[level][1]+' orange rock. '+(level===2?'Hold Fire to shoot.':'Your ship fires automatically.');
+ [...$('#levels').children].forEach((b,i)=>b.setAttribute('aria-pressed',level===i));
+ }else if(next!=='play'){
+ $('#tag').textContent=mode?'EARTH':'SATURN';$('#launch').textContent=next==='paused'?'Resume':'Try again';$('#home').textContent='Main menu';
+ if(next==='paused'){$('#title').textContent='Paused';$('#brief').textContent='Take a break. Your flight is on hold.'}
+ }
+ resize();draw()
+}
+// Deal a mixed set so chance alone cannot withhold a goal material.
+let supply=[];
+function nextMaterial(){
+ if(ice>=goal[0])return true;
+ if(rock>=goal[1])return false;
+ if(!supply.length){
+  supply=[false,false,false,true,true];
+  for(let i=supply.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [supply[i],supply[j]]=[supply[j],supply[i]];
+  }
+ }
+ return supply.pop()
+}
+function begin(){
+ supply=[];
+ $('#stats').dataset.label='';ship=mode?{x:0,y:-.221,vx:Math.sqrt(.018/.221),vy:0,a:Math.PI/2,fuel:100}:{x:.5,y:.79,a:0};
+ ice=rock=cool=stun=spawn=elapsed=0;goal=levels[level];time=mode?0:goal[2];targets=[];shots=[];dust=[];
+ $('#hint').textContent=mode?'Drag to aim · hold Burn to thrust':'Drag to steer · '+(level===2?'hold Fire':'auto-fire on');
+ ui('play')
+}
+function finish(win,text){
+ $('#title').textContent=win?'Mission complete':'Try another run';$('#brief').textContent=text;ui('end');beep(win?850:150,.25)
+}
+$('#home').onclick=()=>{if(state==='menu')mode=1-mode;ui('menu')};
+$('#launch').onclick=()=>state==='paused'?ui('play'):begin();
+$('#pause').onclick=()=>ui('paused');
+[...$('#levels').children].forEach((b,i)=>b.onclick=()=>{level=i;ui('menu')});
+canvas.onpointerdown=e=>{
+ if(state!=='play'||drag)return;
+ canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:ship.x,sy:ship.y}
+};
+canvas.onpointermove=e=>{
+ if(drag?.id!==e.pointerId)return;
+ if(mode){const x=e.clientX-W/2-ship.x*U,y=e.clientY-H/2-ship.y*U;if(Math.hypot(x,y)>8)ship.a=Math.atan2(x,-y)}
+ else{ship.x=clamp(drag.sx+(e.clientX-drag.x)/W,.045,.955);ship.y=clamp(drag.sy+(e.clientY-drag.y)/H,Math.max(.21,94/H),.91)}
+};
+const action=$('#action');
+action.onpointerdown=e=>{if(state!=='play'||held!==null)return;action.setPointerCapture(e.pointerId);held=e.pointerId;action.classList.add('down')};
+function lift(e){if(e.pointerId===drag?.id)drag=null;if(e.pointerId===held){held=null;action.classList.remove('down')}}
+for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,lift);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')ui('paused')});
+addEventListener('resize',()=>{resize();if(tilting)calibrate();draw()});
+function orbitStep(s,dt,burn){
+ const r=Math.max(.07,Math.hypot(s.x,s.y)),g=.018/(r*r*r);
+ s.vx+=(-s.x*g+burn*Math.sin(s.a))*dt;s.vy+=(-s.y*g-burn*Math.cos(s.a))*dt;
+ s.x+=s.vx*dt;s.y+=s.vy*dt
+}
+function tick(dt){
+ elapsed+=dt;if(elapsed>3.4)$('#hint').hidden=true;
+ if(mode){
+ if(tilting&&!drag)ship.a+=tx*dt*3;
+ const firing=held!==null&&ship.fuel>0;
+ if(firing)ship.fuel=Math.max(0,ship.fuel-dt*15);
+ orbitStep(ship,dt,firing?.068:0);
+ const r=Math.hypot(ship.x,ship.y);
+ time=!firing&&r>=.27&&r<=.385?time+dt:0;
+ $('#stats').textContent='Fuel '+Math.ceil(ship.fuel)+'% · Coast '+Math.min(3,time).toFixed(1)+'s';
+ if(time>=3)finish(true,'A forward burn raises the far side of your orbit. You coasted through the gold band for three seconds.');
+ else if(r<.117||r>.47)finish(false,r<.117?'You came too close to Earth. Try a short burn in the direction you are moving.':'You flew beyond the practice zone. Try a shorter burn.');
+ return
+ }
+ if(tilting&&!drag){ship.x=clamp(ship.x+tx*dt*.8,.045,.955);ship.y=clamp(ship.y+ty*dt*.7,Math.max(.21,94/H),.91)}
+ time-=dt;spawn-=dt;cool-=dt;stun-=dt;
+ if(spawn<=0){
+ const kind=nextMaterial();
+ targets.push({x:.1+Math.random()*.8,y:-.06,r:clamp(U*.043,17,29),rock:kind,rot:Math.random()*tau,speed:(.2+.035*level)*(.9+Math.random()*.25)});spawn=goal[3]
+ }
+ if(stun<=0&&cool<=0&&(level<2||held!==null)){shots.push({x:ship.x,y:ship.y-.04});cool=.19;beep(420,.055)}
+ for(const b of shots)b.y-=dt*1.35;
+ for(const o of targets){
+ o.y+=o.speed*dt;o.rot+=dt*.72;
+ for(const b of shots){
+ if(b.dead||Math.abs((o.y-b.y)*H)>o.r+8||Math.abs((o.x-b.x)*W)>o.r+6)continue;
+ o.dead=b.dead=true;if(o.rock)rock++;else ice++;beep(o.rock?630:890);
+ if(!reduced)for(let j=0;j<11;j++)dust.push({x:o.x,y:o.y,dx:Math.cos(j*2.4),dy:Math.sin(j*2.4),life:.33,rock:o.rock});break
+ }
+ if(!o.dead&&Math.hypot((o.x-ship.x)*W,(o.y-ship.y)*H)<o.r+12){o.dead=true;stun=.5;beep(110,.16)}
+ }
+ targets=targets.filter(o=>!o.dead&&o.y<1.1);shots=shots.filter(b=>!b.dead&&b.y>-.05);
+ for(const d of dust){d.life-=dt;d.x+=d.dx*dt*.18;d.y+=d.dy*dt*.18}dust=dust.filter(d=>d.life>0);
+ const label='<b>◆ '+ice+'/'+goal[0]+'</b>　<em>⬟ '+rock+'/'+goal[1]+'</em>　'+Math.max(0,Math.ceil(time))+'s';
+ if($('#stats').dataset.label!==label){$('#stats').innerHTML=label;$('#stats').dataset.label=label}
+ if(ice>=goal[0]&&rock>=goal[1])finish(true,'You collected '+ice+' ice and '+rock+' rock. Saturn’s real rings are mostly water ice.');
+ else if(time<=0)finish(false,'Collected '+ice+' ice and '+rock+' rock. Line up below the missing color and shoot before it reaches you.')
+}
+function draw(){
+ ctx.drawImage(back,0,0,W,H);
+ if(state==='menu'){craft(wide?W*.28:W*.5,wide?H*.66:menuShipY,-.34,clamp(U/240,1.35,2.6),true);return}
+ if(mode){
+ ctx.save();ctx.translate(W/2,H/2);ctx.strokeStyle='#ffbf6738';ctx.lineWidth=U*.115;ctx.beginPath();ctx.arc(0,0,U*.3275,0,tau);ctx.stroke();
+ ctx.lineWidth=1.6;ctx.strokeStyle='#ffcd78';ctx.setLineDash([4,6]);for(const r of [.27,.385]){ctx.beginPath();ctx.arc(0,0,U*r,0,tau);ctx.stroke()}
+ const path={...ship};ctx.strokeStyle='#83f6ff';ctx.beginPath();ctx.moveTo(path.x*U,path.y*U);
+ for(let i=0;i<240;i++){orbitStep(path,.02,0);ctx.lineTo(path.x*U,path.y*U);if(Math.hypot(path.x,path.y)<.1)break}ctx.stroke();
+ const x=ship.x*U,y=ship.y*U;ctx.strokeStyle='white';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.sin(ship.a)*U*.15,y-Math.cos(ship.a)*U*.15);ctx.stroke();
+ ctx.restore();craft(W/2+x,H/2+y,ship.a,clamp(U/690,.65,1.15),held!==null&&ship.fuel>0)
+ }else{
+ for(const o of targets)chunk(o);
+ ctx.fillStyle='#9dfaff';for(const b of shots)ctx.fillRect(b.x*W-2,b.y*H,4,14);
+ for(const d of dust)circle(ctx,d.x*W,d.y*H,9*d.life,d.rock?'#ffb36a':'#83efff');
+ craft(ship.x*W,ship.y*H,0,clamp(U/465,.9,1.34),stun<=0);
+ if(stun>0){ctx.fillStyle='white';ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.fillText('Jammed',ship.x*W,ship.y*H-48)}
+ }}
+let last=0;
+function frame(t){
+ let dt=Math.min(.09,(t-last)/1000);last=t;
+ while(state==='play'&&dt>0){const step=Math.min(dt,1/120);tick(step);dt-=step}
+ if(state==='play'||state==='menu'&&!reduced)draw();requestAnimationFrame(frame)
+}
+ui('menu');draw();requestAnimationFrame(frame)
+</script></body></html>

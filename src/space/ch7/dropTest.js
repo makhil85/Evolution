@@ -49,7 +49,33 @@ const CSS = `
 .dt-push { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .dt-push button { min-height: 40px; padding: 0 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.18); background: #1a2540; color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
 .dt-push button[aria-pressed="true"] { border-color: #7fd3ff; background: rgba(127,211,255,.16); }
+.dt-push button { flex: 1; padding-block: 6px; }
+.dt-result { display: block; font-size: 13px; color: #a0f0cd; font-variant-numeric: tabular-nums; }
+.dt-result:empty { display: none; }
 .dt-read { margin-top: 10px; font-size: 18px; font-weight: 900; min-height: 1.4em; }
+[data-game^="drop-"] .ls-canvas { height: auto; aspect-ratio: 800 / 450; }
+[data-game^="drop-"] .ls-actions { flex-wrap: wrap; }
+[data-game^="drop-"] .dt-push button:disabled { cursor: default; }
+@media (orientation: landscape) and (max-height: 880px) {
+  .ls-card[data-game^="drop-"] {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    column-gap: 16px; row-gap: 10px; padding: 14px 16px;
+    max-height: calc(100dvh - 24px);
+  }
+  [data-game^="drop-"] .pl-eyebrow { grid-column: 1 / -1; margin: 0; }
+  [data-game^="drop-"] .pl-title { grid-column: 1 / -1; margin: 0; font-size: 19px; line-height: 1.15; }
+  [data-game^="drop-"] .ls-view { grid-column: 1; grid-row: 3 / 6; align-self: start; }
+  [data-game^="drop-"] .ls-line { grid-column: 2; grid-row: 3; min-height: 0; margin: 0; font-size: 14px; line-height: 1.25; }
+  [data-game^="drop-"] .dt-push { grid-column: 2; grid-row: 4; gap: 5px; margin: 0; }
+  [data-game^="drop-"] .dt-push button { min-height: 38px; padding: 0 9px; font-size: 14px; }
+  [data-game^="drop-"] .dt-read { grid-column: 2; grid-row: 5; margin: 0; min-height: 0; font-size: 16px; line-height: 1.35; color: #a8e5ff; }
+  [data-game^="drop-"] .ls-actions { grid-column: 1 / -1; grid-row: 6; margin-top: 0; }
+  [data-game^="drop-"] .ls-actions .ls-btn { min-height: 38px; }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .ls-card[data-game^="drop-"] { row-gap: 5px; padding: 8px 12px; }
+}
 `;
 function injectCss() {
   if (document.getElementById(CSS_ID)) return;
@@ -69,7 +95,7 @@ function drawBay(ctx, { push, y, time }) {
   ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(x0, FLOOR_Y); ctx.lineTo(x0, top); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x0 - 10, top); ctx.lineTo(x0 + 10, top); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.font = '800 20px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff'; ctx.font = '800 26px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   ctx.fillText('1 m', x0 - 16, (top + FLOOR_Y) / 2);
   // the push: an arrow under the floor, pointing up (the floor comes up to meet the ball)
   if (push !== 'off') {
@@ -77,7 +103,7 @@ function drawBay(ctx, { push, y, time }) {
     ctx.fillStyle = '#ff7a3d'; ctx.strokeStyle = '#ff7a3d'; ctx.lineWidth = 10; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(400, yb); ctx.lineTo(400, yb - len); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(400, yb - len - 6); ctx.lineTo(386, yb - len + 12); ctx.lineTo(414, yb - len + 12); ctx.closePath(); ctx.fill();
-    ctx.font = '800 16px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.font = '800 23px system-ui, sans-serif'; ctx.textAlign = 'left';
     ctx.fillText(push === 'full' ? 'the push: 1 g' : 'the push: 1/100 g', 420, yb - len / 2);
   }
   // the ball
@@ -87,7 +113,7 @@ function drawBay(ctx, { push, y, time }) {
   // the clock (the full push is in slow motion: say so)
   ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.font = '900 34px system-ui, sans-serif';
   if (time != null) ctx.fillText(`${time.toFixed(2)} s`, 680, 60);
-  ctx.font = '700 15px system-ui, sans-serif'; ctx.fillStyle = '#cfe8ff';
+  ctx.font = '700 22px system-ui, sans-serif'; ctx.fillStyle = '#cfe8ff';
   if (push === 'full' && time != null) ctx.fillText('(slow motion)', 680, 88);
 }
 
@@ -109,15 +135,18 @@ export function playDropTest(push = 'gentle', { bus = null } = {}) {
   const pushRow = el('div', 'dt-push');
   const pushBtns = Object.values(PUSHES).map((p) => {
     const b = el('button', null, pick(p.label)); b.type = 'button';
+    const result = el('span', 'dt-result');
+    b.append(result);
     b.addEventListener('click', () => choose(p.id));
     pushRow.append(b);
-    return { b, id: p.id };
+    return { b, result, id: p.id };
   });
   const view = el('div', 'ls-view');
   const cv = document.createElement('canvas'); cv.width = STAGE_W; cv.height = STAGE_H; cv.className = 'ls-canvas';
   view.append(cv);
   const ctx = cv.getContext('2d');
   const read = el('div', 'dt-read');
+  read.setAttribute('role', 'status');
   const actions = el('div', 'ls-actions');
   const dropBtn = el('button', 'ls-btn', t('Let go ✓', 'Let go!')); dropBtn.type = 'button';
   const doneBtn = el('button', 'ls-btn', t('Done ✓', 'Done ✓')); doneBtn.type = 'button'; doneBtn.disabled = true;
@@ -134,6 +163,7 @@ export function playDropTest(push = 'gentle', { bus = null } = {}) {
 
   function choose(id) {
     if (drop && !drop.done) return;
+    drop = null;
     cur = id; shown = { y: DROP_H, time: null, landed: false };
     paint();
   }
@@ -155,17 +185,27 @@ export function playDropTest(push = 'gentle', { bus = null } = {}) {
     const y = a > 0 ? Math.max(0, DROP_H - (a * tau * tau) / 2) : DROP_H;
     drop.done = tau >= drop.end - 1e-9;
     shown = { y, time: a > 0 ? tau : null, landed: drop.done && a > 0 };
-    if (drop.done) { seconds[drop.push] = drop.seconds; if (drop.push === target) doneReady = true; }
+    if (drop.done) {
+      seconds[drop.push] = drop.seconds;
+      const { result } = pushBtns.find(({ id }) => id === drop.push);
+      result.textContent = drop.seconds === null ? t('No fall', 'Floats') : `${drop.seconds.toFixed(2)} s`;
+      if (drop.push === target) doneReady = true;
+    }
     paint();
     if (!drop.done) frame = requestAnimationFrame(tick);
   }
   function paint() {
-    for (const { b, id } of pushBtns) b.setAttribute('aria-pressed', String(id === cur));
+    const watching = !!(drop && !drop.done);
+    for (const { b, id } of pushBtns) {
+      b.setAttribute('aria-pressed', String(id === cur));
+      b.disabled = watching;
+    }
     drawBay(ctx, { push: cur, y: shown.y, time: shown.time });
     const words = dropWords(cur);
-    if (drop && !drop.done) read.textContent = t('Falling...', 'Falling...');
-    else if (drop && drop.done && drop.push === cur) read.textContent = words[1];
-    else read.textContent = words[0];
+    const progress = cur === 'off' ? t('The ball is floating. Watch the ruler.', 'It floats!') : t('Falling...', 'Falling...');
+    const reminder = drop?.done && !doneReady ? t(` Now try ${pick(PUSHES[target].label)}.`, ` Try ${pick(PUSHES[target].label)}!`) : '';
+    const message = watching ? progress : words[drop?.done ? 1 : 0] + reminder;
+    if (read.textContent !== message) read.textContent = message;
     dropBtn.disabled = !!(drop && !drop.done);
     doneBtn.disabled = !doneReady;
     doneBtn.classList.toggle('is-ready', !doneBtn.disabled);

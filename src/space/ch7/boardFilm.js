@@ -16,6 +16,7 @@
 // takes one snapshot of the canvas (main.js game.frameSnapshot) and fades that image out
 // over the walk. The overlay, the skip listener, the image and the timers are disposed.
 import * as THREE from 'three';
+import { prefersReducedMotion } from '../../play/ui.js';
 import { buildOverlay, waitForSkip, ease } from '../cinematics.js';
 import { showStarship } from '../ch6/opening.js';
 import { readMs } from '../../play/readTime.js';
@@ -87,12 +88,14 @@ export function playBoardFilm(game) {
   const c = Math.cos(WINDOW_ANGLE); const s = Math.sin(WINDOW_ANGLE);
   const at = ([n, tg, ax]) => ring.localToWorld(new THREE.Vector3((RING_R + n) * c - tg * s, (RING_R + n) * s + tg * c, ax));
   const K = SHOT.map(at);
+  const reduced = prefersReducedMotion();
   const hub = ring.localToWorld(new THREE.Vector3());
   const win = ring.localToWorld(new THREE.Vector3(RING_R * c, RING_R * s, 0));
 
   const caption = `Chapter 7 ${t('Aboard the starship', 'On board!')}`;
   const captionS = readMs(caption) / 1000;
   const overlay = buildOverlay({ eyebrow: 'Chapter 7', title: t('Aboard the starship', 'On board!'), sub: '', startBlack: false });
+  overlay.root.classList.add('cine--boarding');
   overlay.bars(true);
   let skipped = false;
   const skip = waitForSkip(SKIP_AFTER_MS, () => overlay.showSkip(true));
@@ -134,10 +137,15 @@ export function playBoardFilm(game) {
       if (ended) return;
       dt = Math.max(0, Math.min(dt, 0.1));
       clock += dt;
-      if (clock < GLIDE_END) _pos.lerpVectors(K[0], K[1], ease((clock - BLEND_S) / (GLIDE_END - BLEND_S)));
-      else _pos.lerpVectors(K[1], K[2], ease((clock - GLIDE_END) / (PUSH_END - GLIDE_END)));
-      _look.lerpVectors(hub, win, ease((clock - BLEND_S) / (PUSH_END - BLEND_S)));
-      blendTo(camera, _pos, _look, ease(clock / BLEND_S));
+      if (reduced) {
+        // Hold a single view of the habitat, preserving caption and skip timing.
+        blendTo(camera, K[0], hub, 1);
+      } else {
+        if (clock < GLIDE_END) _pos.lerpVectors(K[0], K[1], ease((clock - BLEND_S) / (GLIDE_END - BLEND_S)));
+        else _pos.lerpVectors(K[1], K[2], ease((clock - GLIDE_END) / (PUSH_END - GLIDE_END)));
+        _look.lerpVectors(hub, win, ease((clock - BLEND_S) / (PUSH_END - BLEND_S)));
+        blendTo(camera, _pos, _look, ease(clock / BLEND_S));
+      }
       if (!captioned && clock >= CAPTION_AT) { captioned = true; overlay.showTitle(); }
       if (captioned && !captionDone && clock >= CAPTION_AT + captionS) { captionDone = true; overlay.hideTitle(); }
       // The film ends on the glass (the last frame), or at once on a skip, from this pose.

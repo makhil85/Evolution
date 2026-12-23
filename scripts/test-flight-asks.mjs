@@ -225,10 +225,16 @@ for (const beat of ['wingsFolded', 'cabinFloat', 'firstOrbit']) {
     tick(missions, 7.8, steering, game); tick(missions, 60, steering, game, true);
     await flush();
     check(beat + ' waits for active flight', asked.length === 0);
-    tick(missions, 0.4, steering, game); await flush();
-    check(beat + ' allows a turn to finish', asked.length === (steering ? 0 : 1));
-    tick(missions, 2, steering, game); await flush();
-    check(beat + ' opens once by the deadline', asked.length === 1);
+    tick(missions, 51.8, steering, game); await flush();
+    check(beat + ' waits nearly a full minute without the action', asked.length === 0);
+    tick(missions, 0.6, steering, game); await flush();
+    check(beat + ' opens once at the one-minute deadline', asked.length === 1);
+    const active = makeGame({ soi: 'earth' });
+    const lesson = createMissions(active.game); active.game.missions = lesson;
+    lesson.ask(beat); await flush();
+    tick(lesson, 3, false, active.game); active.game.practiceDone = true;
+    tick(lesson, 1, false, active.game); await flush();
+    check(beat + ' advances when the action is done', active.asked.length === 1);
   }
 }
 

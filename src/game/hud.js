@@ -29,7 +29,7 @@ import { gameStorage } from '../gameStorage.js';
 // No dependencies, no framework, plain DOM.
 
 import './hud.css';
-import { createWorkbench } from './workbench.js';
+import { createWorkbench, createBridgeVisual, createLaunchVisual } from './workbench.js';
 import { checkAnswer, getQuestion, parentHintsFor, wrongAnswerMessage } from './questions.js';
 import { MARKER_COLOR } from './stations.js';
 import { audio } from './audio.js';
@@ -1345,6 +1345,11 @@ export class Hud {
 
   _renderLearningAid(q) {
     this._learningAid?.remove();
+    const interactive = createBridgeVisual(q) || createLaunchVisual(q);
+    if (interactive) {
+      this._qVisual.replaceChildren(interactive);
+      this._qVisual.hidden = false;
+    }
     this._learningAid = createWorkbench(q);
     if (this._learningAid) this._qVisual.after(this._learningAid);
   }

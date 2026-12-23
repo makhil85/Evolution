@@ -2,8 +2,7 @@
 //
 //   node scripts/test-space-hud.mjs
 //
-// 1. The on-screen pad (touch.js) shows only on a touch screen with no mouse or
-//    trackpad: a laptop with a touch screen keeps no pad; ?touch=1 forces it.
+// 1. Hybrid devices follow touch or desktop input. Query overrides lock the pad.
 // 2. The pad has no warp, camera or pause buttons and no key letters.
 // 3. The left instrument column has the camera view button under the Fuel panel,
 //    after the warp panel, and it names the view the camera is in.
@@ -151,9 +150,24 @@ check('1a. a desktop with a mouse (fine pointer) gets no pad', () => {
   assert.equal(root.classList.contains('is-touch'), false);
   assert.equal(walk(root).some((n) => String(n.className).includes('sp-touch')), false, 'no pad nodes in the HUD');
 });
-check('1b. a laptop with a touch screen and a trackpad gets no pad', () => {
+check('1b. a laptop with a touch screen and a trackpad starts in desktop mode', () => {
   assert.equal(padFor({ fine: true, coarse: false, touchPoints: 10 }).pad.enabled, false);
   assert.equal(padFor({ fine: true, coarse: true, touchPoints: 5 }).pad.enabled, false, 'a fine pointer wins over a coarse one');
+});
+check('1b2. touch reveals hybrid controls and keyboard or trackpad restores desktop mode', () => {
+  const start = keyListeners.length;
+  const { pad, root } = padFor({ fine:true, touchPoints:5 });
+  const emit = (type, e) => keyListeners.slice(start).filter(l => l.type === type).forEach(l => l.fn(e));
+  pad.el.contains = target => target === pad.el;
+  emit('pointerdown', { pointerType:'touch' });
+  assert.ok(pad.enabled && !pad.el.hidden && root.classList.contains('is-touch'));
+  emit('keydown', { code:'ArrowRight' });
+  assert.ok(!pad.enabled && pad.el.hidden);
+  emit('pointerdown', { pointerType:'touch' });
+  emit('pointerdown', { pointerType:'mouse', target:pad.el });
+  assert.ok(pad.enabled);
+  emit('pointerdown', { pointerType:'mouse', target:root });
+  assert.ok(!pad.enabled && !root.classList.contains('is-touch'));
 });
 check('1c. a tablet (coarse pointer, no mouse) gets the pad', () => {
   assert.equal(padFor({ coarse: true, touchPoints: 5 }).pad.enabled, true);
@@ -209,6 +223,28 @@ check('3c. the warp pips stay in the column while flying (not hidden when no lon
   const warpPanel = walk(ins.leftColumn).find((n) => n.className.includes('sp-warp-panel'));
   assert.notEqual(warpPanel.style.display, 'none');
   assert.equal(walk(warpPanel).filter((n) => n.className.includes('sp-warp__pip')).length, 4, 'four pips');
+});
+
+check('3d. a safe slowdown keeps the selected autopilot limit and shows the actual rate', () => {
+  const ins = createInstruments(node('div'), {});
+  ins.update({ autopilotOn: true, autopilotWarpMax: 3, warp: 4, warpAllowed: true });
+  const parts = walk(ins.leftColumn);
+  const cap = parts.filter(n => n.className.includes('sp-warp__auto-btn'))[3];
+  assert.ok(cap.classList.contains('is-active'));
+  const rate = parts.find(n => n.className.includes('sp-warp__actual'));
+  assert.equal(rate.textContent, 'Now ×4');
+  assert.equal(rate.hidden, false);
+  ins.update({ autopilotOn: false, warp: 1, warpAllowed: true });
+  assert.equal(rate.hidden, true);
+});
+
+check('3e. an escape changes direction at closest approach, even at identical distances', () => {
+  const ins = createInstruments(node('div'), {});
+  const orbit = { body: 'jupiter', periapsis: 2100, apoapsis: Infinity, bound: false };
+  for (const approaching of [true, false, true]) {
+    ins.update({ orbit: { ...orbit, approaching }, gravity: { body: 'jupiter', distance: 3200 } });
+    assert.match(allText(ins.orbitPanel).join(' '), approaching ? /Falling in toward Jupiter/ : /Escaping Jupiter/);
+  }
 });
 
 // --- 4. Frozen is the pause; steering carries on --------------------------------
@@ -300,9 +336,29 @@ check('5c. the view button names the walk view on foot, and the flight view in f
   assert.equal(ins.cameraButton.textContent, 'Free look');
   ins.setCameraLabel('Change view');
   assert.equal(ins.cameraButton.textContent, 'Change view');
+  ins.setCameraLabel('Close follow', true);
+  const hint = walk(root).find((n) => n.className === 'sp-view__hint');
+  assert.equal(ins.cameraButton.textContent, 'Close follow');
+  assert.equal(hint.hidden, false);
   ins.setCameraLabel(null);
+  assert.equal(hint.hidden, true);
   ins.update({ cameraMode: 'orbit' });
   assert.equal(ins.cameraButton.textContent, 'Free look', 'back to the flight name');
+});
+
+const { Hud } = await vite.ssrLoadModule('/src/space/hud/hud.js');
+check('a deck change drops only the old route, including queued repeats', () => {
+  const route = 'Take the lift to Deck 3.';
+  const keep = 'Low fuel';
+  const hud = Object.create(Hud.prototype);
+  hud._toasts = [route, keep].map((message) => ({ message, node: node('div') }));
+  hud._toastQueue = [keep, route].map((text) => ({ text }));
+  hud._toastSeen = new Map([[route, 1], [keep, 1]]);
+  hud._releaseToasts = () => {};
+  hud.dismissToast(route);
+  assert.deepEqual(hud._toasts.map((e) => e.message), [keep]);
+  assert.deepEqual(hud._toastQueue.map((q) => q.text), [keep]);
+  assert.deepEqual([...hud._toastSeen.keys()], [keep]);
 });
 
 vite.close();

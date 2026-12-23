@@ -5,14 +5,17 @@
 // import and no-op safely in node.
 
 import { PLAY_MODES, PLAY_MODE_KEY, describeMode, savedPlayModeId, loadPlayMode, savePlayMode, choosePlayMode, createModeChip } from '../src/play/modes.js';
+import { Audio } from '../src/game/audio.js';
 import { createMiner } from '../src/play/mining.js';
 import { createHunt, createKeyBlockMesh } from '../src/play/hunt.js';
 import { lockPlayInput, unlockPlayInput, isPlayModalOpen } from '../src/play/ui.js';
-import { createNavArrow } from '../src/play/navArrow.js';
+import { cargoWaypoint, createNavArrow, directionGlyph, schoolWalkWaypoint } from '../src/play/navArrow.js';
 import { createHeldKeys, REPEAT_QUIET_MS } from '../src/game/heldKeys.js';
 import { readMs, needsClick, READ_MIN_MS } from '../src/play/readTime.js';
 import { IDLE_MS, noteInput, whenIdle } from '../src/play/readGate.js';
 import { register } from 'node:module';
+import { Group } from 'three';
+import { buildPickupGlow, liftPickupLabel } from '../src/city/worldPlay.js';
 
 let passed = 0;
 const failures = [];
@@ -20,10 +23,119 @@ function ok(cond, name) {
   if (cond) passed++;
   else { failures.push(name); console.error(`FAIL: ${name}`); }
 }
+// Drive the audio clock independently from the render loop.
+{
+  const sound = new Audio();
+  const pulses = [], notes = [];
+  sound.ctx = { state: 'running', currentTime: 0 };
+  sound.noise = dur => pulses.push(dur);
+  sound.tone = hz => notes.push(hz);
+  sound.flightBurn(true);
+  sound.ctx.currentTime = 0.03;
+  sound.flightBurn(false);
+  eq(pulses, [0.42, 0.29], 'one ignition and engine layer on start');
+  sound.ctx.currentTime = 0.2;
+  sound.flightBurn(false);
+  eq(pulses.length, 3, 'sustained burn renews without restarting ignition');
+  sound.ctx.currentTime = 1;
+  sound.ctx.state = 'suspended';
+  sound.flightBurn(true);
+  sound.ctx.state = 'running';
+  sound.setEnabled(false);
+  sound.flightBurn(true);
+  sound.action('mark-on');
+  eq([pulses.length, notes.length], [3, 0], 'suspended engine and muted cues remain quiet');
+  sound.setEnabled(true);
+  sound.action('mark-on');
+  sound.action('mark-off');
+  ok(notes.length === 2 && notes[0] > notes[1], 'checking and unchecking have distinct tones');
+  const chime = [];
+  sound.tone = (hz, options) => chime.push([hz, options.at]);
+  sound.setEnabled(false);
+  sound.pickup(true);
+  sound.setEnabled(true);
+  sound.ctx.state = 'suspended';
+  sound.pickup(true);
+  eq(chime, [], 'muted and suspended pickups stay silent');
+  sound.ctx.state = 'running';
+  sound.pickup(true);
+  eq(chime, [[880, 0.075], [1320, 0.135]], 'one soft pickup follows the final tool strike');
+  chime.length = 0;
+  sound.pickup();
+  eq(chime, [[880, 0], [1320, 0.06]], 'standard pickup retains its original timing');
+  chime.length = pulses.length = 0;
+  sound.ignition();
+  eq(chime.map(([hz]) => hz), [58, 41], 'launch retains its low ignition tones');
+  eq(pulses, [0.25], 'one short ignition burst with no queued exhaust');
+  sound.setEnabled(false);
+  sound.ignition();
+  eq([chime.length, pulses.length], [2, 1], 'muted launch schedules nothing');
+}
+
 function eq(actual, expected, name) {
   const same = JSON.stringify(actual) === JSON.stringify(expected);
   if (same) passed++;
   else { failures.push(name); console.error(`FAIL: ${name}\n   expected ${JSON.stringify(expected)}\n   got      ${JSON.stringify(actual)}`); }
+}
+
+{
+  const player = { x: 0, z: 0 }, camera = { x: 0, z: 5 };
+  const targets = [[0, -4, '↑'], [4, -4, '↗'], [4, 0, '→'], [4, 4, '↘'],
+    [0, 4, '↓'], [-4, 4, '↙'], [-4, 0, '←'], [-4, -4, '↖']];
+  for (const [x, z, glyph] of targets) eq(directionGlyph(player, { x, z }, camera), glyph, `direction ${glyph}`);
+  eq(directionGlyph(player, { x: 4, z: 0 }, { x: -5, z: 0 }), '↑', 'direction follows camera');
+  eq(directionGlyph(player, { x: 0, z: -4 }, player), '↑', 'overhead fallback');
+  const crew = { x: 0, z: 1.4 };
+  eq(directionGlyph(crew, { x: 0, z: -1.2 }, { x: 0, z: -4 }), '↓', 'lift behind crew spawn');
+  eq(cargoWaypoint(0, 3).x, 0, 'pass through engineering door first');
+  eq(cargoWaypoint(0, 8).x, 4.9, 'avoid power console');
+  eq(cargoWaypoint(-4.8, 13).x, -4.9, 'stay on chosen side of reactor');
+  eq(cargoWaypoint(-4.8, 16).x, -2.1, 'turn before systems table');
+  eq(cargoWaypoint(4.8, 19).x, 0, 'return to cargo doorway');
+  eq(cargoWaypoint(0, 25), null, 'aim at experiment inside bay');
+  eq(directionGlyph(player, { x: 0, z: -1 }, camera), '•', 'near destination');
+}
+{
+  const school = { x: -24, z: 36, siteId: 'missionSchool' };
+  const start = schoolWalkWaypoint({ x: 0, z: 55 }, school, true);
+  eq([start.x, start.z], [0, 38.35], 'school route follows road first');
+  ok(start.cue.includes('17 m'), 'school route gives turn distance');
+  const turn = schoolWalkWaypoint({ x: 0, z: 38.35 }, school, true);
+  eq([turn.x, turn.z], [-19.5, 38.35], 'school route passes car along corridor');
+  eq(schoolWalkWaypoint({ x: -20, z: 38.35 }, school, true), null, 'school route ends near destination');
+  eq(schoolWalkWaypoint({ x: 8, z: 50 }, school, true), null, 'school route does not redirect off route');
+  eq(schoolWalkWaypoint({ x: 0, z: 55 }, school, false), null, 'school route is opt-in');
+  eq(schoolWalkWaypoint({ x: 0, z: 55 }, { ...school, siteId: 'other' }, true), null, 'school route does not affect other goals');
+}
+{
+  const glow = buildPickupGlow(new Group(), [
+    { id: 1, x: 0, z: 2 }, { id: 2, x: 3, z: 2, locked: true },
+  ]);
+  const [rings, pillars] = glow.group.children;
+  const player = { x: 0, y: 0, z: 0 }, camera = { x: 0, y: 3.6, z: 7 };
+  const label = new Group();
+  label.position.set(0, 1.7, 2);
+  const active = { label, labelBaseY: 1.7, kind: 'pickup' };
+  liftPickupLabel(active, player, camera);
+  ok(label.position.y > 2.4, 'pickup label clears the explorer');
+  liftPickupLabel(active, player, { ...camera, x: 9 });
+  eq(label.position.y, 1.7, 'off-axis label returns to original height');
+  glow.setOn(true);
+  glow.setUnlocked(false);
+  glow.update(0, player, camera);
+  ok(pillars.instanceColor.getX(0) < 0.1 && rings.instanceMatrix.array[0] === 1, 'foreground beam dims while gold ring stays');
+  ok(pillars.instanceMatrix.array[16] === 0, 'locked pickup stays hidden');
+  const version = pillars.instanceColor.version;
+  glow.update(1, player, camera);
+  eq(pillars.instanceColor.version, version, 'stationary view does not upload colours again');
+  glow.setUnlocked(true);
+  glow.update(2, player, { ...camera, z: -7 });
+  ok(pillars.instanceColor.getX(0) === 1 && pillars.instanceMatrix.array[16] === 1, 'camera turns away and unlock restores marker');
+  glow.setCollected(1);
+  glow.update(3, player, camera);
+  ok(rings.instanceMatrix.array[0] === 0 && pillars.instanceMatrix.array[0] === 0, 'collected pickup stays gone');
+  glow.setOn(false);
+  ok(!glow.group.visible, 'hidden mode disables both indicators');
 }
 
 function memStore() {

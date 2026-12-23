@@ -1313,3 +1313,84 @@
 .rv-hud .rv-workbench button[aria-pressed=true] { text-decoration: line-through 3px #ffb277; background: #182a36; color: #a8b8c4; }
 .rv-hud .rv-workbench button:disabled { opacity: .5; cursor: default; }
 .rv-hud .rv-workbench meter { flex: 1; min-width: 80px; height: 34px; }
+
+/* Compact cart scratchpad: four labelled wagons, with the answer still separate. */
+.rv-hud .rv-workbench--carts summary { font-weight: 800; color: #b7ffdf; }
+.rv-hud .rv-workbench--carts .rv-workbench__carts { flex-wrap: nowrap; gap: 5px; padding-bottom: 7px; }
+.rv-hud .rv-workbench--carts .rv-workbench__carts span {
+  position: relative; min-width: 0; min-height: 0; padding: 4px 3px 7px;
+  border-radius: 5px 5px 10px 10px; border-color: #cfad79;
+  background: linear-gradient(to top, #855533 var(--fill), #39291f var(--fill));
+  font-size: 16px;
+}
+.rv-hud .rv-workbench--carts .rv-workbench__carts span::before {
+  content: 'Cart ' attr(data-cart); display: block; font-size: 10px; font-weight: 700; color: #ffe2a4;
+}
+.rv-hud .rv-workbench--carts .rv-workbench__carts span::after {
+  content: ''; position: absolute; bottom: -8px; left: 0; right: 0; height: 10px;
+  background:
+    radial-gradient(circle at 20% 50%, #ffe1a4 1px, #34251d 2px 3px, #d1b27e 4px, transparent 5px),
+    radial-gradient(circle at 80% 50%, #ffe1a4 1px, #34251d 2px 3px, #d1b27e 4px, transparent 5px);
+}
+@media (max-height: 700px) {
+  .rv-hud .rv-workbench--carts { margin: 4px 0; padding: 3px 8px; font-size: 13px; line-height: 1.2; }
+  .rv-hud .rv-workbench--carts summary { padding: 3px 0; }
+  .rv-hud .rv-workbench--carts div { margin: 4px 0; }
+  .rv-hud .rv-workbench--carts button { padding: 4px 8px; min-height: 34px; }
+}
+
+/* Five interactive gaps, independent of the answer field. */
+.rv-hud .rv-bridge { width: 100%; color: #eafaff; }
+.rv-hud .rv-bridge__cue { font: 600 13px/1.25 system-ui; margin-bottom: 4px; }
+.rv-hud .rv-bridge__river {
+  display: grid; grid-template-columns: repeat(5, 16px minmax(24px, 1fr)) 16px;
+  align-items: center; padding: 5px 10px; border-radius: 9px;
+  background: linear-gradient(#163c57 14px, #246b9c 14px, #18557a);
+}
+.rv-hud .rv-bridge__post { position: relative; display: flex; justify-content: center; height: 50px; font: 700 11px/1 system-ui; color: white; white-space: nowrap; }
+.rv-hud .rv-bridge__post::after { content: ''; position: absolute; width: 9px; top: 13px; bottom: 1px; left: 50%; transform: translateX(-50%); border-radius: 4px; background: #d4b880; border: 1px solid #6c4b2d; }
+.rv-hud .rv-bridge__gap { height: 34px; margin-top: 14px; padding: 0; border: 1px dashed #b2e9ff; border-radius: 5px; background: #317fac; color: white; font: 800 22px/1 system-ui; cursor: pointer; pointer-events: auto; }
+.rv-hud .rv-bridge__gap[aria-pressed=true] {
+  border: 2px solid #704627;
+  background:
+    radial-gradient(circle at 12% 50%, #62402c 2px, transparent 3px),
+    radial-gradient(circle at 88% 50%, #62402c 2px, transparent 3px),
+    linear-gradient(#ffd48b, #bf7939);
+}
+.rv-hud .rv-bridge__gap:focus-visible { outline: 3px solid #ffe17c; outline-offset: 2px; }
+@media (max-height: 700px) {
+  .rv-hud .rv-bridge__cue { margin-bottom: 2px; font-size: 12px; }
+  .rv-hud .rv-bridge__post { height: 46px; }
+  .rv-hud .rv-bridge__gap { height: 32px; }
+}
+
+/* Clickable countdown checks and rope knots: marks never enter the answer. */
+.rv-hud .rv-launch-marks { width: 100%; }
+.rv-hud .rv-launch-marks__cue { color: #dff8ff; font: 600 13px/1.2 system-ui; margin-bottom: 4px; }
+.rv-hud .rv-launch-marks__row { display: flex; gap: 4px; position: relative; align-items: center; margin-top: 8px; }
+.rv-hud .rv-launch-marks.is-rope .rv-launch-marks__row::before { content: ''; position: absolute; left: 4%; right: 4%; top: 50%; height: 4px; background: #d1af77; border-radius: 4px; }
+.rv-hud .rv-launch-marks__mark { position: relative; flex: 1 1 0; min-width: 0; min-height: 40px; padding: 3px 2px; border: 2px solid #75b3c8; border-radius: 8px; color: #fff; background: #214b60; font: 800 15px/1 system-ui; cursor: pointer; pointer-events: auto; }
+.rv-hud .rv-launch-marks.is-rope .rv-launch-marks__row { justify-content: space-between; }
+.rv-hud .rv-launch-marks.is-rope .rv-launch-marks__mark {
+  flex: 0 1 46px; aspect-ratio: 1; border-radius: 50%;
+  background: #755435; border-color: #ebc78e;
+}
+.rv-hud .rv-launch-marks.is-rope .rv-launch-marks__mark[aria-pressed=true],
+.rv-hud .rv-launch-marks__mark[aria-pressed=true] { background: #187553; border-color: #a8ffd2; }
+.rv-hud .rv-launch-marks__mark[aria-pressed=true]::after {
+  content: '✓'; position: absolute; top: -6px; right: -3px;
+  background: #bcffdf; color: #104635; font-size: 12px; line-height: 16px; width: 16px; border-radius: 50%;
+}
+.rv-hud .rv-launch-marks__mark:focus-visible { outline: 3px solid #ffdf7a; outline-offset: 2px; }
+@media (max-height: 700px) {
+  .rv-hud .rv-launch-marks__cue { font-size: 12px; }
+  .rv-hud .rv-launch-marks__mark { min-height: 34px; font-size: 13px; }
+}
+
+/* In the compact flight view, give the readout the lower-left corner. */
+@media (max-width: 900px) {
+  /* Keep the quest controls in place above the ignition toast. */
+  .rv-hud:has(.rv-flight:not([hidden])) .rv-card--res { visibility: hidden; }
+  .rv-hud:has(.rv-flight:not([hidden])) .rv-progress { flex-basis: 120px; }
+  body:has(.rv-grownup-jump) .rv-hud .rv-flight:not([hidden]) { bottom: 56px; }
+}

@@ -275,7 +275,8 @@ export function createWalker({ gravity, look = null, groundTint = 0x5a5854, gait
   let oneShotSoft = false; // a fun move: walking ends it
 
   // Procedural overlay weights (0..1), smoothed toward targets.
-  const ov = { air: 0, crouch: 0, climb: 0, drill: 0, lookUp: 0, reach: 0, land: 0 };
+  const ov = { air: 0, crouch: 0, climb: 0, drill: 0, lookUp: 0, reach: 0, land: 0, console: 0 };
+  let armPitch = 0.9;
   const ovT = { ...ov };
 
   // --- movement state -------------------------------------------------------------
@@ -483,6 +484,16 @@ export function createWalker({ gravity, look = null, groundTint = 0x5a5854, gait
       B.hips.position.y -= 0.36 * c * (GIRL_HEIGHT / 1.3);
       B.hips.position.z -= 0.08 * c;
     }
+    // Rest a hand on the low keys. Bend the elbow more at close range,
+    // keeping the wrist about 5 cm below the shoulder and the palm level.
+    if (ov.console > 0.001) {
+      const w = ov.console;
+      const fore = Math.acos(clamp((0.05 - 0.15 * Math.cos(armPitch)) / 0.136, -1, 1));
+      pose(B.armR, -armPitch, 0, 0, w);
+      pose(B.forearmR, armPitch - fore, 0, 0, w);
+      pose(B.handR, fore - Math.PI / 2, 0, 0, w);
+      pose(B.head, 0.18, 0, 0, w);
+    }
     const r = ov.reach;
     if (r > 0.001) {
       pose(B.spine, 0.5, 0, 0, r);
@@ -575,6 +586,10 @@ export function createWalker({ gravity, look = null, groundTint = 0x5a5854, gait
     get airborne() { return !onGround || jumpPrep >= 0; },
     get jumpHeight() { return jumpTop; },
     overlay: ovT,
+    setConsoleReach(distance) {
+      ovT.console = distance == null ? 0 : 1;
+      if (distance != null) armPitch = clamp(0.52 + (distance - 0.7) * 3.8, 0.48, 1.25);
+    },
     setClimbPhase(p) { climbPhase = p; },
     setDrillShake(s) { drillShake = s; },
     move,

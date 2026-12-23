@@ -22,7 +22,7 @@ import { START_TILE, PICKUPS } from './layout.js';
 import { questionsFor } from './questions.js';
 
 const DEFAULT_MESSAGES = {
-  4: 'Solve any 3 medium quests or the hard problem. Then the golden bridge lock at the moat opens. The bridge puzzle builds 5 planks.',
+  4: 'Solve any 3 medium quests or the hard problem. Then the golden bridge lock at the moat opens. Solve the bridge puzzle to cross.',
   1: 'Solve 3 puzzles to open the bridge. Then the gold lock at the moat opens.',
 };
 
@@ -358,7 +358,7 @@ export function createCityRules({ level, storage } = {}) {
       for (const m of mediums) if (!state.solved[m]) next.push(MEDIUM_OPTION_TEXT[lvl][m]);
       if (!state.solved.key) next.push('Blueprint Lock outside the moat');
     }
-    if (bridgeUnlocked() && !state.solved.bridge) next.push(L('Follow the main road east to the moat. Solve Bridge Builder for 5 planks.', 'Follow the road east to the bridge puzzle.'));
+    if (bridgeUnlocked() && !state.solved.bridge) next.push(L('Follow the road east to the moat. Fill the gaps between posts.', 'Follow the road east to the bridge puzzle.'));
     if (state.solved.bridge && !state.builtFinal) next.push(L('Gather supplies. Cross the bridge east to build the Engineering Workshop.', 'Gather supplies. Cross the bridge to build the Workshop.'));
     const lines = next.slice(0, 3);
     return lines.length ? lines : [L('Go back to the chapters to continue.', 'Go back to the chapters.')];
@@ -382,14 +382,14 @@ export function createCityRules({ level, storage } = {}) {
     welcome: (name) => (name ? `Welcome, ${name}! ${L('Start with the city engineering quests.', 'Start with the city quests.')}` : `Welcome! ${L('Start with the city engineering quests.', 'Start with the city quests.')}`),
     nothingNear: L('Move closer to a crate, block, blueprint, quest station, or the workshop foundation.', 'Walk closer to something to use it.'),
     blocked: 'Blocked. Try a road, bridge, or open area.',
-    moat: L('The corner moat blocks the workshop island. Solve the Bridge Builder puzzle to build 5 planks.', 'The water is in the way. Solve the bridge puzzle to build a bridge.'),
+    moat: L('The corner moat blocks the workshop island. Solve the Bridge Builder puzzle to cross the moat.', 'The water is in the way. Solve the bridge puzzle to build a bridge.'),
     wrongAnswer: 'Not quite. Try again.',
     bridgeHint: () => (bridgeUnlocked()
-      ? L('The bridge station is unlocked at the moat entrance. Solve it to place 5 planks.', 'The bridge puzzle is open at the water. Solve it to build the bridge.')
+      ? L('The bridge station is unlocked at the moat entrance. Fill the gaps between the posts.', 'The bridge puzzle is open at the water. Solve it to build the bridge.')
       : (lvl === 1
         ? 'The gold lock is by the water. Solve 3 puzzles to open it.'
         : 'The single golden lock is at the 3-block-wide moat entrance. Solve the hard Olympiad problem or any 3 medium Olympiad quests first.')),
-    workshopHint: L('The Engineering Workshop foundation is inside the corner moat. Unlock the bridge route, build 5 planks, collect resources, then build it.', 'The Workshop goes on the island. Build the bridge first.'),
+    workshopHint: L('The Engineering Workshop foundation is inside the corner moat. Unlock the bridge route, build the bridge, collect resources, then build it.', 'The Workshop goes on the island. Build the bridge first.'),
   };
 
   return {

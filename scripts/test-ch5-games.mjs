@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import { createRun, stepRun, botInput, result, skipRun, LEVELS, waterFor, BIG_R, BIG_ROCK, MAX_KICK, SHIP_R } from '../src/space/ch5/ringRunLogic.js';
 import { DESIGN_STEPS } from '../src/space/ch5/designBoard.js';
-import { CHECKS, ROCKS, failures } from '../src/space/ch5/rockHunt.js';
+import { CHECKS, ROCKS, failures, rockAt, scanHint } from '../src/space/ch5/rockHunt.js';
 import { STATIONS } from '../src/space/ch5/workshop.js';
 import { POOL_LEVELS, createPool, shoot, stepPool, runShot, bestShot, momentum } from '../src/space/ch5/poolLogic.js';
 import { createFx, BOLT_GAIN, PART_COLOURS } from '../src/space/ch5/ringRun.js';
@@ -25,6 +25,19 @@ import * as THREE from 'three';
 
 let passed = 0;
 const ok = (name, fn) => { fn(); passed += 1; console.log(`  ok  ${name}`); };
+
+ok('Rock Hunt selects each drawn centre and ignores empty margins', () => {
+  for (const factor of [1, 1.25, 2]) {
+    for (const [i, id] of ['A', 'B', 'C', 'D'].entries()) {
+      assert.equal(rockAt((300 + 200 * i) * factor, 200 * factor, 1200 * factor, 450 * factor), id);
+      assert.equal(rockAt((50 + 100 * i) * factor, 300 * factor, 400 * factor, 625 * factor), id);
+    }
+  }
+  assert.equal(rockAt(120, 200, 1200, 450), null);
+  assert.equal(rockAt(1090, 200, 1200, 450), null);
+  assert.equal(rockAt(200, 50, 400, 625), null);
+  assert.equal(rockAt(0, 0, 0, 0), null);
+});
 
 const play = (level, player, seed = 7) => {
   const run = createRun(level, seed);
@@ -252,6 +265,20 @@ ok('the shot shaders compile before the first shot, for the run\'s lights and no
   assert.equal(meshes.length, 2, 'only the shot and part meshes are compiled');
   fx.warm(undefined, camera); // no renderer (tests, lab): nothing to compile
 });
+ok('reduced motion suppresses debris but preserves bolts', () => {
+  const scene = new THREE.Scene();
+  const fx = createFx(scene, true);
+  fx.burst(0, 0, -20, 16, PART_COLOURS.ice);
+  assert.equal(fx.alive(), 0);
+  fx.setBolts([{ x: 0, y: 0, z: -3 }]);
+  // The pool stays allocated. A visible bolt has unit scale at the shot position.
+  const matrix = new THREE.Matrix4();
+  assert.ok(scene.getObjectsByProperty('isInstancedMesh', true).some(mesh => {
+    mesh.getMatrixAt(0, matrix);
+    return matrix.elements[14] === -3 && matrix.elements[0] === 1;
+  }));
+  fx.dispose();
+});
 ok('a part lives its life and then is gone; a burst only takes free parts', () => {
   const scene = new THREE.Scene();
   const fx = createFx(scene);
@@ -338,6 +365,17 @@ ok('design: the fuel sum is the planner\'s (1,000 t of ship at 1 t per 100 t = 1
   const dv = 300 * Math.log((1000 + 10) / 1000);
   assert.equal(Math.round(dv), 3);
 });
+ok('Rock Hunt shows each measured value and gives a hint for every failed check at both levels', () => {
+  const d = ROCKS.find((r) => r.id === 'D');
+  assert.deepEqual(CHECKS.map((c) => c.value(d)), ['120 m', '2%', '25%', 'Solid', '2 hours']);
+  assert.equal(scanHint(d, true), 'Look for more ice and a slower spin.');
+  for (const r of ROCKS) for (const simple of [true, false]) {
+    const hint = scanHint(r, simple);
+    assert.equal(hint === '', r.id === 'B');
+    for (const c of CHECKS) assert.equal(hint.includes(c.no[simple ? 1 : 0]), !c.pass(r));
+  }
+});
+
 ok('rock hunt: only Rock B passes; every wrong rock fails at least one check', () => {
   for (const c of CHECKS) assert.ok(c.no?.length === 2 && c.text.length === 2, c.id);
   const pass = ROCKS.filter((r) => !failures(r).length);

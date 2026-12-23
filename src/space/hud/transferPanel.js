@@ -87,7 +87,8 @@ export function createTransferPanel(root) {
 
   // PUSH
   const push = el('div', 'sp-xfer__cell sp-xfer__push');
-  push.appendChild(el('div', 'sp-xfer__label', t('Push (hold Space)', 'Push (Space)')));
+  const pushLabel = el('div', 'sp-xfer__label', t('Push (hold Space)', 'Push (Space)'));
+  push.appendChild(pushLabel);
   const bar = el('div', 'sp-xfer__bar');
   const fill = el('div', 'sp-xfer__fill');
   const over = el('div', 'sp-xfer__overfill');
@@ -127,7 +128,10 @@ export function createTransferPanel(root) {
   let lastKey = '';
   let shownPhase = '';
 
-  function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+  function setText(node, text) {
+    if (root.classList.contains('is-touch')) text = text.replaceAll('Space', '▲').replace('(S stops it early.)', '(▼ stops it early.)');
+    if (node.textContent !== text) node.textContent = text;
+  }
 
   /** @param {TransferHelp|null} h */
   function update(h) {
@@ -208,7 +212,7 @@ export function createTransferPanel(root) {
     const left = Math.max(0, need - done) / acc;
     if (ph === 'wait' || ph === 'point') {
       setText(pushBig, h.auto ? t('Tap Space once', 'Tap Space once') : t(`Hold Space ≈ ${Math.max(0.1, need / acc).toFixed(1)} s`, `Hold Space ${Math.max(0.1, need / acc).toFixed(1)} s`));
-      setText(pushSub, t(`speed change ${need.toFixed(1)} u/s`, 'fill the bar'));
+      setText(pushSub, t('Fill the bar to 100%', 'Fill the bar'));
     } else if (ph === 'burn') {
       setText(pushBig, `${Math.min(100, Math.round(f * 100))}%`);
       setText(pushSub, h.autoStop
@@ -254,12 +258,16 @@ export function createTransferPanel(root) {
     // (play-test: the panel said "tap Space once" while the autopilot flew).
     if (h.pilot) {
       line = ph === 'burn' ? t('Autopilot: firing the engine now.', 'Autopilot: engine on!')
-        : ph === 'wait' || ph === 'point' ? t(`Autopilot: it will turn and fire the engine at NOW.`, 'Autopilot: it fires the engine at NOW.')
+        : ph === 'wait' || ph === 'point' ? t('Autopilot will turn and fire when the countdown ends.', 'Autopilot will turn and fire.')
           : ph === 'search' ? t(`Autopilot: looking for a path to ${h.targetName}.`, 'Autopilot: finding the way.')
             : ph === 'fix' ? t('Autopilot: fixing the orbit.', 'Autopilot: fixing the path.')
               : t(`Autopilot: coasting to ${h.targetName}.`, `Autopilot: flying to ${h.targetName}.`);
       if (ph === 'wait' || ph === 'point' || ph === 'burn') setText(pushBig, t('Autopilot', 'Autopilot'));
+      setText(pushSub, '');
+      setText(pointKey, '');
+      if (ph === 'wait' || ph === 'point') setText(whenSub, '');
     }
+    setText(pushLabel, h.pilot ? 'Engine' : t('Push (hold Space)', 'Push (Space)'));
     setText(say, line);
     const key = ph;
     if (key !== lastKey) { lastKey = key; say.classList.remove('is-flash'); void say.offsetWidth; say.classList.add('is-flash'); }

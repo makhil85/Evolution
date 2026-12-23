@@ -64,7 +64,9 @@ export const SCALE = {
  * instead - roughly a fifth of a house, which is the proportion these asset
  * packs are drawn to.
  */
-export const AVATAR_HEIGHT = 1.15;
+export const AVATAR_HEIGHT = 1.15; // Preserve the original controller capsule.
+// Chapters 1–3 share the farmer's visible crown height (1.565 × 1.02).
+export const HERO_HEIGHT = 1.60;
 
 /**
  * One scale per asset pack, so the packs agree with each other and with her.

@@ -430,6 +430,15 @@ export function buildDeck(kit) {
   // The packing desk (station 'pack'): three kit computers in a row along its 2.2 m front (its front faces the spot, at
   // -x); the lamp on a short post at the desk's end, as the core's.
   for (const z of [32.5, 33.2, 33.9]) putPiece(b, 'props/Prop_Computer', 0, 0, z, -Math.PI / 2);
+  // A low control ledge on the player's side of the three cargo screens.
+  // Key tops sit at 0.88 m, below the explorer's shoulder.
+  b.box(0.28, 0.07, 2.12, mats.panel, -0.44, 0.805, 33.2);
+  for (const z of [32.5, 33.2, 33.9]) {
+    for (let row = 0; row < 2; row++) for (let key = 0; key < 4; key++) {
+      b.box(0.075, 0.04, 0.075, (row + key) % 3 === 0 ? mats.accentOrange : mats.accentBlue,
+        -0.50 + row * 0.12, 0.86, z + (key - 1.5) * 0.115);
+    }
+  }
   solids.push({ rect: [0, 33.2, 2.2, 0.85], rot: -Math.PI / 2 });
   b.cyl(0.04, 0.04, 0.19, mats.trim, 0, 0.955, 34.28);
   const packLamp = kit.lamp(); packLamp.position.set(0, 1.12, 34.28); group.add(packLamp);
@@ -485,7 +494,8 @@ export function buildDeck(kit) {
   };
   const crewSpots = {
     signal: { x: 2.0, z: 9.6, face: faceTo(2.0, 9.6, cx, 10.6) },
-    builder: { x: 1.9, z: 29.6, face: faceTo(1.9, 29.6, 4.0, 32.5) },
+    // Face the player at the cargo desk instead of the stack of crates.
+    builder: { x: 1.9, z: 29.6, face: faceTo(1.9, 29.6, stations.pack.x, stations.pack.z) },
     coolant: { x: -3.0, z: 7.7, face: faceTo(-3.0, 7.7, -2.2, 6.6) }, // Bolt, in the quest
   };
   const views = [

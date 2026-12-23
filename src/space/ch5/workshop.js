@@ -88,7 +88,7 @@ function drawStation(ctx, id, k, T, fireT) {
         g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#9fe8ff'); g.addColorStop(1, 'rgba(120,180,255,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(230 + dx, 180); ctx.lineTo(230 + dx - 260 * fl, 225); ctx.lineTo(230 + dx, 270); ctx.closePath(); ctx.fill();
         arrow(ctx, 160 + dx, 360, 60 + dx, 360, '#9fe8ff', 6); label(ctx, t('gas goes back', 'gas back'), 110 + dx, 390, { size: 15, color: '#9fe8ff', halo: 'rgba(0,0,0,0.6)' });
-        arrow(ctx, 600 + dx, 360, 700 + dx, 360, '#9fe8a8', 6); label(ctx, t('ship goes forward', 'ship forward'), 650 + dx, 390, { size: 15, color: '#9fe8a8', halo: 'rgba(0,0,0,0.6)' });
+        arrow(ctx, 500 + dx, 360, 600 + dx, 360, '#9fe8a8', 6); label(ctx, t('ship goes forward', 'ship forward'), 550 + dx, 390, { size: 18, color: '#9fe8a8', halo: 'rgba(0,0,0,0.6)' });
       }
       if (fireT > 7) label(ctx, t('It works!', 'It works!'), 400, 80, { size: 40, color: '#9fe8a8', halo: 'rgba(0,0,0,0.7)' });
     }
@@ -104,10 +104,12 @@ export function playWorkshop({ bus = null } = {}) {
   const title = el('h2', 'pl-title');
   const canvas = el('canvas', 'ls-canvas');
   const tip = el('p', 'ls-line');
+  tip.setAttribute('role', 'status');
   const actions = el('div', 'ls-actions');
   const dots = el('div', 'ls-dots');
   STATIONS.forEach(() => dots.appendChild(el('span', 'ls-dot')));
   const doBtn = el('button', 'ls-btn'); doBtn.type = 'button';
+  doBtn.style.touchAction = 'none';
   const nextBtn = el('button', 'ls-btn', 'Next'); nextBtn.type = 'button'; nextBtn.hidden = true;
   actions.append(dots, doBtn, nextBtn);
   card.append(eyebrow, title, canvas, tip, actions);
@@ -159,6 +161,15 @@ export function playWorkshop({ bus = null } = {}) {
     if (k >= 1) stationDone();
   }
   function stationDone() {
+    const outcome = {
+      mine: t('You collected 120 tonnes of ice for fuel and 40 tonnes of metal for the rings.', 'You found ice for fuel and metal for rings!'),
+      fuel: t('The sorter collected heavy hydrogen from the water. The fusion fuel is ready.', 'You made fuel from the ice!'),
+      parts: t('All four magnet rings are printed. Next, fit them to the drive.', 'All four rings are ready!'),
+      fit: t('All four rings are in place. The engine is ready for its test.', 'All four rings fit!'),
+      fire: t('The gas went backward and the ship moved forward. The engine works!', 'Gas goes back. The ship goes forward!'),
+    };
+    tip.textContent = outcome[STATIONS[ix].id];
+    dots.children[ix].className = 'ls-dot is-done';
     doBtn.hidden = true;
     nextBtn.textContent = ix === STATIONS.length - 1 ? t('Done!', 'Done!') : 'Next';
     nextBtn.hidden = false; nextBtn.classList.add('is-ready');
@@ -197,8 +208,18 @@ export function playWorkshop({ bus = null } = {}) {
     const sc = Math.min(W / STAGE_W, H / STAGE_H) * dpr;
     ctx.setTransform(sc, 0, 0, sc, (canvas.width - STAGE_W * sc) / 2, (canvas.height - STAGE_H * sc) / 2);
     drawStation(ctx, STATIONS[ix].id, k, T, fireT);
-    // progress bar
-    rect(ctx, 250, 425, 300, 10, 'rgba(255,255,255,0.15)', 5); rect(ctx, 250, 425, 300 * k, 10, '#9fe8a8', 5);
+    const s = STATIONS[ix];
+    const progress = s.id === 'fire' ? Math.min(1, fireT / 8) : k;
+    if (k < 1) {
+      let action = t(s.btn[0], s.btn[1]);
+      if (s.kind === 'hold' && k > 0) {
+        if (!keyboardHolding && !pointerHolding) action = t('Hold to resume', 'Hold again');
+        action += ` · ${Math.floor(k * 100)}%`;
+      } else if (s.count > 1) action += ` · ${Math.round(k * s.count)}/${s.count}`;
+      else if (fireT > 0) action = fireT < 3 ? t('Counting down', 'Get ready') : t('Test firing', 'Firing!');
+      if (doBtn.textContent !== action) doBtn.textContent = action;
+    }
+    rect(ctx, 250, 425, 300, 10, 'rgba(255,255,255,0.15)', 5); rect(ctx, 250, 425, 300 * progress, 10, '#9fe8a8', 5);
   }
 
   const api = {

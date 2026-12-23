@@ -50,9 +50,18 @@ export const OPTIONS = {
       { id: 'boy', label: 'Boy' },
     ],
   },
+  faceShape: {
+    label: 'Face shape',
+    section: 'Face',
+    values: [
+      { id: 'oval', label: 'Oval' },
+      { id: 'round', label: 'Round' },
+      { id: 'square', label: 'Square' },
+      { id: 'sharp', label: 'Sharp' },
+    ],
+  },
   skin: {
     label: 'Skin',
-    section: 'Face',
     swatches: true,
     values: [
       { id: 'light', label: 'Light', color: 0xffdcc4 },
@@ -74,6 +83,9 @@ export const OPTIONS = {
       { id: 'blue', label: 'Blue', color: 0x4677b8 },
       { id: 'grey', label: 'Grey', color: 0x6f7f8c },
       { id: 'dark', label: 'Dark', color: 0x2e1f16 },
+      { id: 'violet', label: 'Violet', color: 0x9561ee },
+      { id: 'aqua', label: 'Lagoon', color: 0x14bebe },
+      { id: 'amber', label: 'Amber', color: 0xef9834 },
     ],
   },
   freckles: {
@@ -95,6 +107,8 @@ export const OPTIONS = {
       { id: 'curls', label: 'Curls' },
       { id: 'bun', label: 'Top bun' },
       { id: 'short', label: 'Short' },
+      { id: 'comet', label: 'Comet spikes' },
+      { id: 'hime', label: 'Hime layers' },
     ],
   },
   hairColor: {
@@ -108,6 +122,10 @@ export const OPTIONS = {
       { id: 'ginger', label: 'Ginger', color: 0xc2633a },
       { id: 'blue', label: 'Blue', color: 0x3f6fd0 },
       { id: 'pink', label: 'Pink', color: 0xe07ab0 },
+      { id: 'indigo', label: 'Midnight', color: 0x343170 },
+      { id: 'pearl', label: 'Moon silver', color: 0xc1c9e6 },
+      { id: 'mint', label: 'Sea glass', color: 0x27abac },
+      { id: 'lilac', label: 'Wisteria', color: 0x9664dd },
     ],
   },
   hairAccessory: {
@@ -205,6 +223,10 @@ export const OPTIONS = {
       { id: 'gold', label: 'Gold', color: 0xd4a13a },
       { id: 'red', label: 'Red', color: 0xc8483f },
       { id: 'pink', label: 'Pink', color: 0xe07ab0 },
+      { id: 'indigo', label: 'Midnight', color: 0x343170 },
+      { id: 'pearl', label: 'Moon silver', color: 0xc1c9e6 },
+      { id: 'mint', label: 'Sea glass', color: 0x27abac },
+      { id: 'lilac', label: 'Wisteria', color: 0x9664dd },
       { id: 'teal', label: 'Teal', color: 0x2fa5a0 },
     ],
   },
@@ -230,7 +252,7 @@ export const OPTIONS = {
 
 /** Where a boy starts: short hair, no bow, a hoodie and trainers. */
 export const BOY_LOOK = {
-  hero: 'boy', hairStyle: 'short', hairColor: 'brown', hairAccessory: 'none',
+  hero: 'boy', hairStyle: 'comet', hairColor: 'indigo', hairAccessory: 'none', faceShape: 'square',
   outfit: 'hoodie', outfitColor: 'blue', trousers: 'navy', shoes: 'sneakers', accentColor: 'sky',
 };
 
@@ -241,7 +263,7 @@ export const BOY_LOOK = {
 export function defaultChoices(kind = HERO_KIND) {
   const out = {};
   for (const [key, group] of Object.entries(OPTIONS)) out[key] = group.values[0].id;
-  return kind === 'boy' ? { ...out, ...BOY_LOOK } : { ...out, outfit: 'jacket', outfitColor: 'ice', hairAccessory: 'stars', accentColor: 'sky' };
+  return kind === 'boy' ? { ...out, ...BOY_LOOK } : { ...out, hairStyle: 'hime', hairColor: 'indigo', eyeColor: 'violet', outfit: 'jacket', outfitColor: 'ice', hairAccessory: 'stars', accentColor: 'sky', faceShape: 'round' };
 }
 
 /** Look a choice's colour up, falling back to the group's first value. */
@@ -870,9 +892,25 @@ export function buildGirlGeometry(choices = {}) {
       add(new THREE.TorusGeometry(r, 0.006, 5, 16), cuffColor, x, sleeveEnd + 0.004, 0,
         { x: Math.PI / 2, scale: [1, 1, 1] }, LONG_SLEEVE ? 'forearm' + L : 'arm' + L);
     }
-    // Hands: a palm, the fingers together, and a thumb. Palms face her legs.
-    add(roundedBox(0.036, 0.093, 0.056, 0.017, 3), skin, x - side * 0.001, 0.646, 0.004, { z: side * 0.06 }, 'hand' + L);
-    add(new THREE.CapsuleGeometry(0.011, 0.025, 3, 8), skin, x - side * 0.007, 0.650, 0.024, { x: 0.45 }, 'hand' + L);
+    // A rounded palm blends into four softly curled fingers. Palms face inward;
+    // the fingers run across their depth, with the thumb opposed toward the body.
+    add(roundedBox(0.036, 0.062, 0.055, 0.015, 2), skin, x - side * 0.001, 0.663, 0.004, { z: side * 0.06 }, 'hand' + L);
+    const lengths = [0.019, 0.026, 0.029, 0.024];
+    for (let i = 0; i < 4; i++) {
+      const len = lengths[i];
+      const finger = new THREE.CapsuleGeometry(0.0075, len, 3, 8, 3);
+      const p = finger.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const t = 0.5 - p.getY(j) / (len + 0.015);
+        const taper = 1.10 - 0.26 * t;
+        p.setX(j, p.getX(j) * taper - side * (0.009 - i * 0.0015) * t * t);
+        p.setZ(j, p.getZ(j) * taper);
+      }
+      add(finger, skin, x, 0.638 - len * 0.35, -0.016 + i * 0.013,
+        { x: 0.06 + i * 0.008 }, 'hand' + L);
+    }
+    add(new THREE.CapsuleGeometry(0.009, 0.017, 2, 7), skin,
+      x - side * 0.018, 0.652, 0.025, { x: 0.48, z: -side * 0.55 }, 'hand' + L);
   }
 
   // --- garments with their own shape ------------------------------------------
@@ -1142,9 +1180,22 @@ export function buildGirlGeometry(choices = {}) {
       // Upper lid shadow, bright lower iris and a narrow limbal ring.
       const lit = shade(iris, 0.72 + 1.85 * smooth(0.5 + lower * 0.5));
       const glow = mix(lit, 0xffce8a, 0.38 * smooth(lower));
-      return mix(glow, shade(iris, 0.22), smooth((d - 0.78) / 0.18));
+      const crescent = smooth((lower - 0.25) / 0.35) * smooth((d - 0.35) / 0.2) * (1 - smooth((d - 0.76) / 0.14));
+      const glint = mix(shade(iris, 2.4), 0xfff6da, 0.19);
+      return mix(mix(glow, glint, crescent * 0.62), shade(iris, 0.22), smooth((d - 0.78) / 0.18));
     };
-    decal(ellipsePts(irisC[0], irisC[1], IR, IR, 22), irisColor, 0.0037, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
+    // Sample the coloured bands evenly around the pupil, which covers the centre.
+    asLayer(() => {
+      const ring = new THREE.RingGeometry(IR * 0.36, IR, 28, 5);
+      const p = ring.attributes.position;
+      for (let i = 0; i < p.count; ++i) {
+        const dx = p.getX(i), dy = p.getY(i);
+        const x = irisC[0] + dx, y = irisC[1] + dy;
+        const dome = 1 - (dx * dx + dy * dy) / (IR * IR);
+        p.setXYZ(i, x, headY + y, faceZ(x, y) + 0.0037 + 0.0014 * dome);
+      }
+      add(ring, irisColor, 0, 0, 0, null, 'head');
+    });
     decal(ellipsePts(irisC[0], irisC[1], 0.0087, 0.0102, 20), 0x170f23, 0.0044, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
     decal(ellipsePts(irisC[0] - 0.006, irisC[1] + 0.0075, 0.0036, 0.0036, 14), 0xffffff, 0.0055, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
     decal(ellipsePts(irisC[0] + 0.006, irisC[1] - 0.006, 0.0019, 0.0019, 10), 0xf2f2f2, 0.0055, { bulge: 0.0014, cx: irisC[0], cy: irisC[1], rx: IR });
@@ -1362,7 +1413,36 @@ export function buildGirlGeometry(choices = {}) {
   const tieBand = (at, r = 0.022, rotX = 0) => add(new THREE.TorusGeometry(r, 0.0065, 6, 14), accent, at.x, at.y, at.z, { x: rotX }, 'head');
 
   const style = c.hairStyle;
-  if (style === 'bob') {
+  if (style === 'comet' || style === 'hime') {
+    const long = style === 'hime';
+    scalp(0.09);
+    fall(long ? 28 : 20, headY - (long ? 0.225 : 0.107), {
+      spread: [0.92, TAU - 0.92], curl: long ? 1.09 : 0.88,
+    });
+    fringe(long ? 11 : 8, long ? 0.028 : 0.037, long ? 0.014 : 0.064);
+    // Layered cheek locks with an accent streak on either side.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const a = side * (0.89 + i * 0.22);
+        const tip = long ? -0.14 - i * 0.018 : -0.076 + i * 0.024;
+        const points = [headPoint(a * 0.48, 0.92, 1.08), headPoint(a, 0.59, 1.21),
+          headPoint(a, 0.12, 1.25),
+          new THREE.Vector3(side * (long ? 0.133 : 0.152), headY + tip * 0.64, 0.083 - i * 0.03),
+          new THREE.Vector3(side * (long ? 0.107 + i * 0.012 : 0.124 + i * 0.021), headY + tip, 0.087 - i * 0.039)];
+        const shape = { w0: 0.058, w1: long ? 0.039 : 0.029, th: 0.016, seg: 4, tipTaper: long ? 0.5 : 0.15 };
+        if (i === 1) add(strandGeo(points, shape), (x, y) => mix(hair, accent, Math.min(1, Math.max(0, (headY + 0.055 - y) * 9))), 0, 0, 0, null, 'head');
+        else lock(points, shape);
+      }
+    }
+    if (!long) {
+      for (let i = 0; i < 12; i++) {
+        const a = i * TAU / 12;
+        lock([headPoint(a + 0.76, 0.78, 1.07), headPoint(a + 0.38, 0.92, 1.18, 1.29),
+          headPoint(a, 0.74, 1.31, 1.28), headPoint(a - 0.35, 0.53 + 0.18 * Math.cos(i * 2), 1.53, 1.25)],
+        { w0: 0.07, w1: 0.04, th: 0.022, seg: 4, tipTaper: 0.12 });
+      }
+    }
+  } else if (style === 'bob') {
     scalp(0.095);
     fall(29, headY - 0.129, { curl: 0.85, spread: [0.91, TAU - 0.91] });
     for (const side of [-1, 1]) {
@@ -1373,6 +1453,23 @@ export function buildGirlGeometry(choices = {}) {
           new THREE.Vector3(side * (0.119 + i * 0.006), headY - 0.089, 0.07 - i * 0.023),
           new THREE.Vector3(side * (0.082 + i * 0.011), headY - 0.133 + i * 0.004, 0.083 - i * 0.023)],
         { w0: 0.058, w1: 0.034, th: 0.015, seg: 4, tipTaper: 0.32 });
+      }
+    }
+    // Low overlapping locks cover the crown, sweeping out from the side part.
+    // Fixed colours and angles leave the seeded appearance sequence untouched.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const t = (i - 3) / 3;
+        const z = 0.062 * t - 0.012;
+        const a = side * (1.78 - 1.12 * t);
+        const points = [
+          new THREE.Vector3(0.018 + 0.004 * t, HEAD_Y + 0.172 - 3.7 * z * z, z),
+          new THREE.Vector3(0.015 + side * 0.036, HEAD_Y + 0.174 - 4.0 * z * z - side * 0.004, z - 0.004),
+          headPoint(a, 0.83, 1.10, 1.34),
+          headPoint(a + side * 0.09, 0.54, 1.10, 1.29),
+        ];
+        add(strandGeo(points, { w0: 0.042, w1: 0.038, th: 0.012, sides: 6, seg: 3, tipTaper: 0.38 }),
+          shade(hair, i % 3 === 0 ? 1.02 : 0.97), 0, 0, 0, null, 'head');
       }
     }
     fringe(8, 0.03, 0.052);
@@ -1493,11 +1590,11 @@ export function buildGirlGeometry(choices = {}) {
     // Swept layers follow the crown, flaring only at their ends.
     for (let i = 0; i < 11; i++) {
       const a = i * TAU / 11;
-      const tip = headPoint(a - 0.50, 0.50 + 0.17 * Math.cos(i * 2), 1.36);
-      if (i === 3 || i === 9) tip.y += 0.022;
-      lock([headPoint(a + 0.7, 0.86, 1.04), headPoint(a + 0.32, 0.97, 1.11, 1.34),
-        headPoint(a, 0.8, 1.17, 1.32), headPoint(a - 0.19, 0.60, 1.18), tip],
-      { w0: 0.073, w1: 0.043, th: 0.026, seg: 4, tipTaper: 0.4 });
+      const tip = headPoint(a - 0.38, 0.54 + 0.12 * Math.cos(i * 2), 1.16);
+
+      lock([headPoint(a + 0.7, 0.86, 1.04), headPoint(a + 0.32, 0.97, 1.08, 1.30),
+        headPoint(a, 0.8, 1.14, 1.30), headPoint(a - 0.19, 0.60, 1.13), tip],
+      { w0: 0.073, w1: 0.030, th: 0.018, seg: 4, tipTaper: 0.55 });
     }
   }
 
@@ -1635,12 +1732,23 @@ export function buildGirlGeometry(choices = {}) {
   merged.setAttribute('skinWeight', new THREE.Float32BufferAttribute(jointW, 4));
 
   parts.forEach((p) => { if (p !== merged) p.dispose(); });
+  const jawCurve = ({
+    round: [[0.14, 0], [0.38, 0.009], [0.65, 0.016], [0.83, 0.018], [1, 0]],
+    square: [[0.14, 0], [0.42, 0.009], [0.73, 0.029], [0.82, 0.031], [1, 0]],
+    sharp: [[0.14, 0], [0.35, -0.005], [0.64, -0.015], [0.84, -0.008], [1, 0]],
+  })[c.faceShape] || [[0, 0], [1, 0]];
   // Resize the whole head together, including glasses, hair and
   // blended locks. Leave the feet, torso and joint pivots in place.
   for (let i = 0; i < mp.count; i++) {
     const y = mp.getY(i);
     const amount = smooth(Math.min(1, Math.max(0, (y - 1.13) / 0.12)));
-    mp.setXYZ(i, mp.getX(i) * (1 + (FACE_SCALE.x - 1) * amount),
+    // Shape the cheeks and jaw together with the outer hair. Keep the
+    // central mouth strip, eyelids, nose and neck in their original frame.
+    const x = mp.getX(i);
+    const jaw = (HEAD_Y - y) / (HEAD_R * HEAD_SY);
+    const edge = smooth(Math.max(0, Math.min(1, (Math.abs(x) - 0.033) / 0.034)));
+    const shift = jaw < 0.14 || jaw > 1 ? 0 : curveAt(jawCurve, jaw) * edge;
+    mp.setXYZ(i, (x + Math.sign(x) * shift) * (1 + (FACE_SCALE.x - 1) * amount),
       bodyY(y) + (y - 1.2) * (FACE_SCALE.y - 1) * amount, mp.getZ(i) * (1 + (FACE_SCALE.z - 1) * amount));
   }
   merged.userData.faceRanges = ranges;
@@ -1757,8 +1865,10 @@ function makeExpressions(geometry, scale, lift) {
   const pos = geometry.attributes.position;
   const blink = pos.clone();
   const joy = pos.clone();
+  const inspect = pos.clone();
   blink.name = 'blink';
   joy.name = 'joy';
+  inspect.name = 'inspect';
   for (const [part, first, end] of geometry.userData.faceRanges) {
     for (let i = first; i < end; i++) {
       const x = pos.getX(i) / (scale * FACE_SCALE.x);
@@ -1777,18 +1887,21 @@ function makeExpressions(geometry, scale, lift) {
           set(blink, x, line + (y + 0.010) * 0.035, -0.008);
         }
         set(joy, x, y + 0.003 - (y + 0.010) * 0.17);
+        set(inspect, x, -0.010 + (y + 0.010) * 1.12);
       } else if (part === 'brow') {
         set(joy, x, y + 0.006 - 0.003 * Math.abs(x) / 0.065);
+        if (x > 0) set(inspect, x, y + 0.006);
       } else {
         const corner = Math.min(1, Math.abs(x) / 0.024);
         set(joy, x * 1.22, -0.068 + (y + 0.068) * 1.32 + 0.006 * corner * corner);
+        set(inspect, x * 0.90, -0.068 + (y + 0.068) * 0.58);
       }
     }
   }
   geometry.morphTargetsRelative = false;
-  geometry.morphAttributes.position = [blink, joy];
+  geometry.morphAttributes.position = [blink, joy, inspect];
   const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  let clock = 0, next = 2.7, smile = 0;
+  let clock = 0, next = 2.7, smile = 0, curiosity = 0;
   return (weights, dt, pose) => {
     if (still || !(dt > 0)) return;
     clock += dt;
@@ -1797,7 +1910,9 @@ function makeExpressions(geometry, scale, lift) {
     if (phase >= 0.22) next = clock + 3.7 + Math.sin(clock * 1.6);
     const target = pose === 'cheer' || pose === 'dance' ? 1 : pose === 'wave' ? 0.68 : 0;
     smile += (target - smile) * (1 - Math.exp(-10 * dt));
+    curiosity += ((pose === 'inspect' ? 1 : 0) - curiosity) * (1 - Math.exp(-10 * dt));
     weights[0] = close;
-    weights[1] = smile * (1 - close);
+    weights[1] = smile * (1 - close) * (1 - curiosity);
+    weights[2] = curiosity * (1 - close);
   };
 }

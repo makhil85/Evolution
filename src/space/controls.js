@@ -34,6 +34,8 @@ export function createControls({ bus, element }) {
 
   /** The one-shot action a key fires when it goes down (not while held). */
   let tapped = false;
+  // A quick on-screen tap can begin and end between two rendered frames.
+  let useTap = false, jumpTap = false;
   function oneShot(k) {
     if (k === 'Space' || k === 'ArrowUp' || k === 'KeyW') tapped = true;
     if (k === 'Digit1' || k === 'Digit2' || k === 'Digit3' || k === 'Digit4') {
@@ -62,7 +64,7 @@ export function createControls({ bus, element }) {
 
   function onBlur() {
     // Alt-tab with W held would otherwise leave the engine on forever.
-    tapped = false;
+    tapped = useTap = jumpTap = false;
     down.clear();
     if (pointer !== null) endDrag(pointer);
     mouse.dx = mouse.dy = mouse.wheel = 0;
@@ -135,6 +137,9 @@ export function createControls({ bus, element }) {
       // Lead 2026-10-07: Space fires the engine (easier for a child than W;
       // W still works). It still steadies the spin and, on foot, jumps; Q
       // steadies without firing.
+      input.useTap = on && useTap;
+      input.jumpTap = on && jumpTap;
+      useTap = jumpTap = false;
       input.tapped = on && tapped;
       tapped = false;
       input.fire = on && down.has('Space');
@@ -163,6 +168,8 @@ export function createControls({ bus, element }) {
       if (on) {
         if (!enabled || modal || down.has(code)) return;
         down.add(code);
+        if (code === 'KeyE') useTap = true;
+        if (code === 'KeyQ') jumpTap = true;
         oneShot(code);
       } else {
         down.delete(code);

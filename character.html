@@ -11,6 +11,7 @@
     <main id="app">
       <section id="stage" aria-label="Preview">
         <div id="canvas-host"></div>
+        <div id="preview-tools"><button type="button" id="zoom">Face view</button><span>Drag to turn</span></div>
         <div id="stage-controls">
           <div id="anim" class="opts" role="group" aria-label="Animation"></div>
           <button type="button" id="spin" class="ghost" aria-pressed="true">Pause spin</button>
@@ -25,25 +26,28 @@
 
       <aside id="panel">
         <header>
-          <p class="eyebrow">Evolution</p>
+          <p class="eyebrow">✦ Evolution &nbsp; / &nbsp; Character studio</p>
           <h1 id="builder-title">Build your scientist</h1>
           <p class="lede" id="builder-lede">
-            Pick a girl or a boy, then how they look. This is who you play
-            as in every chapter, and the choices are saved as you make them.
+            Pick a look and make it yours. Changes save automatically.
           </p>
         </header>
 
-        <div id="choices"></div>
+        <nav id="categories" aria-label="Customize"><button>Looks</button><button>Face</button><button>Hair</button><button>Clothes</button><button>Extras</button></nav>
+        <div id="wardrobe">
+          <div id="choices"></div>
+          <div id="portraits" aria-label="Starter looks"></div>
+          <div id="mix"><button type="button" id="random" class="ghost">Surprise me</button><button type="button" id="reset" class="ghost">Reset</button></div>
+        </div>
 
         <footer>
-          <button type="button" id="to-chapters" class="primary" hidden>Done &mdash; go to the chapters</button>
+          <button type="button" id="to-chapters" class="primary" hidden>Continue to chapters &nbsp; →</button>
           <button type="button" id="save" class="primary">Save girl_scientist.glb</button>
           <div class="row">
             <button type="button" id="save-json" class="ghost">Save choices</button>
             <label for="load-json" class="ghost as-button">Load choices</label>
             <input type="file" id="load-json" accept="application/json,.json" hidden />
-            <button type="button" id="random" class="ghost">Surprise me</button>
-            <button type="button" id="reset" class="ghost">Reset</button>
+
           </div>
           <p id="status" role="status" aria-live="polite" class="muted"></p>
           <p class="muted small">

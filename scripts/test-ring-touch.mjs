@@ -25,6 +25,7 @@ globalThis.addEventListener = window.addEventListener.bind(window);
 globalThis.removeEventListener = window.removeEventListener.bind(window);
 const listeners = [];
 const bus = {
+  emit(type) { assert.equal(type, 'interact'); },
   on(type, fn) { if (type === 'ui-modal') listeners.push(fn); },
   modal(open) { for (const fn of listeners) fn(open); },
 };
@@ -103,5 +104,60 @@ pointer(action,'pointerup',21);
 assert.equal(controls.sample().steady,true,'second finger still holds FIRE');
 pointer(action,'pointerup',22);
 assert.equal(controls.sample().steady,false);
+pad.update({ ...ring, ringRun: false, onFoot: true, closeFollow: true });
+pointer(right,'pointerdown',31);
+assert.equal(controls.isDown('ArrowRight'), true, 'close camera touch turns');
+assert.equal(controls.isDown('KeyD'), false, 'no keyboard strafe');
+pad.update({ ...ring, ringRun: false, onFoot: true });
+assert.equal(controls.sample().turn, 0, 'camera switch releases the old held key');
+pointer(right,'pointerdown',32);
+assert.equal(controls.isDown('KeyD'), true, 'ordinary walks retain sidestepping');
+pointer(right,'pointerup',32);
+// The original arrow owns capture even after a slide. FIRE is independent.
+const up = find('is-up');
+let underThumb = up;
+document.elementFromPoint = () => ({ closest: () => underThumb });
+pad.update(ring);
+pointer(right,'pointerdown',41);
+pointer(action,'pointerdown',42);
+pointer(right,'pointermove',41);
+assert.equal(controls.sample().turn,0);
+assert.equal(controls.sample().thrust,1);
+assert.equal(controls.sample().steady,true);
+underThumb = action;
+pointer(right,'pointermove',41);
+assert.equal(controls.sample().thrust,1, 'sliding across FIRE cannot steal steering');
+pointer(right,'pointercancel',41);
+assert.equal(controls.sample().thrust,0);
+assert.equal(controls.sample().steady,true);
+pointer(action,'pointerup',42);
+pad.update({onFoot:true,closeFollow:true});
+underThumb = up;
+pointer(right,'pointerdown',43);
+pointer(right,'pointermove',43);
+assert.equal(controls.isDown('ArrowRight'),false);
+assert.equal(controls.isDown('KeyW'),true);
+bus.modal(true);
+assert.equal(controls.isDown('KeyW'),false);
+assert.equal(right.hasPointerCapture(43),false);
+bus.modal(false);
+pad.update({onFoot:false});
+pointer(right,'pointerdown',44);
+pointer(right,'pointermove',44);
+assert.equal(controls.sample().turn,1,'ordinary flight never slides a turn into a burn');
+assert.equal(controls.sample().thrust,0);
+pointer(right,'pointerup',44);
+const use = find('is-use');
+pad.update({ onFoot:true });
+for (const [button,field] of [[use,'useTap'],[action,'jumpTap']]) {
+  pointer(button,'pointerdown',50);
+  pointer(button,'pointerup',50);
+  assert.equal(controls.sample()[field],true,field+' lasts until sampled');
+  assert.equal(controls.sample()[field],false,field+' only fires once');
+  pointer(button,'pointerdown',51);
+  bus.modal(true);
+  bus.modal(false);
+  assert.equal(controls.sample()[field],false,field+' cleared on interruption');
+}
 controls.dispose();
 console.log('Ring Run touch label, direction and cancellation checks passed');

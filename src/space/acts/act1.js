@@ -85,7 +85,7 @@ export function act1Steps(game) {
     {
       id: 'a1_arrive', act: 1,
       title: 'Above the sky',
-      objective: t('Tap Space to fire. Turn with the arrows!', 'Tap Space. Turn with the arrows!'),
+      objective: t('Tap Space, then turn around with the arrows!', 'Tap Space, then turn around with the arrows!'),
       async enter() {
         shipView.setWingsFolded(false, true);
         await hud.showDialogue([

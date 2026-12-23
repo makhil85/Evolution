@@ -16,6 +16,7 @@
 // Test hook: scene.debug = { walker, stations, done, deck, place(x, z),
 // goTo(id), pressE(), takeLift(deckId) }.
 import * as THREE from 'three';
+import { prefersReducedMotion } from '../../../play/ui.js';
 import { createWalker } from '../../surface/walker.js';
 import { createOverlay } from '../../surface/overlay.js';
 import { t } from '../../level.js';
@@ -26,7 +27,7 @@ import { createKit } from './kit.js';
 import { createWalkMap } from './walkmap.js';
 import { DECKS, DECK_MODELS, deckOf, START_DECK } from './decks.js';
 import { loadModels } from './models.js';
-import { createNavArrow } from '../../../play/navArrow.js';
+import { cargoWaypoint, createNavArrow } from '../../../play/navArrow.js';
 
 const REACH = 1.6;     // how close to a station's spot to press E
 const LIFT = { x0: -1.2, x1: 1.2, z0: -2.4, z1: 0 };
@@ -53,8 +54,7 @@ const FOLLOW_HI = 1.2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const inLift = (x, z) => x > LIFT.x0 && x < LIFT.x1 && z > LIFT.z0 && z < LIFT.z1 - 0.2;
-// The camera button (toggleView) keeps its choice for the session: 'behind' (her follow view, the default, as in
-// Chapters 1-2) or 'over' (a higher, steeper look down on her, the same follow).
+// The normal chase, overhead and close locked follow share a session choice.
 let viewMode = 'behind';
 
 // The cut-away: every deck material discards the fragments inside a tube from the camera to her upper body (a wall, a
@@ -162,7 +162,9 @@ export function preloadInterior({ style } = {}) {
  */
 export function createInteriorScene(game, { spots = STATIONS, order = spots.map((s) => s.id), done: doneAlready = [], onStation, startDeck = START_DECK, models = null, gait = 'earth' }) {
   const renderer = game.renderer;
+  const reduced = prefersReducedMotion();
   const hud = game.hud || null;
+  const touch = () => !!hud?.root?.classList?.contains?.('is-touch');
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0a0c12);
   scene.fog = new THREE.Fog(0x0a0c12, 30, 70);
@@ -239,7 +241,19 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
   const terrain = { heightAt: () => 0 };
 
   let deck = null;
+  let routeTimer, routeMessage;
+  function clearRoute() {
+    clearTimeout(routeTimer);
+    if (routeMessage) hud?.dismissToast?.(routeMessage);
+    routeMessage = null;
+  }
+  function showRoute(n, ms) {
+    clearRoute();
+    routeMessage = nextText(n);
+    hud?.toast?.(routeMessage, { kind: 'info', ms, navigationHint: touch() });
+  }
   function showDeck(id, at = null) {
+    clearRoute();
     if (deck) scene.remove(deck.group);
     deck = decks[id];
     scene.add(deck.group);
@@ -280,14 +294,14 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
 
   async function use(st) {
     if (busy || st.done) return;
+    clearRoute();
     busy = true;
     overlay.hidePrompt();
-    crew.wave(st.lead);
     try { await onStation(st.id); st.done = true; } finally { busy = false; }
     paintStations();
     const n = nextStation();
     if (!n) finishSoon = 1.2;
-    else hud?.toast?.(nextText(n), { kind: 'info', ms: 3600 });
+    else if (!disposed) showRoute(n, 3600);
   }
   const nextText = (n) => {
     const where = n.deck === deck.spec.id ? '' : t(` Take the lift to Deck ${decks[n.deck].spec.n}.`, ` Take the lift to Deck ${decks[n.deck].spec.n}.`);
@@ -347,12 +361,38 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     if (k >= 1) {
       lift = null; setFade(0);
       const n = nextStation();
-      if (n && n.deck === deck.spec.id) hud?.toast?.(nextText(n), { kind: 'info', ms: 3200 });
+      if (n && n.deck === deck.spec.id) showRoute(n, 3200);
     }
   }
 
   // forward: she walks forward on her own keys (no strafe, no step back), so the view may turn to her heading.
+  const probe = { x: 0, z: 0, y: 0, r: 0.19, m: 0.15 };
+  function closeCamera(dt) {
+    const p = walker.pos;
+    cam.yaw = walker.heading;
+    const sx = Math.sin(cam.yaw), sz = Math.cos(cam.yaw);
+    // Check the whole path, not just its end. Pull in immediately at a
+    // barrier, then ease out. Near a wall the view looks over her head.
+    probe.y = p.y + 1.54;
+    let clear = 0;
+    for (let i = 1; i <= 20; i++) {
+      const d = i * 0.08;
+      probe.x = p.x - sx * d;
+      probe.z = p.z - sz * d;
+      if (!deck.map.clearAt(probe)) break;
+      if (deck.lift.door.open < 0.85 && Math.abs(probe.x) < 1.25 &&
+          Math.abs(probe.z - 0.05) < 0.24) break;
+      clear = d;
+    }
+    rig.dist = rig.live ? Math.min(clear, rig.dist + (clear - rig.dist) * (1 - Math.exp(-6 * dt))) : clear;
+    rig.live = true;
+    rig.fx = p.x; rig.fy = p.y; rig.fz = p.z; rig.cy = probe.y;
+    camera.position.set(p.x - sx * rig.dist, probe.y, p.z - sz * rig.dist);
+    camera.lookAt(p.x + sx, probe.y - (1 + rig.dist) * 0.18, p.z + sz);
+  }
   function updateCamera(dt, mouse, forward) {
+    CUT.r.value = viewMode === 'close' ? 0 : CUT_R;
+    if (viewMode === 'close') return closeCamera(dt);
     if (mouse) cam.yaw -= (mouse.dx || 0) * 0.0055; // a drag turns the view; it swings back to her heading as she walks
     // Her feet and heading. The camera follows the rig's point, not her feet, so a bump does not jerk it.
     _her.x = walker.pos.x; _her.y = walker.pos.y; _her.z = walker.pos.z; _her.heading = walker.heading;
@@ -371,38 +411,77 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
   }
 
   const collide = (p, v) => deck.map.collide(p, v);
+  // Wave before the activity covers the crew. Only rearm after leaving
+  // the station area, so small steps at the edge cannot restart the wave.
+  let greeted = null;
+  function greet(st, x, z, modal) {
+    if (greeted && (greeted.done || greeted.deck !== deck.spec.id ||
+        Math.hypot(x - greeted.x, z - greeted.z) > 4.5)) greeted = null;
+    if (modal || !st || st === greeted || st.deck !== deck.spec.id ||
+        Math.hypot(x - st.x, z - st.z) > 3.1) return;
+    const member = crew[st.lead]?.root;
+    if (member?.parent !== deck.group) return;
+    _v.set(member.position.x, 1, member.position.z).applyMatrix4(deck.group.matrixWorld).project(camera);
+    if (Math.abs(_v.x) > 0.94 || Math.abs(_v.y) > 0.94 || _v.z < -1 || _v.z > 1) return;
+    greeted = st;
+    crew.wave(st.lead);
+  }
   function tick(dt, input, mouse, modalOpen = false) {
     if (disposed) return;
     dt = Math.min(dt, 0.1);
     clock += dt;
     const modal = !!modalOpen || busy || !!lift;
     const eDown = !modal && isDown('KeyE');
-    const pressedE = eDown && !prevE; prevE = eDown;
+    const pressedE = !modal && (input?.useTap || (eDown && !prevE)); prevE = eDown;
     const inp = input || { thrust: 0, turn: 0 };
+    const locked = viewMode === 'close';
+    let facing = walker.heading;
     let speed;
     if (!modal) {
+      // Keep facing independent of velocity. Backing up or strafing must
+      // never feed a new heading back into the next frame's movement.
+      let side = inp.turn || 0;
+      if (locked) {
+        const strafe = Number(isDown('KeyD')) - Number(isDown('KeyA'));
+        const turn = strafe ? Number(isDown('ArrowRight')) - Number(isDown('ArrowLeft')) : side;
+        facing -= turn * 2.25 * dt + (mouse?.dx || 0) * 0.0055;
+        cam.yaw = facing;
+        side = strafe;
+      }
       const f = _f; const rt = _rt; // her walk's axes (camera-relative), no allocation a frame
       f.x = Math.sin(cam.yaw); f.z = Math.cos(cam.yaw); rt.x = -f.z; rt.z = f.x;
-      _move.set(f.x * (inp.thrust || 0) + rt.x * (inp.turn || 0), f.z * (inp.thrust || 0) + rt.z * (inp.turn || 0));
+      _move.set(f.x * (inp.thrust || 0) + rt.x * side, f.z * (inp.thrust || 0) + rt.z * side);
       if (_move.lengthSq() > 1) _move.normalize();
       const run = !!inp.precision || isDown('ShiftLeft') || isDown('ShiftRight');
-      speed = walker.move(dt, { dir: _move, run, jump: !!inp.steady && !prevJump, terrain, collide });
+      speed = walker.move(dt, { dir: _move, run, jump: !!inp.jumpTap || (!!inp.steady && !prevJump), terrain, collide });
       prevJump = !!inp.steady;
     } else {
       _move.set(0, 0);
       speed = walker.move(dt, { dir: _move, run: false, jump: false, terrain, collide });
     }
-    walker.events.splice(0);
+    if (!modal && walker.events.some(event => event.type === 'step')) {
+      game.bus?.emit?.('game-sound', 'deck-step');
+    }
+    walker.events.length = 0;
+    if (locked) walker.heading = facing;
     walker.sync();
+    // The packing console faces -X. The E prompt has a much wider radius
+    // than the physical keyboard, so don't reach from across the aisle.
+    const desk = deck.spec.id === 'engineering' && deck.stations.pack;
+    const atKeys = desk && !walker.airborne && speed < 0.12 &&
+      Math.sin(walker.heading) > 0.98 && walker.pos.x >= -0.89 && walker.pos.x <= -0.66 &&
+      Math.abs(walker.pos.z + 0.155 - desk.z) < 1.0;
+    walker.setConsoleReach(atKeys ? -walker.pos.x : null);
     walker.animate(dt, speed);
     crew.update(dt);
     const hx = walker.pos.x; const hz = walker.pos.z;
     deck.update?.(dt, clock, { herX: hx, herZ: hz });
     deck.lift.door.update(dt, hx, hz, lift ? 0 : null);
-    beaconMat.opacity = 0.55 + 0.3 * Math.sin(clock * 3);
-    beaconRing.scale.setScalar(1 + 0.08 * Math.sin(clock * 3));
-    beaconArrow.position.y = 2.5 + 0.12 * Math.sin(clock * 2.2);
-    beaconArrow.rotation.y = clock * 1.5;
+    const pulse = reduced ? 0 : Math.sin(clock * 3);
+    beaconMat.opacity = reduced ? 0.8 : 0.55 + 0.3 * pulse;
+    beaconRing.scale.setScalar(1 + 0.08 * pulse);
+    beaconArrow.position.y = reduced ? 2.5 : 2.5 + 0.12 * Math.sin(clock * 2.2);
+    beaconArrow.rotation.y = reduced ? 0 : clock * 1.5;
     // The beacon on the lift: hidden while she is by the lift door (in it, or just out of it).
     const nx = nextStation();
     beacon.visible = !!nx && !(nx.deck !== deck.spec.id && hz < 1.0 && Math.abs(hx) < 1.6);
@@ -410,13 +489,17 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     // The view turns to her heading only while she walks forward on her own keys (updateCamera).
     updateCamera(dt, modal && !lift ? null : mouse, !modal && (inp.thrust || 0) > 0 && (inp.turn || 0) === 0);
     // The direction arrow: to the next station on this deck, else to the lift (the next station is on another deck).
-    if (nx) {
+    let near = null;
+    for (const st of stations) if (st.deck === deck.spec.id && !st.done && Math.hypot(hx - st.x, hz - st.z) < REACH) near = st;
+    greet(near || nx, hx, hz, modal);
+    if (nx && !modal && !near && !inLift(hx, hz)) {
       const here = nx.deck === deck.spec.id;
       navTarget.x = here ? nx.x : 0; navTarget.z = here ? nx.z : -1.2;
       navTarget.label = here ? t(nx.title[0], nx.title[1]) : t(`Take the lift to Deck ${decks[nx.deck].spec.n}`, `Lift to Deck ${decks[nx.deck].spec.n}`);
       nav.setTarget(navTarget);
     } else nav.setTarget(null);
-    nav.update(dt, walker.pos);
+    const cargo = nx?.deck === 'engineering' && deck.spec.id === nx.deck && nx.z > 24;
+    nav.update(dt, walker.pos, camera.position, cargo ? cargoWaypoint(hx, hz) : null);
 
     // In the lift: the deck panel. At a station: its prompt.
     const w = renderer.domElement.clientWidth || innerWidth; const h = renderer.domElement.clientHeight || innerHeight;
@@ -426,11 +509,12 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
       openLiftPanel();
       for (const spec of DECKS) if (isDown(`Digit${spec.n}`)) takeLift(spec.id);
     } else if (!here) closeLiftPanel();
-    let near = null;
-    for (const st of stations) if (st.deck === deck.spec.id && !st.done && Math.hypot(hx - st.x, hz - st.z) < REACH) near = st;
     if (near && !modal) {
       _v.set(near.x, near.y ?? 2.2, near.z).applyMatrix4(deck.group.matrixWorld).project(camera);
-      overlay.showPrompt((_v.x * 0.5 + 0.5) * w, (-_v.y * 0.5 + 0.5) * h, `${t(near.title[0], near.title[1])} · ${CREW_INFO[near.lead].name}`);
+      // Close follow can put the overhead marker above or behind the lens.
+      const px = locked ? w / 2 : (_v.x * 0.5 + 0.5) * w;
+      const py = locked ? h * 0.30 : (-_v.y * 0.5 + 0.5) * h;
+      overlay.showPrompt(px, py, `${t(near.title[0], near.title[1])} · ${CREW_INFO[near.lead].name}`, { key: touch() ? 'Use' : 'E' });
       if (pressedE) use(near).catch((e) => console.error('[ship] station', e));
     } else overlay.hidePrompt();
     overlay.draw(dt);
@@ -469,13 +553,17 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     camera,
     debug,
     onFoot: true, // a walk: main.js puts warp back to x1 when she is back at the controls
-    /** The camera button (HUD, when she is on foot): 'behind' <-> 'over', kept for the session. Returns the new view. */
-    toggleView() { viewMode = viewMode === 'behind' ? 'over' : 'behind'; return viewMode; },
+    toggleView() {
+      viewMode = viewMode === 'behind' ? 'over' : viewMode === 'over' ? 'close' : 'behind';
+      rig.live = false;
+      return viewMode;
+    },
     get view() { return viewMode; },
+    get viewLabel() { return viewMode === 'close' ? 'Close follow' : viewMode === 'over' ? 'From above' : 'Behind'; },
     start() {
-      hud?.toast?.(t('On board! The lift joins the decks; press E at a station.', 'On board! Press E at a station.'), { kind: 'info', ms: 5200 });
+      hud?.toast?.(touch() ? t('Take the lift between decks. Tap Use at a station.', 'Tap Use at a station.') : t('On board! The lift joins the decks; press E at a station.', 'On board! Press E at a station.'), { kind: 'info', ms: 5200, navigationHint: touch() });
       const n = nextStation();
-      if (n) setTimeout(() => { if (!disposed) hud?.toast?.(nextText(n), { kind: 'info', ms: 4200 }); }, 5400);
+      if (n) routeTimer = setTimeout(() => { if (!disposed && !lift && !busy && nextStation() === n) showRoute(n, 4200); }, 5400);
       else finishSoon = 0.5;
       return finished;
     },
@@ -485,6 +573,7 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     },
     dispose() {
       disposed = true;
+      clearRoute();
       closeLiftPanel(); fade?.remove();
       overlay.canvas.remove();
       crew.dispose();

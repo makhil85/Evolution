@@ -62,7 +62,7 @@ export const TOWN_BUILDINGS = [
  * built, then they disappear. `level: 4` stations exist only at Level 4.
  */
 export const STATIONS = [
-  { quest: 'bridge', tx: 24, ty: 17, label: 'Locked Bridge Puzzle', short: 'Bridge', icon: '🌉' },
+  { quest: 'bridge', tx: 24, ty: 17, label: 'Bridge Puzzle', short: 'Bridge', icon: '🌉' },
   { quest: 'water', tx: 9, ty: 22, label: 'Water Pump Puzzle', short: 'Water', icon: '💧' },
   { quest: 'gear', tx: 12, ty: 15, label: 'Gear Machine Puzzle', short: 'Gear', icon: '⚙' },
   { quest: 'power', tx: 16, ty: 8, label: 'Power Circuit Puzzle', short: 'Power', icon: '⚡' },

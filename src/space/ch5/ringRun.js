@@ -5,7 +5,7 @@
 // Arrows or WASD steer (left/right, up/down), Space fires. Big rocks crack
 // and glow with each hit until they break (2 / 3 / 5 hits by level).
 import * as THREE from 'three';
-import { BODIES, TEXTURE_BASE } from '../contracts.js';
+import { prefersReducedMotion } from '../../play/ui.js';
 import { createRings } from '../rings.js';
 import { t as lvl } from '../level.js';
 import { skipButton } from '../../play/grownUp.js';
@@ -62,7 +62,7 @@ const _c = new THREE.Color();
 /**
  * @returns {{burst(x,y,z,n,hex), step(dt,speed), setBolts(list), alive(), dispose()}}
  */
-export function createFx(scene) {
+export function createFx(scene, reduced = false) {
   const boltGeo = new THREE.CylinderGeometry(0.12, 0.12, 2.6, 6).rotateX(Math.PI / 2);
   const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7ff3ff).multiplyScalar(BOLT_GAIN) });
   const bolts = new THREE.InstancedMesh(boltGeo, boltMat, BOLT_MAX);
@@ -82,6 +82,7 @@ export function createFx(scene) {
 
   return {
     burst(x, y, z, n, hex) {
+      if (reduced) return;
       _c.setHex(hex);
       let made = 0;
       for (let i = 0; i < PART_MAX && made < n; i++) {
@@ -196,13 +197,9 @@ function buildPanel(goal, onSkip) {
   };
 }
 
-/**
- * @param game main.js's game object
- * @param {{level?:'easy'|'medium'|'hard', seed?:number}} opts
- * @returns the mini-scene object game.runScene expects; start() resolves the score.
- */
-export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
-  const { shipView } = game;
+// Prepare the backdrop while the player reads the choices. Flight retains
+// ownership of both maps and the ship stays in flight until a level is picked.
+export function prepareRings(game) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x070e24);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 2e5);
@@ -214,16 +211,17 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   scene.add(sun);
 
   // Saturn off to the left, its rings a bright floor running to the horizon.
-  const loader = new THREE.TextureLoader();
-  const satMat = new THREE.MeshStandardMaterial({ color: 0xe8d6b0, roughness: 1 });
+  const { planet, rings: strip } = game.bodies.saturnMaps;
+  // The close-up shader reads raw strip values. Share the decoded image but
+  // keep flight's sRGB settings untouched.
+  const ringTex = strip.clone();
+  ringTex.colorSpace = THREE.NoColorSpace;
+  const satMat = new THREE.MeshStandardMaterial({ map: planet, roughness: 1 });
   const saturn = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 40), satMat);
   saturn.scale.y = 0.9;
   const center = new THREE.Vector3(-1.18 * R, -0.16 * R, -1.86 * R);
   saturn.position.copy(center);
   scene.add(saturn);
-  const planetTex = loader.load(TEXTURE_BASE + BODIES.saturn.tex.map, (tx) => { tx.colorSpace = THREE.SRGBColorSpace; satMat.map = tx; satMat.color.set(0xffffff); satMat.needsUpdate = true; });
-  const ringTex = loader.load(TEXTURE_BASE + BODIES.saturn.tex.ring);
-  ringTex.wrapS = THREE.ClampToEdgeWrapping;
   // Capped under the bloom threshold (1.25): see rings.js uPeak.
   const rings = createRings({ map: ringTex, planetRadius: R, peak: 1.1 });
   rings.mesh.rotation.x = -Math.PI / 2;
@@ -248,6 +246,24 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
     scene.add(stars);
   }
 
+  const iceMatSmall = new THREE.MeshStandardMaterial({ color: 0x39eaff, roughness: 0.55, metalness: 0, flatShading: true, emissive: 0x0087ce, emissiveIntensity: 0.7 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0xff7533, emissive: 0x6d2305, roughness: 0.95, flatShading: true });
+  // Big rocks: one material per crack count, glowing hotter with each hit.
+  const bigMats = Array.from({ length: 6 }, (_, k) => new THREE.MeshStandardMaterial({ color: 0xed5d1f, roughness: 0.95, flatShading: true, emissive: 0xff7a2a, emissiveIntensity: 0.08 + k * 0.28 }));
+  const edge = new THREE.MeshBasicMaterial({ color: 0x071124, side: THREE.BackSide });
+  // The first wave uses flat shading and an outline. Submit these variants
+  // too, without generating any rocks or advancing the countdown.
+  const sample = new THREE.Mesh(new THREE.BufferGeometry(), [iceMatSmall, edge]);
+  game.renderer.compile(sample, camera, scene);
+  sample.geometry.dispose();
+  game.renderer.compile(scene, camera);
+  game.renderer.compile(game.shipView.group, camera, scene);
+  return { scene, camera, saturn, rings, stars, ringTex, iceMatSmall, edge, rockMat, bigMats };
+}
+
+export function buildRingRun(game, { level = 'easy', seed = 7 } = {}, stage = prepareRings(game)) {
+  const { shipView } = game;
+  const { scene, camera, saturn, rings, stars, ringTex, iceMatSmall, edge, rockMat, bigMats } = stage;
   // No ring dust (lead, 2026-10-06): thousands of tiny points streaming past
   // hid the ice she has to shoot. Only the ice and rock move.
 
@@ -261,13 +277,9 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
   shipView.group.quaternion.identity();
   shipView.group.scale.setScalar(0.32); // the logic's hit radius fits a ship this size
 
-  const iceMatSmall = new THREE.MeshStandardMaterial({ color: 0x39eaff, roughness: 0.55, metalness: 0, flatShading: true, emissive: 0x0087ce, emissiveIntensity: 0.7 });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0xff7533, emissive: 0x6d2305, roughness: 0.95, flatShading: true });
-  // Big rocks: one material per crack count, glowing hotter with each hit.
-  const bigMats = Array.from({ length: 6 }, (_, k) => new THREE.MeshStandardMaterial({ color: 0xed5d1f, roughness: 0.95, flatShading: true, emissive: 0xff7a2a, emissiveIntensity: 0.08 + k * 0.28 }));
-  const edge = new THREE.MeshBasicMaterial({ color: 0x071124, side: THREE.BackSide });
   const meshes = new Map();
-  const fx = createFx(scene);
+  const reduced = prefersReducedMotion();
+  const fx = createFx(scene, reduced);
 
   const run = createRun(level, seed);
   const panel = buildPanel(run.level.goal, () => skipRun(run));
@@ -316,7 +328,7 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
     bank += (-s.vx * 0.019 - bank) * blend;
     pitch += (s.vy * 0.01 - pitch) * blend;
     shipNode.position.set(s.x, s.y, s.z);
-    shipNode.rotation.set(pitch, 0, bank);
+    if (!reduced) shipNode.rotation.set(pitch, 0, bank);
     shipView.setThrottle(0.7);
     shipView.setTurn(s.vx / 22);
     shipView.update(dt);
@@ -338,7 +350,7 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
       const scale = ringPassScale(c.z - s.z);
       m.visible = scale > 0;
       m.scale.setScalar(scale);
-      m.rotation.set(c.spin, c.spin * 0.7, 0);
+      if (!reduced) m.rotation.set(c.spin, c.spin * 0.7, 0);
     }
     for (const [id, m] of meshes) if (!live.has(id)) { scene.remove(m); m.geometry.dispose(); meshes.delete(id); }
     // Shots and burst parts (pooled, see createFx).
@@ -388,6 +400,7 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
     sync(dt);
   }
 
+  let tipTimer = null;
   return {
     ringRun: true,
     scene,
@@ -395,11 +408,13 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
     debug,
     start() {
       const L = run.level;
-      const tip = lvl(`Arrows to steer · hold Space to fire · big rocks take ${L.bigHits} hits`,
-        `Space to shoot. Get ${L.goal.ice} ice and ${L.goal.rock} rock!`);
+      const tip = lvl(`Arrows or WASD to steer · hold Space to fire · big rocks take ${L.bigHits} hits`,
+        `Arrows or WASD steer · hold Space to shoot. Get ${L.goal.ice} ice and ${L.goal.rock} rock!`);
       // Stays up for its reading time (lead 2026-10-09), not a fixed 4 s.
-      panel.tip(document.querySelector('.sp-hud.is-touch') ? lvl('Steer with the arrows · hold FIRE to shoot', 'Use the arrows. Hold FIRE!') : tip);
-      setTimeout(() => panel.tip(''), readMs(tip));
+      const visibleTip = document.querySelector('.sp-hud.is-touch') ? lvl('Slide between arrows · hold FIRE to shoot', 'Slide on arrows. Hold FIRE!') : tip;
+      panel.tip(visibleTip);
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(() => panel.tip(''), readMs(visibleTip));
       // Compile the shot and burst shaders now, so the first shot or hit doesn't
       // stall a frame on the GPU's shader compile.
       fx.warm(game.renderer, camera);
@@ -407,6 +422,7 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
     },
     tick,
     dispose() {
+      clearTimeout(tipTimer);
       panel.remove();
       shipParent?.add(shipView.group);
       shipView.group.position.copy(shipWas.pos);
@@ -417,10 +433,11 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}) {
       for (const m of meshes.values()) m.geometry.dispose();
       fx.dispose();
       saturn.geometry.dispose();
-      planetTex.dispose();
+      saturn.material.dispose();
+      ringTex.dispose();
       stars.geometry.dispose();
       stars.material.dispose();
-      [edge, iceMatSmall, rockMat, ...bigMats, satMat, ringTex].forEach((x) => x.dispose());
+      [edge, iceMatSmall, rockMat, ...bigMats].forEach((x) => x.dispose());
       rings.dispose?.();
     },
   };

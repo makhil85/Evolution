@@ -12,6 +12,50 @@ const NEAR = 2;   // metres: the arrow fades out inside this
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Eight screen directions, relative to the camera-to-player ground direction. */
+export function directionGlyph(player, target, camera, nearDistance = NEAR) {
+  const dx = target.x - player.x, dz = target.z - player.z;
+  if (!Number.isFinite(dx) || !Number.isFinite(dz) || Math.hypot(dx, dz) < nearDistance) return '•';
+  let fx = camera ? player.x - camera.x : 0;
+  let fz = camera ? player.z - camera.z : -1;
+  if (!Number.isFinite(fx) || !Number.isFinite(fz) || Math.hypot(fx, fz) < 1e-6) { fx = 0; fz = -1; }
+  const forward = dx * fx + dz * fz;
+  const right = -dx * fz + dz * fx;
+  const index = (Math.round(Math.atan2(right, forward) / (Math.PI / 4)) + 8) % 8;
+  return '↑↗→↘↓↙←↖'[index];
+}
+
+// Deck 3 has a central power console and reactor, flanked by gallery pillars.
+// Stay in the open aisle past the pillars before turning for the cargo door.
+export function cargoWaypoint(x, z) {
+  if (z < 5.8) return { x: 0, z: 7 };
+  // On the opposite side, turn in before the systems table and last pillar.
+  if (x < -1.5 && z >= 9 && z < 18.6) {
+    if (z < 15.7) return { x: -4.9, z: x > -4.35 ? z : 16.3 };
+    if (x < -2.35) return { x: -2.1, z: 16 };
+    return { x: 0, z: 21 };
+  }
+  if (z < 18.6 && !(z > 16.8 && Math.abs(x) < 2.4)) {
+    if (x < 4.35) return { x: 4.9, z: Math.max(z, 7.5) };
+    return { x: 4.9, z: 20 };
+  }
+  if (z < 22 && Math.abs(x) > 0.9) return { x: 0, z: 21 };
+  if (z < 24) return { x: 0, z: 25 };
+  return null;
+}
+
+/** First school walk follows the road and the open corridor past the car. */
+export function schoolWalkWaypoint(player, target, enabled) {
+  if (!enabled || !player || !target || target.siteId !== 'missionSchool' ||
+      Math.hypot(target.x - player.x, target.z - player.z) < 5) return null;
+  if (Math.abs(player.x) <= 4 && player.z > 39 && player.z <= 57) {
+    return { x: 0, z: 38.35, cue: `Turn left in ${Math.max(1, Math.round(player.z - 38.35))} m` };
+  }
+  if (player.x >= -19 && player.x <= 4 && player.z >= 36.8 && player.z <= 39) {
+    return { x: -19.5, z: 38.35, cue: 'Pass the blue cart' };
+  }
+  return null;
+}
 /** A soft white radial blob (tinted by the material colour). */
 function blobTexture() {
   const c = document.createElement('canvas');
@@ -56,7 +100,7 @@ const glowMat = (map, color, opacity, additive = true, depthTest = false) => new
  *   setTarget: (t: {x:number, z:number, y?:number, label:string} | null) => void,
  *   setArrow: (on:boolean) => void,
  *   setBeacon: (on:boolean) => void,
- *   update: (dt:number, playerPos: THREE.Vector3) => void,
+ *   update: (dt:number, playerPos: THREE.Vector3, cameraPos?: THREE.Vector3, waypoint?: {x:number,z:number,cue:string}) => void,
  *   dispose: () => void,
  * }}
  */
@@ -157,7 +201,7 @@ export function createNavArrow(scene) {
     },
     setArrow(on) { arrowOn = !!on; },
     setBeacon(on) { beaconOn = !!on; },
-    update(dt, playerPos) {
+    update(dt, playerPos, cameraPos = null, waypoint = null) {
       t += dt;
       const show = !!target && !!playerPos;
       arrowGroup.visible = show && arrowOn;
@@ -170,7 +214,8 @@ export function createNavArrow(scene) {
       const d = Math.hypot(dx, dz);
 
       // Turn smoothly along the shortest way round.
-      const want = Math.atan2(-dx, -dz);
+      const steering = waypoint || target;
+      const want = Math.atan2(playerPos.x - steering.x, playerPos.z - steering.z);
       if (!haveYaw) { yaw = want; haveYaw = true; }
       else yaw = wrapAngle(yaw + wrapAngle(want - yaw) * (1 - Math.exp(-9 * dt)));
 
@@ -221,7 +266,7 @@ export function createNavArrow(scene) {
         baseGlow.material.opacity = 0.22 + 0.48 * closeFade;
       }
 
-      const label = `➜ ${target.label} · ${Math.round(d)} m`;
+      const label = `${directionGlyph(playerPos, steering, cameraPos, waypoint ? 0.1 : NEAR)} ${target.label} · ${Math.round(d)} m${waypoint?.cue ? ` · ${waypoint.cue}` : ``}`;
       if (label !== shownLabel) { shownLabel = label; text.textContent = label; }
       const isNear = d < NEAR;
       if (isNear !== near) { near = isNear; text.classList.toggle('is-near', near); }

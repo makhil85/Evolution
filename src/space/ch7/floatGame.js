@@ -7,8 +7,7 @@
 // room's layout are in floatLogic.js (node tests them in scripts/test-ch7-push.mjs).
 //
 // A 2-D card on the 800 x 450 stage, like the quests: the room fills the top,
-// the status and the buttons sit under it. Easy has an arrow to the next part,
-// Medium and Hard do not; Hard allows 3 throws. Mouse or touch: tap the room.
+// the status and the buttons sit under it. Hard allows 3 throws. Mouse or touch: tap the room.
 // Keys: 1 and 2 pick the wrench and the spanner; Tab moves between buttons.
 // After a throw, a callout shows the two arrows (the tool one way, her shorter
 // arrow the other) and the momentum sum (Level 4) or the rule (Level 1).
@@ -21,7 +20,7 @@ import { injectStyles } from '../../lesson/card.js';
 import { t, LEVEL } from '../level.js';
 import { CREW_INFO } from '../ch6/crewInfo.js';
 import { skipButton } from '../../play/grownUp.js';
-import { newGame, step, push, throwTool, playOut, sensibleAct, nextTarget, MODES, MODE_BLURB, ROOM, SHIP, CATCH_R, TOOLS, throwGain, throwSum } from './floatLogic.js';
+import { newGame, step, push, throwTool, playOut, sensibleAct, nextTarget, MODES, MODE_BLURB, ROOM, SHIP, CATCH_R, TOOLS, throwGain, throwSum, contactHint } from './floatLogic.js';
 import { arrow, label, rect } from '../../lesson/draw.js';
 
 const STAGE_W = 800; const STAGE_H = 450;
@@ -50,6 +49,20 @@ const CSS = `
 .fg-note.is-good { color: #9fe8a8; }
 .fg-blurb { font-size: 15px; color: #cfe8ff; margin: 4px 0 0; }
 .fg-card .ls-actions { margin-top: 10px; }
+@media (orientation: landscape) and (max-height: 740px) and (min-width: 700px) {
+  .ls-card.fg-card {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 34%);
+    gap: 8px 14px; padding: 12px 14px; align-items: start;
+  }
+  .fg-card .pl-eyebrow { display: none; }
+  .fg-card .pl-title { grid-column: 1 / -1; font-size: 20px; margin: 0; }
+  .fg-card .fg-view { grid-column: 1; grid-row: 2 / 6; align-self: center; width: min(100%, calc((100dvh - 160px) * 16 / 9)); margin: 0 auto; }
+  .fg-card .ls-line, .fg-row, .fg-note, .fg-blurb { grid-column: 2; margin: 0; font-size: 14px; line-height: 1.28; }
+  .fg-row { gap: 5px; }
+  .fg-row button { flex: 1; padding: 0 5px; white-space: nowrap; }
+  .fg-gap { flex-basis: 100%; margin: 0; height: 1px; }
+  .fg-card .ls-actions { grid-column: 1 / -1; margin: 0; }
+}
 `;
 function injectCss() {
   if (document.getElementById(CSS_ID)) return;
@@ -72,8 +85,14 @@ function drawCallout(ctx, s, hx, hy) {
   const herLen = 30 + 40 * throwGain(c.kind); // her: her speed, shorter
   arrow(ctx, hx, hy, hx - u.x * toolLen, hy - u.y * toolLen, '#ff7a3d', 8);
   arrow(ctx, hx, hy, hx + u.x * herLen, hy + u.y * herLen, '#7fd3ff', 6);
-  label(ctx, pick(T.name), hx - u.x * (toolLen + 16), hy - u.y * (toolLen + 16), { size: 14, color: '#ffb347', halo: 'rgba(0,0,0,0.7)' });
-  label(ctx, 'Zara', hx + u.x * (herLen + 26), hy + u.y * (herLen + 26), { size: 14, color: '#7fd3ff', halo: 'rgba(0,0,0,0.7)' });
+  // Keep both names inside the room when an arrow runs off the edge.
+  function tag(name, distance, margin, color) {
+    const x = Math.max(margin, Math.min(STAGE_W - margin, hx + u.x * distance));
+    const y = Math.max(84, Math.min(ROOM_H_PX - 14, hy + u.y * distance));
+    label(ctx, name, x, y, { size: 16, color, halo: 'rgba(0,0,0,0.7)' });
+  }
+  tag(pick(T.name), -toolLen - 16, 68, '#ffb347');
+  tag('Zara', herLen + 26, 28, '#7fd3ff');
   rect(ctx, 150, 16, 500, 36, 'rgba(5,6,10,0.8)', 10);
   label(ctx, t(throwSum(c.kind), 'Throw one way, float the other way!'), 400, 34, { size: 20, color: '#ffffff', halo: null });
   label(ctx, t('Arrows not to scale', 'Arrows are not to scale'), 400, 62, { size: 13, color: '#cfe8ff', halo: 'rgba(0,0,0,0.7)' });
@@ -143,7 +162,7 @@ function drawRoom(ctx, s, hint) {
   // the status strip
   ctx.fillStyle = '#0d1430'; ctx.fillRect(0, ROOM_H_PX, W, STAGE_H - ROOM_H_PX);
   const left = Math.max(0, Math.ceil(s.room.time - s.t));
-  ctx.fillStyle = '#ffffff'; ctx.font = '800 17px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff'; ctx.font = '800 20px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(`Parts ${s.got.length} of ${s.room.parts.length}`, 16, ROOM_H_PX + 25);
   ctx.textAlign = 'center';
   ctx.fillText(`Throws ${Number.isFinite(s.throws) ? s.throws : '∞'}`, STAGE_W / 2, ROOM_H_PX + 25);
@@ -184,11 +203,12 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   btnRow.append(el('span', 'fg-gap')); // the modes, then the tools: a line between the two sets
   const toolBtns = Object.values(TOOLS).map((T) => {
     const b = el('button', null); b.type = 'button';
-    b.addEventListener('click', () => { picked = picked === T.id ? null : T.id; paint(); });
+    b.addEventListener('click', () => { picked = picked === T.id ? null : T.id; blocked = false; paint(); cv.focus(); });
     btnRow.append(b);
     return { b, T };
   });
   let picked = null; // the tool she is about to throw (null: she pushes)
+  let blocked = false;
   const blurb = el('p', 'fg-blurb');
   const view = el('div', 'ls-view fg-view');
   const cv = document.createElement('canvas'); cv.width = STAGE_W; cv.height = STAGE_H; cv.className = 'ls-canvas fg-canvas';
@@ -196,6 +216,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   view.append(cv);
   const ctx = cv.getContext('2d');
   const note = el('div', 'fg-note');
+  note.setAttribute('role', 'status');
   const actions = el('div', 'ls-actions');
   const retryBtn = el('button', 'ls-btn ls-btn--ghost', t('Try again', 'Try again')); retryBtn.type = 'button';
   const nextBtn = el('button', 'ls-btn', t('Next ✓', 'Next ✓')); nextBtn.type = 'button'; nextBtn.disabled = true;
@@ -211,7 +232,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
     modeNow = id;
     seedNow = sd ?? Math.floor(Math.random() * 1e6) + 1;
     s = newGame(id, seedNow);
-    picked = null; acc = 0;
+    picked = null; blocked = false; acc = 0;
     aim = { x: ROOM.w / 2, y: ROOM.h / 2 }; keyboardAim = false; paint(); cv.focus();
   }
   /** A tap in room metres, or null on the status strip under the room. */
@@ -222,8 +243,9 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   }
   function act(to) {
     if (!s || s.status !== 'playing' || !to) return;
-    if (picked) { if (throwTool(s, picked, to)) picked = null; }
-    else push(s, to);
+    const moved = picked ? throwTool(s, picked, to) : push(s, to);
+    blocked = !moved && !!s.stuck;
+    if (moved) picked = null;
     paint();
   }
   cv.addEventListener('pointerdown', (e) => {
@@ -242,6 +264,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
       if (e.repeat || s.throws <= 0) return;
       const tool = e.key === '1' ? 'wrench' : 'spanner';
       picked = picked === tool ? null : tool;
+      blocked = false;
       keyboardAim = true;
       paint();
       cv.focus();
@@ -274,11 +297,15 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
     blurb.textContent = pick(MODE_BLURB[modeNow]);
     const won = s?.status === 'won'; const lost = s?.status === 'lost';
     note.className = `fg-note${lost ? ' is-warn' : won ? ' is-good' : ''}`;
-    note.textContent = won ? t('The hatch opens! The parts are in, and we are through.', 'The hatch opens! You did it!')
+    const message = won ? t('The hatch opens! The parts are in, and we are through.', 'The hatch opens! You did it!')
       : lost ? t('Out of time. Try again: the room stays the same.', 'Out of time. Try again!')
+        : blocked && s.stuck ? contactHint(s, true)
         : picked ? t(`Tap where you want to go. You throw the ${TOOLS[picked].name[0].split(' ')[0].toLowerCase()} the other way.`, 'Tap where you want to go. The tool goes the other way.')
-          : s?.stuck ? t('Stuck! Tap where you want to go, and push off.', 'Tap where you want to go, and push off.')
-            : (s?.note || t('Floating. Wait, or pick a tool and throw it.', 'Floating. Pick a tool to throw.'));
+          : s?.stuck ? contactHint(s)
+            : s?.throws === 0 ? 'No throws left. Catch a handle or reach a wall to push off.'
+              : s?.got.length === s?.room.parts.length ? 'All parts collected! Reach the hatch on the right.'
+                : (s?.note || t('Floating. Wait, or pick a tool and throw it.', 'Floating. Pick a tool to throw.'));
+    if (note.textContent !== message) note.textContent = message;
     retryBtn.disabled = !lost;
     nextBtn.disabled = !won;
     nextBtn.classList.toggle('is-ready', won);
@@ -316,7 +343,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
-  retryBtn.addEventListener('click', () => { if (s) { s = newGame(modeNow, seedNow); picked = null; acc = 0; aim = { x: ROOM.w / 2, y: ROOM.h / 2 }; keyboardAim = false; paint(); cv.focus(); } });
+  retryBtn.addEventListener('click', () => { if (s) newRoom(modeNow, seedNow); });
   nextBtn.addEventListener('click', finish);
   const api = {
     mode: (id) => { if (MODES[id]) newRoom(id, seedNow || null); return modeNow; },

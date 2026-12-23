@@ -16,7 +16,7 @@ import { gameStorage } from '../../gameStorage.js';
 
 import { el, svg, num, frac, pct, group, fmtNum } from './domUtil.js';
 import { iconInner } from './icons.js';
-import { BODIES, SHIP, RADIATION, WARP_LEVELS, AP_WARP_SLOW, AP_WARP_FAST } from '../contracts.js';
+import { BODIES, SHIP, RADIATION, WARP_LEVELS, AP_WARP_FAST } from '../contracts.js';
 import { t } from '../level.js';
 
 function bodyLabel(id) {
@@ -50,14 +50,21 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
   const left = el('div', 'sp-instruments sp-instruments--left');
 
   // Speed
+  // This miniature solar system has its own length and time scales.
+  // Anchor both readouts to the model Earth's radius and surface gravity.
+  const earth = BODIES.earth;
+  const km = 6371 / earth.radius;
+  const earthG = earth.gm / (earth.radius * earth.radius);
+  const kmPerSecond = Math.sqrt(km * 0.00980665 / earthG);
   const speedPanel = el('div', 'sp-panel sp-speed');
+  speedPanel.title = 'Approximate speed using Earth’s scale in the simulation';
   const speedTitle = el('div', 'sp-panel__title');
   speedTitle.appendChild(svg(iconInner('speed')));
   speedTitle.appendChild(document.createTextNode('Speed'));
   speedPanel.appendChild(speedTitle);
   const speedValue = el('div', 'sp-speed__value');
   const speedNum = el('span', 'sp-speed__num tabular', '0');
-  const speedUnit = el('span', 'sp-speed__unit', 'u/s');
+  const speedUnit = el('span', 'sp-speed__unit', 'km/s');
   speedValue.append(speedNum, speedUnit);
   speedPanel.appendChild(speedValue);
   const speedRel = el('div', 'sp-speed__rel', 'relative to nothing');
@@ -66,8 +73,8 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
   altRow.appendChild(svg(iconInner('altitude')));
   const altText = el('span', null, 'Altitude —');
   altRow.appendChild(altText);
-  speedPanel.appendChild(altRow);
-  left.appendChild(speedPanel);
+
+  // Keep telemetry inside the existing Details disclosure.
 
   // Pull meter (gravity) and solar power: both detail sections of ONE box
   // (assembled after the solar block below).
@@ -116,22 +123,22 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
   const energyPanel = el('div', 'sp-panel sp-energy is-collapsed');
   const energyToggle = el('button', 'sp-energy__toggle');
   energyToggle.type = 'button';
-  const pullSum = el('span', null, 'Pull: none');
-  const sunSum = el('span', null, '☀ 100%');
+  const pullSum = el('span', null, 'Details');
   const summary = el('span', 'sp-energy__summary');
-  summary.append(pullSum, el('span', 'sp-energy__sep', '·'), sunSum);
+  summary.append(pullSum);
   const energyChev = svg(iconInner('chevronDown'));
   energyChev.classList.add('sp-energy__chev');
   energyToggle.append(summary, energyChev);
   energyPanel.appendChild(energyToggle);
   const energyBody = el('div', 'sp-energy__body');
-  energyBody.append(pullPanel, solarPanel);
+  energyBody.append(speedPanel, altRow, pullPanel, solarPanel);
   energyPanel.appendChild(energyBody);
   left.appendChild(energyPanel);
 
   const DETAILS_KEY = 'rocket_village_hud_details';
   function setDetails(open, remember = true) {
     energyPanel.classList.toggle('is-collapsed', !open);
+    root.classList.toggle('flight-details-open', !!open);
     energyToggle.setAttribute('aria-expanded', String(!!open));
     if (remember) {
       try { gameStorage().setItem(DETAILS_KEY, open ? '1' : '0'); } catch { /* private mode */ }
@@ -207,10 +214,7 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     return pip;
   });
   warpPanel.appendChild(warpRow);
-  // While the autopilot flies, the pips make way for two big buttons (lead):
-  // they set how fast it may go, not the warp itself. Index 1 = ×4 (Slow);
-  // WARP_LEVELS.length = no limit (Fast, the cruise boost allowed), the same
-  // number as the autopilot's own (contracts.js).
+  // Each button sets a ceiling. Max also permits cruise boost.
   const autoRow = el('div', 'sp-warp__auto');
   autoRow.hidden = true;
   const autoBtn = (name, sub, idx, tip) => {
@@ -221,10 +225,13 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     b.addEventListener('click', () => { b.blur(); onAutoWarp?.(idx); });
     return b;
   };
-  const autoSlow = autoBtn('Slow', t('×4: a calm pace', '×4'), AP_WARP_SLOW, 'The autopilot flies at most ×4');
-  const autoFast = autoBtn('Fast', t('as fast as it can go', 'the fastest'), AP_WARP_FAST, 'The autopilot flies as fast as it can');
-  autoRow.append(autoSlow, autoFast);
+  const caps = WARP_LEVELS.map((speed, i) => autoBtn('×' + speed, '', i, 'Limit autopilot to ×' + speed));
+  caps.push(autoBtn('Max', '', AP_WARP_FAST, 'Allow safe cruise boost'));
+  autoRow.append(...caps);
   warpPanel.appendChild(autoRow);
+  const actualRate = el('div', 'sp-warp__actual');
+  actualRate.hidden = true;
+  warpPanel.appendChild(actualRate);
   const warpReason = el('div', 'sp-warp__reason is-hidden');
   warpReason.appendChild(svg(iconInner('warning')));
   const warpReasonText = el('span', null, '');
@@ -244,6 +251,9 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
   viewBtn.title = t('Change the camera view', 'Change how you see her');
   // The click is wired by main.js (cameraButton): it asks for the next view.
   viewPanel.appendChild(viewBtn);
+  const turnHint = el('div', 'sp-view__hint', 'Drag or ← → to turn');
+  turnHint.hidden = true;
+  viewPanel.appendChild(turnHint);
   left.appendChild(viewPanel);
 
   root.appendChild(left);
@@ -285,7 +295,7 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
   landingTitle.appendChild(svg(iconInner('landing')));
   landingTitle.appendChild(document.createTextNode('Landing'));
   landingHead.appendChild(landingTitle);
-  const landingSpeed = el('div', 'sp-landing__body', '0.0 u/s');
+  const landingSpeed = el('div', 'sp-landing__body', '0.0 km/s');
   landingHead.appendChild(landingSpeed);
   landing.appendChild(landingHead);
   const zone = el('div', 'sp-landing__zone');
@@ -322,15 +332,16 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     if (!state || typeof state !== 'object') return;
     // Flight always has the view button (a walk with no view switch hides it: setCameraLabel).
     viewPanel.hidden = false;
+    turnHint.hidden = true;
 
     // Speed -----------------------------------------------------------
     if (changed('speed', state.speed) || changed('speedRel', state.speedRelativeTo)) {
-      speedNum.textContent = fmtNum(state.speed, state.cameraMode === 'earth' || state.speed < 10 ? 1 : 0);
+      speedNum.textContent = fmtNum(state.speed * kmPerSecond, 1);
       speedRel.textContent = state.speedRelativeTo ? `${t('relative to', 'compared with')} ${bodyLabel(state.speedRelativeTo)}` : t('relative to the Sun', 'compared with the Sun');
     }
     if (changed('alt', state.altitude)) {
       const a = num(state.altitude, NaN);
-      altText.textContent = Number.isFinite(a) ? `Altitude ${group(a)} u` : 'Altitude —';
+      altText.textContent = Number.isFinite(a) ? `Altitude ≈ ${group(a * km)} km` : 'Altitude —';
     }
 
     // Fuel --------------------------------------------------------------
@@ -367,18 +378,16 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
 
     // Pull meter ----------------------------------------------------------
     if (state.gravity && (changed('gBody', state.gravity.body) || changed('gAccel', state.gravity.accel) || changed('gDist', state.gravity.distance))) {
-      const { body, accel, distance } = state.gravity;
+      const { body, accel } = state.gravity;
       const a = num(accel, 0);
-      // The word on the summary line (same cut-offs as the note below).
-      pullSum.textContent = `Pull: ${a <= 0.0005 ? 'none' : a > 1 ? 'strong' : a > 0.05 ? 'medium' : 'weak'}`;
+      // The collapsed disclosure stays quiet while gravity changes.
       if (a <= 0.0005) {
         pullBody.textContent = 'Free fall — no strong pull';
         pullNote.textContent = '';
         pullBar.set(0);
       } else {
         pullBody.textContent = `${bodyLabel(body)} is pulling`;
-        pullNote.textContent = t(`${a.toFixed(a < 1 ? 3 : 2)} u/s² at ${group(distance)} u away`,
-          a > 1 ? 'A strong pull!' : a > 0.05 ? 'A medium pull.' : 'A weak pull.');
+        pullNote.textContent = `${(a / earthG).toFixed(3)} g · Earth surface = 1 g`;
         // Scale the bar against a generous ceiling so it reads sensibly both
         // deep in a gravity well and far out — not a physical unit, a gauge.
         pullBar.set(Math.min(1, a / 4));
@@ -394,7 +403,6 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     if (state.solar && (changed('solarFrac', state.solar.fractionOfEarth) || changed('power', state.power) || changed('powerNeeded', state.powerNeeded))) {
       const frEarth = num(state.solar.fractionOfEarth, 1);
       solarPct.textContent = `${frEarth >= 0.1 ? Math.round(frEarth * 100) : (frEarth * 100).toFixed(1)}%`;
-      sunSum.textContent = `☀ ${solarPct.textContent}`;
       solarBar.set(Math.max(0.02, frEarth));
       const enough = num(state.power, 0) >= num(state.powerNeeded, 0);
       solarStatus.textContent = enough
@@ -409,24 +417,25 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     }
 
     // Time warp -----------------------------------------------------------
-    // The pips stay in the column while she flies (lead 2026-10-09: warp moved
-    // here from the bottom row, where it was always there). The warp panel
-    // hides only in focus mode (hud.css).
-    // Autopilot on: its speed buttons replace the pips, and the title says so.
+    // Details separates the selected autopilot limit from the rate allowed by physics.
     if (changed('apOn', state.autopilotOn)) {
       const flying = !!state.autopilotOn;
       warpRow.hidden = flying;
       autoRow.hidden = !flying;
-      warpLabel.nodeValue = flying ? t('Autopilot speed', 'Speed') : 'Time Warp';
+      actualRate.hidden = !flying;
+      warpLabel.nodeValue = flying ? t('Autopilot limit', 'Speed limit') : 'Time Warp';
     }
     if (changed('apMax', state.autopilotWarpMax)) {
-      autoSlow.classList.toggle('is-active', state.autopilotWarpMax === AP_WARP_SLOW);
-      autoFast.classList.toggle('is-active', state.autopilotWarpMax !== AP_WARP_SLOW);
+      caps.forEach((button, i) => {
+        button.classList.toggle('is-active', i === state.autopilotWarpMax);
+        button.setAttribute('aria-pressed', String(i === state.autopilotWarpMax));
+      });
     }
     if (changed('warp', state.warp) || changed('warpAllowed', state.warpAllowed) || changed('warpReason', state.warpReason)) {
       // Above the top button (Chapter 5's cruise): the top pip says how fast.
       const top = WARP_LEVELS.length - 1;
       const over = state.warp > WARP_LEVELS[top];
+      actualRate.textContent = 'Now ×' + (state.warp ?? 1);
       warpPips.forEach((pip, i) => pip.classList.toggle('is-active', WARP_LEVELS[i] === state.warp || (over && i === top)));
       warpPips[top].textContent = `×${over ? state.warp : WARP_LEVELS[top]}`;
       const blocked = state.warpAllowed === false;
@@ -435,20 +444,15 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     }
 
     // Orbit readout ---------------------------------------------------------
-    if (state.orbit && (changed('oPeri', state.orbit.periapsis) || changed('oApo', state.orbit.apoapsis) || changed('oBound', state.orbit.bound) || changed('oBody', state.orbit.body))) {
+    if (state.orbit && (changed('oPeri', state.orbit.periapsis) || changed('oApo', state.orbit.apoapsis) || changed('oBound', state.orbit.bound) || changed('oBody', state.orbit.body) || changed('oApproaching', state.orbit.approaching))) {
       const { periapsis, apoapsis, bound, body } = state.orbit;
-      periValue.textContent = Number.isFinite(periapsis) ? `${group(periapsis)} u` : '—';
-      apoValue.textContent = Number.isFinite(apoapsis) ? `${group(apoapsis)} u` : 'never comes back';
+      periValue.textContent = Number.isFinite(periapsis) ? `≈ ${group(periapsis * km)} km` : '—';
+      apoValue.textContent = Number.isFinite(apoapsis) ? `≈ ${group(apoapsis * km)} km` : 'never comes back';
       if (bound) {
         orbitStateText.textContent = `Circling ${bodyLabel(body)}`;
       } else {
-        // Heuristic, spelled out because the contract does not hand us a
-        // "which side of periapsis" flag: compare how far away she is right
-        // now (gravity.distance, same body) against the orbit's own lowest
-        // point. Still closing in on it -> "Falling in!"; already past it
-        // and opening back up -> "Escaping!".
-        const dNow = state.gravity && state.gravity.body === body ? num(state.gravity.distance, NaN) : NaN;
-        const fallingIn = Number.isFinite(dNow) && Number.isFinite(periapsis) && dNow > periapsis * 1.02;
+        // The same distance occurs on both sides of closest approach.
+        const fallingIn = state.orbit.approaching;
         orbitStateText.textContent = fallingIn ? `Falling in toward ${bodyLabel(body)}!` : `Escaping ${bodyLabel(body)}!`;
       }
     }
@@ -468,7 +472,7 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
     if (showLanding) {
       const safe = state.safeLandingSpeed ?? SHIP.safeLandingSpeed; // flying mode may change it
       const speed = num(state.speed, 0);
-      landingSpeed.textContent = t(`${speed.toFixed(1)} u/s descending`, `Falling at ${speed.toFixed(1)}`);
+      landingSpeed.textContent = t(`${(speed * kmPerSecond).toFixed(2)} km/s descending`, `Falling at ${(speed * kmPerSecond).toFixed(2)} km/s`);
       // The brake line: the banner's own limit while it guides a landing (it
       // allows more speed high up and shrinks near the ground), else the
       // touchdown limit itself. Lead: the gauge said "too fast" while the
@@ -507,7 +511,8 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
    * On foot the walk names its own view (main.js passes the name); null gives the
    * button back to the flight view's name on the next update().
    */
-  function setCameraLabel(text) {
+  function setCameraLabel(text, close = false) {
+    if (turnHint.hidden === close) turnHint.hidden = !close;
     // A walk with no view switch (the Moon walk) has no button to show on foot.
     viewPanel.hidden = !text;
     if (text) {

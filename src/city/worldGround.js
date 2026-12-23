@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toonRamp, addGroundDetail } from '../game/toonPipeline.js';
 import { MAP_W, MAP_H, TILE } from './contracts.js';
-import { isRoad, isRiver } from './layout.js';
+import { isRoad, isRiver, isBridgeTile } from './layout.js';
 
 /** The island's walkable floor: the foundation minus its west column, which is moat. */
 export function isIslandLand(tx, ty) { return tx >= 29 && tx <= 31 && ty >= 15 && ty <= 18; }
@@ -45,6 +45,26 @@ function hash2(x, y) {
   return s - Math.floor(s);
 }
 
+// Shared by ground and water so their outer-bank vertices remain coincident.
+// Keep the quay and any road/bridge neighbours completely unchanged.
+function outerBank(i, j) {
+  let water = 0, grass = 0, gx = 0, gz = 0;
+  for (let y = -2; y <= 1; y++) for (let x = -2; x <= 1; x++) {
+    const tx = Math.floor((i + x) / S), ty = Math.floor((j + y) / S);
+    if (isBridgeTile(tx, ty)) return null;
+    const k = kindAt(tx, ty);
+    if (k === 'road' || k === 'island') return null;
+    if (x >= -1 && x <= 0 && y >= -1 && y <= 0) {
+      if (k === 'water') { water++; gx += x === 0 ? 1 : -1; gz += y === 0 ? 1 : -1; }
+      else if (k === 'grass') grass++;
+    }
+  }
+  if (!water || !grass) return null;
+  const length = Math.hypot(gx, gz);
+  if (!length) return null;
+  const shift = 0.18 * Math.sin(i * 0.37 + j * 0.29) * Math.cos(i * 0.11 - j * 0.17);
+  return { x: shift * gx / length, z: shift * gz / length, nx: -gx / length, nz: -gz / length, water };
+}
 /** Per sub-cell colour and height. */
 function subcell(i, j) {
   const tx = Math.floor(i / S), ty = Math.floor(j / S);
@@ -79,15 +99,28 @@ export function buildGround() {
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
+  const bankColor = new THREE.Color();
+  const sandColor = new THREE.Color(0xd8c18d);
+  const shallowColor = new THREE.Color(0x89c6a8);
   for (let v = 0; v < pos.count; v++) {
     const i = v % (W + 1);
     const j = Math.floor(v / (W + 1));
     const a = cell(i - 1, j - 1), b = cell(i, j - 1), c = cell(i - 1, j), d = cell(i, j);
-    const r = (a.c.r + b.c.r + c.c.r + d.c.r) / 4;
-    const g = (a.c.g + b.c.g + c.c.g + d.c.g) / 4;
-    const bl = (a.c.b + b.c.b + c.c.b + d.c.b) / 4;
+    let r = (a.c.r + b.c.r + c.c.r + d.c.r) / 4;
+    let g = (a.c.g + b.c.g + c.c.g + d.c.g) / 4;
+    let bl = (a.c.b + b.c.b + c.c.b + d.c.b) / 4;
+    const wet = a.water + b.water + c.water + d.water;
+    const bank = wet > 0 && wet < 4 ? outerBank(i, j) : null;
+    if (bank) {
+      pos.setX(v, pos.getX(v) + bank.x);
+      pos.setZ(v, pos.getZ(v) + bank.z);
+      const pebble = hash2(i * 0.37, j * 0.37);
+      bankColor.copy(sandColor).lerp(shallowColor, bank.water / 4 * (0.25 + 0.15 * pebble));
+      bankColor.multiplyScalar(0.92 + 0.12 * pebble);
+      r = bankColor.r; g = bankColor.g; bl = bankColor.b;
+    }
     colors[v * 3] = r; colors[v * 3 + 1] = g; colors[v * 3 + 2] = bl;
-    pos.setY(v, (a.h + b.h + c.h + d.h) / 4);
+    pos.setY(v, bank ? WATER_Y + 0.04 : (a.h + b.h + c.h + d.h) / 4);
   }
   pos.needsUpdate = true;
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -128,6 +161,56 @@ export function buildGround() {
   outerMesh.frustumCulled = false;
   group.add(outerMesh);
 
+  // A few reed and pebble clusters on the grassy outer bank, combined into
+  // one small mesh. Avoid the road, bridge and quay through outerBank().
+  const shorePos = [], shoreColors = [], clusters = [];
+  const reedGreen = new THREE.Color(0x638846), reedTip = new THREE.Color(0xc5c989);
+  const stoneColor = new THREE.Color(0xaaa996);
+  const vert = (x, y, z, color) => {
+    shorePos.push(x, y, z); shoreColors.push(color.r, color.g, color.b);
+  };
+  for (let j = 1; j < H; j++) {
+    for (let i = 1; i < W; i++) {
+      if (hash2(i + 71, j + 23) > 0.22) continue;
+      const bank = outerBank(i, j);
+      if (!bank) continue;
+      // Point away from the water so the base sits on land, not on the quay.
+      const x = (i / S - MAP_W / 2) * TILE + bank.x + bank.nx * 0.5;
+      const z = (j / S - MAP_H / 2) * TILE + bank.z + bank.nz * 0.5;
+      if (clusters.some(p => Math.hypot(p.x - x, p.z - z) < 2.5)) continue;
+      clusters.push({ x, z });
+      const y = -0.13;
+      for (let k = 0; k < 10; k++) {
+        const angle = hash2(i + k * 3, j + 13) * Math.PI * 2;
+        const spread = 0.08 + 0.08 * hash2(i + 9, j + k);
+        const bx = x + Math.cos(angle) * spread, bz = z + Math.sin(angle) * spread;
+        const height = 0.42 + 0.36 * hash2(i + k, j + 37);
+        const lean = 0.08 + 0.08 * hash2(i + 21, j + k);
+        const wx = Math.cos(angle + 1.2) * 0.025, wz = Math.sin(angle + 1.2) * 0.025;
+        vert(bx - wx, y, bz - wz, reedGreen);
+        vert(bx + wx, y, bz + wz, reedGreen);
+        vert(bx + Math.cos(angle) * lean, y + height, bz + Math.sin(angle) * lean, k % 3 ? reedGreen : reedTip);
+      }
+      // Five-sided low stone, partially sunk into the bank.
+      const sx = x + bank.nz * 0.32, sz = z - bank.nx * 0.32;
+      for (let k = 0; k < 5; k++) {
+        const a = k * Math.PI * 2 / 5, b = (k + 1) * Math.PI * 2 / 5;
+        vert(sx, y + 0.29, sz, stoneColor);
+        vert(sx + Math.cos(b) * 0.36, y, sz + Math.sin(b) * 0.29, stoneColor);
+        vert(sx + Math.cos(a) * 0.36, y, sz + Math.sin(a) * 0.29, stoneColor);
+      }
+    }
+  }
+  if (shorePos.length) {
+    const detail = new THREE.BufferGeometry();
+    detail.setAttribute('position', new THREE.Float32BufferAttribute(shorePos, 3));
+    detail.setAttribute('color', new THREE.Float32BufferAttribute(shoreColors, 3));
+    detail.computeVertexNormals();
+    const detailMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp, side: THREE.DoubleSide });
+    const details = new THREE.Mesh(detail, detailMat);
+    details.name = 'outerBankDetails';
+    group.add(details);
+  }
   return group;
 }
 
@@ -213,7 +296,8 @@ export function buildWater() {
     if (idx === undefined) {
       idx = vi++;
       vertexIndex.set(key, idx);
-      positions.push(fx(i), WATER_Y, fz(j));
+      const bank = outerBank(i, j);
+      positions.push(fx(i) + (bank?.x || 0), WATER_Y, fz(j) + (bank?.z || 0));
       inside.push(vin(i, j));
     }
     return idx;

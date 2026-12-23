@@ -23,7 +23,7 @@ import { BODIES, BODY_ORDER, TEXTURE_BASE, SPACE_LIGHT } from './contracts.js';
 import { surfaceMaterial, cloudMaterial, atmosphereMaterial, beaconMaterial } from './bodyShaders.js';
 import { createSun } from './sun.js';
 import { createRings, RING_INNER, RING_OUTER } from './rings.js';
-import { bakeMoonMaps } from './moons.js';
+import { loadMoonMap, moonMapWidth } from './moons.js';
 
 /** Great Red Spot centre in 2k_jupiter.jpg UV (v up). */
 const GRS_UV = [0.364, 0.397];
@@ -146,12 +146,14 @@ export function createBodies({ scene, renderer, camera }) {
   root.add(sun.flare);
 
   // --- procedural moon maps -------------------------------------------------------
-  const moonMaps = bakeMoonMaps(renderer);
+  const moonMaps = {};
+  let disposed = false;
 
   // --- planets and moons -------------------------------------------------------------
   const views = {};
   const internals = {};
   const ringTexture = highlightTexture();
+  let saturnMap;
   const ringTex = tex(BODIES.saturn.tex.ring);
   ringTex.wrapS = THREE.ClampToEdgeWrapping;
 
@@ -176,13 +178,24 @@ export function createBodies({ scene, renderer, camera }) {
     tilt.add(spin);
     const flat = look.flat ?? 1;
 
-    const map = PROCEDURAL.has(id) ? moonMaps[id].texture : tex(b.tex.map);
-    const opts = { ...look.surface, map };
+    const procedural = PROCEDURAL.has(id);
+    const opts = procedural
+      ? { ...look.surface, map: null, mapWidth: moonMapWidth(id) }
+      : { ...look.surface, map: tex(b.tex.map) };
     if (id === 'earth') {
       opts.earth = { night: tex(b.tex.night), clouds: tex(b.tex.clouds, { srgb: false }), cityGain: 3.4 };
     }
+    if (id === 'saturn') saturnMap = opts.map;
     if (look.rings) opts.ring = { map: ringTex, inner: RING_INNER, outer: RING_OUTER };
     const surfMat = surfaceMaterial(opts);
+    if (procedural) {
+      pending.push(loadMoonMap(renderer, id).then((resource) => {
+        if (disposed) { resource.dispose(); return; }
+        moonMaps[id] = resource;
+        surfMat.uniforms.map.value = resource.texture;
+        if (renderer.initTexture && resource.texture.isDataTexture) renderer.initTexture(resource.texture);
+      }));
+    }
     const surface = new THREE.Mesh(sphere(look.seg), surfMat);
     surface.scale.set(b.radius, b.radius * flat, b.radius);
     surface.name = `${id}-surface`;
@@ -427,6 +440,7 @@ export function createBodies({ scene, renderer, camera }) {
   }
 
   function dispose() {
+    disposed = true;
     scene.remove(root);
     for (const g of geoCache.values()) g.dispose();
     for (const t of textures) t.dispose();
@@ -448,6 +462,7 @@ export function createBodies({ scene, renderer, camera }) {
   return {
     root,
     views,
+    saturnMaps: { planet: saturnMap, rings: ringTex },
     ready,
     update,
     dispose,

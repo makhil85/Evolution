@@ -13,6 +13,7 @@ import { createHeldKeys } from '../game/heldKeys.js';
 import { bindCameraDrag, createCameraView } from '../game/cameraView.js';
 import { addVillageJump, isGrownUp } from '../play/grownUp.js';
 import { loadAvatar } from '../game/avatar.js';
+import { HERO_HEIGHT } from '../game/contracts.js';
 import { createEmotes } from '../game/emotes.js';
 import { guardContext } from '../game/contextGuard.js';
 import { createFrameMonitor } from '../game/frameMonitor.js';
@@ -158,6 +159,7 @@ function nearestUsable(px, pz) {
 
 /** The interact pill for a resource on Medium/Hard: "Pick up Wood 2/3", so pressing again visibly helps. */
 function usableLabel(n) {
+  if (mode.navArrow && navGoal?.station && n.kind === 'pickup') return `Extra · ${n.label}`;
   if (n.kind !== 'pickup' || mode.mineHits <= 1 || !miner || /locked/.test(n.label)) return n.label;
   return `${n.label} ${miner.progressOf(n.id)}/${mode.mineHits}`;
 }
@@ -303,6 +305,12 @@ function riseStructure(target, pieces, doneMessage, questKey) {
     clearOfStructure(target);
     rules.setBuilt(target, Math.min(n, pieces));
     world.setBuilt(target, Math.min(n, pieces));
+    // Construction starts while the child can still be reading the result.
+    if (!story?.active && audio.audible) {
+      if (target === 'bridge') audio.plank();
+      else audio.buildPiece(n - 1);
+      if (n === pieces) audio.buildComplete();
+    }
     refreshStaticShadows(sun);
     if (n >= pieces) {
       clearInterval(timer);
@@ -354,6 +362,7 @@ function interact() {
     const r = rules.collect(n.id);
     world.setCollected(n.id);
     if (!r) return;
+    audio.pickup(true);
     flyToSupplies({ camera, canvas: renderer.domElement, from: { x: n.x, y: 0.8, z: n.z }, cell: hud.resourceCell(r.res), amount: r.amount });
     // Short, like Chapter 3: the icon flies into Supplies, which says the rest.
     hud.toast(`+${r.amount} ${r.res}`, 'good');
@@ -430,7 +439,7 @@ async function main() {
   for (const p of PICKUPS) if (rules.isCollected(p.id)) world.setCollected(p.id);
   world.setBridgeLock(rules.bridgeUnlocked());
 
-  avatar = await loadAvatar({ height: 1.4 }); // matches the townsfolk (Chapter 3 keeps its own)
+  avatar = await loadAvatar();
   player.add(avatar.group);
   scene.add(player);
 
@@ -466,14 +475,14 @@ async function main() {
     location.reload();
   };
   emotes = createEmotes({
-    getAvatar: () => avatar, getTarget: () => player, height: 1.4,
+    getAvatar: () => avatar, getTarget: () => player, height: HERO_HEIGHT,
     isBlocked: playBlocked,
   });
   hud.setParentHints(Object.values(QUESTIONS).map((q) => ({ id: q.id, title: q.title, parentHint: q.hint })));
   // Play modes: arrow, mining, the treasure hunt and the "Help" chip.
   nav = createNavArrow(scene);
   miner = createMiner({ scene });
-  tools = createToolHands({ getAvatar: () => avatar, getPlayer: () => player, height: 1.4 });
+  tools = createToolHands({ getAvatar: () => avatar, getPlayer: () => player, height: HERO_HEIGHT });
   const hd = huntFor(LEVEL);
   const keySpot = hd.steps[hd.steps.length - 1].at;
   hunt = createHunt({
@@ -590,7 +599,7 @@ function tick(dt) {
   if (nav && world && rules) {
     navTimer -= gdt;
     if (navTimer <= 0) { navTimer = 0.2; navGoal = currentTarget(); nav.setTarget(navGoal); }
-    nav.update(gdt, player.position);
+    nav.update(gdt, player.position, camera.position);
     hud?.setDestination(!filming && mode.targetBeacon && !mode.navArrow ? navGoal : null, player.position, INTERACT_RADIUS);
   }
   if (miner) miner.update(gdt);

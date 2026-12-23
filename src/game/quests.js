@@ -508,8 +508,8 @@ const RAW_CHAIN = [
     ],
     // Step 1 can never actually be locked, but the invariant is "every
     // lockedMessage names an action", so it still names one.
-    lockedMessage: 'The Cadet Test is open right now — walk north up the road to the Mission School on the left.',
-    missionText: 'Walk north to the Mission School on the left. Take the Cadet Test.',
+    lockedMessage: 'The Cadet Test is open right now — follow the road, then turn left toward the Mission School.',
+    missionText: 'Follow the road, then turn left toward the Mission School. Take the Cadet Test.',
     statusText: 'Take the Cadet Test at the Mission School'
   },
 
