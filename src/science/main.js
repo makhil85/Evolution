@@ -133,10 +133,10 @@ const RESOURCE_ROWS = [
 function nearestUsable(px, pz, tap = null) {
   let best = null;
   let bestD = Infinity;
-  function closer(x, z, kind) {
+  function closer(x, z, kind, id) {
     const distance = Math.hypot(x - px, z - pz);
     if (distance >= INTERACT_RADIUS) return false;
-    const height = kind === 'apple' ? 4 : kind === 'pickup' ? 3.5 : 3;
+    const height = kind !== 'pickup' ? 3 : PICKUP_BY_ID.get(id)?.type === 'tree' ? 3.5 : 1.4;
     const score = tap ? tap({ x, z }, height) : distance;
     if (score >= bestD) return false;
     bestD = score;
@@ -144,7 +144,7 @@ function nearestUsable(px, pz, tap = null) {
   }
   const consider = (kind, id, tx, ty, label) => {
     const w = tileToWorld(tx, ty);
-    if (closer(w.x, w.z, kind)) best = { kind, id, x: w.x, z: w.z, label };
+    if (closer(w.x, w.z, kind, id)) best = { kind, id, x: w.x, z: w.z, label };
   };
   const verb = { tree: 'Chop the tree', stone: 'Mine stone', iron: 'Mine iron', scienceGem: 'Pick up the science note' };
   for (const p of PICKUPS) {

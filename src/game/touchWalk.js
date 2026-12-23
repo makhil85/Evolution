@@ -79,16 +79,21 @@ function tapScore(canvas, camera, x, y) {
   const rect = canvas.getBoundingClientRect();
   const pt = camera.position.clone();
   return (target, height = 3) => {
-    let distance = Infinity;
+    // Distance to the projected segment, without gaps between samples.
     const base = target.y ?? 0;
-    for (let i = 0; i <= 8; i++) {
-      pt.set(target.x, base + height * i / 8, target.z).project(camera);
-      if (pt.z < -1 || pt.z > 1) continue;
-      const dx = rect.left + (1 + pt.x) * rect.width / 2 - x;
-      const dy = rect.top + (1 - pt.y) * rect.height / 2 - y;
-      distance = Math.min(distance, Math.hypot(dx, dy));
-    }
+    pt.set(target.x, base, target.z);
+    const depth = camera.position.distanceTo(pt);
+    pt.project(camera);
+    if (pt.z < -1 || pt.z > 1) return Infinity;
+    const ax = rect.left + (1 + pt.x) * rect.width / 2 - x;
+    const ay = rect.top + (1 - pt.y) * rect.height / 2 - y;
+    pt.set(target.x, base + height, target.z).project(camera);
+    const dx = rect.left + (1 + pt.x) * rect.width / 2 - x - ax;
+    const dy = rect.top + (1 - pt.y) * rect.height / 2 - y - ay;
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    const distance = Math.hypot(ax + t * dx, ay + t * dy);
     const radius = Math.max(36, Math.min(82, rect.height * 0.09));
-    return distance <= radius ? distance : Infinity;
+    // If two silhouettes overlap, prefer the one facing the player.
+    return distance <= radius ? distance + 0.5 * depth : Infinity;
   };
 }
