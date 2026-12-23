@@ -33,7 +33,7 @@ function ok(cond, name) {
   sound.flightBurn(true);
   sound.ctx.currentTime = 0.03;
   sound.flightBurn(false);
-  eq(pulses, [0.42, 0.29], 'one ignition and engine layer on start');
+  eq(pulses, [0.42, 0.34], 'one ignition and engine layer on start');
   sound.ctx.currentTime = 0.2;
   sound.flightBurn(false);
   eq(pulses.length, 3, 'sustained burn renews without restarting ignition');

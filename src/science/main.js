@@ -10,6 +10,7 @@ import { gameStorage } from '../gameStorage.js';
 import * as THREE from 'three';
 import { configureRenderer, freezeShadows, refreshStaticShadows } from '../game/toonPipeline.js';
 import { createCharacterController } from '../game/physics.js';
+import { bindTouchWalk } from '../game/touchWalk.js';
 import { createHeldKeys } from '../game/heldKeys.js';
 import { bindCameraDrag, createCameraView } from '../game/cameraView.js';
 import { addVillageJump, isGrownUp } from '../play/grownUp.js';
@@ -74,7 +75,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 
 // The camera starts behind her looking north (-z), up the main road.
-bindCameraDrag(renderer.domElement, dx => camView.drag(dx), playBlocked);
+bindCameraDrag(renderer.domElement, dx => camView.drag(dx), playBlocked, { touch: false });
+const walk = bindTouchWalk(renderer.domElement, () => !controller || playBlocked() || story?.active);
 
 /** True while a question, a play-mode card (chooser / clue) or the first-time chooser is open: no walking, no E. */
 function playBlocked() {
@@ -82,6 +84,9 @@ function playBlocked() {
 }
 
 function readInput() {
+  const direction = walk.read();
+  // Follow normally turns on left/right. Strafe with a stable heading during touch.
+  if (direction) return { ...direction, cameraYaw: camView.yaw, keepFacing: camView.view === 'follow', jump: false };
   if (playBlocked()) return { forward: 0, strafe: 0, run: false, jump: false };
   const forward = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
   const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -385,6 +390,7 @@ async function main() {
 
   hud = createHud({ mount: document.body, title: 'Chapter 1 - Science Village', resourceRows: RESOURCE_ROWS, missionGoal: 'Build the Science Center.', rank: false, signpostKey: false, cameraView: camView.view });
   hud.onCamera = toggleCamera;
+  hud.onInteract = () => { if (!playBlocked() && !story?.active) interact(); };
   // Two wrong tries on a question (lead rule): the chapter starts again.
   hud.onCorrect = () => { avatar?.play?.('cheer'); confetti(1800); };
   hud.onOutOfTries = () => {
@@ -558,7 +564,7 @@ function tick(dt) {
     }
     if (hud) {
       if (!n || playBlocked()) hud.hideInteract();
-      else hud.setInteract(usableLabel(n), 'E');
+      else hud.setInteract(usableLabel(n), walk.touched ? 'Tap' : 'E');
     }
   }
   renderer.render(scene, camera);

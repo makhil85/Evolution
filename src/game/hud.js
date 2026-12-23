@@ -630,6 +630,15 @@ export class Hud {
     this.root.appendChild(this._interact);
   }
 
+  set onInteract(action) {
+    const pill = this._interact;
+    pill.style.pointerEvents = 'auto';
+    pill.style.touchAction = 'manipulation';
+    pill.style.minHeight = '44px';
+    pill.style.cursor = 'pointer';
+    pill.onclick = () => { if (!pill.hidden && this._interactActionable) action(); };
+  }
+
   _buildToasts() {
     this._toastLayer = el('div', 'rv-toasts');
     this._toastLayer.setAttribute('role', 'log');

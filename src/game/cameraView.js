@@ -102,7 +102,7 @@ export function createCameraView(player) {
 }
 
 /** Let one pointer orbit the village camera until its gesture ends. */
-export function bindCameraDrag(canvas, drag, blocked) {
+export function bindCameraDrag(canvas, drag, blocked, { touch = true } = {}) {
   let owner = null, lastX = 0;
   function stop() {
     const id = owner;
@@ -110,6 +110,7 @@ export function bindCameraDrag(canvas, drag, blocked) {
     if (id !== null && canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
   }
   canvas.addEventListener('pointerdown', e => {
+    if (!touch && e.pointerType === 'touch') return;
     if (owner !== null || e.button !== 0 || blocked()) return;
     owner = e.pointerId;
     lastX = e.clientX;
