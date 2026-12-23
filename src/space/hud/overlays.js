@@ -174,13 +174,17 @@ export function createOverlays(host) {
       host.open((root) => {
         root.appendChild(el('div', 'sp-modal__eyebrow', first ? 'Before you launch' : 'Flying mode'));
         root.appendChild(el('h3', 'sp-modal__title', 'How much help do you want?'));
-        root.appendChild(el('p', 'sp-modal__body', 'This changes the flying and the rock-hunting, not the questions. You can change it any time from the pause menu (Esc).'));
+        const touch = globalThis.navigator?.maxTouchPoints > 0;
+        root.appendChild(el('p', 'sp-modal__body', touch
+          ? 'Choose how much help you want with flying and finding rocks. The questions stay the same.'
+          : 'This changes the flying and the rock-hunting, not the questions. You can change it any time from the pause menu (Esc).'));
         const grid = el('div', 'sp-upgrades sp-modes');
         for (const m of Object.values(modes || {})) {
           const btn = el('button', `sp-upgrade sp-mode${m.id === current ? ' is-current' : ''}`);
           btn.type = 'button';
           btn.appendChild(el('div', 'sp-upgrade__name', `${m.label} · ${m.rank}`));
-          btn.appendChild(el('div', 'sp-mode__blurb', m.blurb));
+          const blurb = touch ? m.blurb.replaceAll('Space', 'Burn').replace('Press E', 'Tap Use').replace(' (P)', '') : m.blurb;
+          btn.appendChild(el('div', 'sp-mode__blurb', blurb));
           if (m.id === current) btn.appendChild(el('div', 'sp-upgrade__req', first ? 'Suggested' : 'Current'));
           btn.addEventListener('click', () => { host.close(); resolve(m.id); });
           grid.appendChild(btn);

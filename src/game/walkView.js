@@ -34,10 +34,13 @@ export function createWalkView(scene, camera, player) {
               if (walkDepth > 0.0 && aboveFeet > 0.10 && front < walkDepth - 0.12) {
                 vec2 p = walkViewPos.xy * (walkDepth / max(front, 0.01));
                 p.y -= clamp(p.y, -0.52, 0.72);
-                float radius = length(p);
-                if (radius < 1.18) {
+                // When the lens enters a canopy or roof, leave enough view to navigate.
+                // Fade the entire foreground at arm's length, tapering to the silhouette.
+                float nearLens = 1.0 - smoothstep(0.8, 3.8, front);
+                float radius = length(p) * (1.0 - nearLens * nearLens);
+                if (radius < 1.30) {
                   float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
-                  if (radius < 0.77 + 0.41 * noise) discard;
+                  if (radius < 0.84 + 0.46 * noise) discard;
                 }
               }`);
         };
