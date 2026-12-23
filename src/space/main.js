@@ -179,7 +179,7 @@ scene.add(shipBeacon);
 const hud = createHud({ mount: document.getElementById('hud-root'), bus });
 const controls = createControls({ bus, element: renderer.domElement });
 // On-screen buttons on touch screens with no mouse (hud/touch.js): they press the same keys.
-const touch = createTouchPad(hud.root, { controls, bus, swipe: !OUTER || IS_CH5 });
+const touch = createTouchPad(hud.root, { controls, bus, swipe: true });
 // The camera view button in the left column (instruments.js): the same as C (cycleView).
 hud.instruments.cameraButton.addEventListener('click', () => {
   hud.instruments.cameraButton.blur();
@@ -778,7 +778,7 @@ function setCue(kind, text) {
   burnCue.style.display = bottomPanelUp() ? 'none' : 'block';
   burnCue.style.background = look[0];
   burnCue.style.color = look[1];
-  if (touch.enabled) text = text.replaceAll('Space', OUTER && !IS_CH5 ? '▲' : 'Burn');
+  if (touch.enabled) text = text.replaceAll('Space', 'Burn');
   if (burnCue.textContent !== text) burnCue.textContent = text;
 }
 
@@ -1306,7 +1306,7 @@ function updateBurnCue(states, thrust) {
     }
     if (ship.t - burnPlan.startT <= burnPlan.maxT) {
       help('burn', { ...bar, latched: !!burnPlan.latched });
-      cue('burn', game.mode.autoAim && !(touch.enabled && (!OUTER || IS_CH5))
+      cue('burn', game.mode.autoAim && !touch.enabled
         ? t('BURN NOW! Tap Space to start the booster.', 'BURN NOW! Tap Space.')
         : t(`BURN NOW! ${burnPlan.along ? 'Point along your path' : RETRO()}, hold Space`, `BURN NOW! ${burnPlan.along ? 'Point forward' : RETRO()}, hold Space`));
       return;
@@ -1435,7 +1435,7 @@ function updateBurnCue(states, thrust) {
   if (tau <= burnTime * 0.5 + 0.3) {
     burnPlan = { target, dvTarget: Math.abs(p.dv), along, delivered: 0, startT: ship.t, maxT: burnTime * 2 + 6, seenAt: ship.t };
     help('burn', { dvNeed: burnPlan.dvTarget, dvDone: 0, along });
-    cue('burn', game.mode.autoAim && !(touch.enabled && (!OUTER || IS_CH5))
+    cue('burn', game.mode.autoAim && !touch.enabled
       ? t('BURN NOW! Tap Space to start the booster.', 'BURN NOW! Tap Space.')
       : t(`BURN NOW! ${along ? 'Point along your path' : RETRO()}, hold Space`, `BURN NOW! ${along ? 'Point forward' : RETRO()}, hold Space`));
     return;
@@ -1536,13 +1536,23 @@ function tick(realDt, render = true, practiceDt = realDt) {
     const input = controls.sample();
     game.kidSteering = false; // on foot or in a mini-scene: not flying
     const mouse = controls.takeMouse();
+    const dragWalk = touch.enabled && (IS_CH6 || IS_CH7);
+    if (dragWalk && mouse.touch) {
+      mouse.dx = mouse.dy = 0;
+      const distance = Math.hypot(mouse.walkX, mouse.walkY);
+      if (!modalOpen && distance >= 8) {
+        const speed = Math.min(0.8, 0.32 + distance / 100);
+        input.turn = mouse.walkX * speed / distance;
+        input.thrust = -mouse.walkY * speed / distance;
+      }
+    }
     // The view button names the walk's own view while she walks (instruments.js).
     hud.instruments.setCameraLabel(activeScene.toggleView ? activeScene.viewLabel || t('Change view', 'Change view') : null, activeScene.view === 'close');
     // Walking (or a drag) is her playing too: the words wait until she stops (readGate).
     if (input.thrust || input.turn || input.strafe || input.steady || (mouse.dragging && (mouse.dx || mouse.dy))) noteInput();
     activeScene.tick(realDt, input, modalOpen ? { dx: 0, dy: 0, wheel: 0, dragging: false } : mouse, modalOpen);
     missions.tickCalm(realDt, modalOpen || game.paused || game.frozen);
-    touch.update({ onFoot: true, cinematic: false, autoAim: game.mode.autoAim, ringRun: !!activeScene.ringRun, closeFollow: activeScene.view === 'close' });
+    touch.update({ onFoot: true, cinematic: dragWalk, autoAim: game.mode.autoAim, ringRun: !!activeScene.ringRun, closeFollow: activeScene.view === 'close' });
     // On foot the flight panels and switches go (hud.css, body.sp-on-foot); the mission card and toasts stay.
     document.body.classList.toggle('sp-on-foot', !!activeScene.onFoot);
     // Ring Run needs a stable view for aiming. Render its opaque scene directly
@@ -1557,7 +1567,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   const input = controls.sample();
   const paused = modalOpen || game.paused || game.frozen;
   const mouse = controls.takeMouse();
-  const swipe = (!OUTER || IS_CH5) && touch.enabled;
+  const swipe = touch.enabled;
   const skyHold = swipe && mouse.touch && mouse.dragging;
   if (swipe && mouse.touch) { mouse.dx = mouse.dy = 0; mouse.dragging = false; }
   if (mouse.dragging && (mouse.dx || mouse.dy)) noteInput();
@@ -1678,7 +1688,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   let aimHoldFlame = false;
   // Track the moving burn vector, including between burns. Manual input
   // temporarily wins. Keep the hands-on Earth lesson and other chapters intact.
-  const guidedFlight = (!OUTER || IS_CH5) && !game.autopilot?.on;
+  const guidedFlight = (swipe || !OUTER || IS_CH5) && !game.autopilot?.on;
   const tracking = guidedFlight ? !input.turn && !game.cinematic && !paused :
     (game.mode.autoAim || landSteer) && (input.steady || xferSteer || landSteer);
   if (!earlyEarthTutorial && tracking && !game.manualAim && game.warpIndex === 0 &&
@@ -2097,6 +2107,7 @@ game.runScene = async (sceneObj) => {
       }
     } catch (e) { console.error('before walk', e); }
   }
+  if (touch.enabled) controls.clearHeld();
   activeScene = sceneObj;
   game.activeScene = sceneObj; // tests reach its debug handle through this
   renderPass.scene = sceneObj.scene;
@@ -2110,6 +2121,7 @@ game.runScene = async (sceneObj) => {
   try {
     return await sceneObj.start();
   } finally {
+    if (touch.enabled) controls.clearHeld();
     activeScene = null;
     game.activeScene = null;
     // Back at the controls at real time after a WALK (the lift, the decks, the

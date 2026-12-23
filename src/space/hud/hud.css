@@ -1180,7 +1180,7 @@ body.in-ring-run:has(.sp-hud.is-touch) .rr-tip {
   body.sp-on-foot .play-nav-text { top: 65px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); max-width: max(180px, calc(100vw - 430px)); }
 }
 @media (max-width: 600px) {
-  body.sp-on-foot .play-nav-text { top: 74px; max-width: min(60vw, 300px); }
+  body.sp-on-foot .play-nav-text { top: 84px; max-width: min(94vw, 360px); }
 }
 
 /* Chapter 4 orbit uses the sky for steering. Keep thrust separate. */
@@ -1209,7 +1209,7 @@ body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-practice-hint { z-ind
 }
 @media (max-width: 580px) {
   body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-practice-hint { bottom: 94px; max-width: calc(100vw - 24px); }
-  body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .rv-grownup-jump { bottom: 12px; }
+  body.earth-practice:not(.sp-on-foot):has(.sp-hud.is-touch.swipe-flight) .rv-grownup-jump { bottom: 12px; }
 }
 @media (max-width: 580px) { body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-retry { bottom: 22px; right: 50%; transform: translateX(50%); } }
 
@@ -1239,3 +1239,29 @@ body:not(.sp-on-foot) .sp-hud.flight-details-open .sp-touch { display: none; }
 body:not(.sp-on-foot) .sp-hud.flight-details-open .sp-view-panel { order: -1; }
 body:not(.sp-on-foot) .sp-hud.flight-details-open .sp-energy { order: -2; }
 body:has(.sp-hud.flight-details-open) .sp-ready { visibility: hidden; }
+
+/* A single drag steers on deck. Leave the middle free for the crew. */
+body.sp-on-foot:has(.sp-hud.is-touch.swipe-flight) {
+  --deck-bottom: max(10px, env(safe-area-inset-bottom));
+}
+body.sp-on-foot .sp-hud.is-touch.swipe-flight .sp-instruments--left {
+  top: 6px; left: max(8px, env(safe-area-inset-left)); width: min(134px, 38vw);
+}
+body.sp-on-foot .sp-hud.is-touch .sp-view-panel { padding: 0; }
+body.sp-on-foot .sp-hud.is-touch .sp-view-panel .sp-panel__title { display: none; }
+body.sp-on-foot .sp-hud.is-touch .sp-view__btn { min-height: 40px; font-size: 13px; margin: 0; }
+body.sp-on-foot:has(.sp-hud.is-touch.swipe-flight) :is(.sp-retry,.rv-grownup-jump) {
+  bottom: var(--deck-bottom) !important; min-height: 40px;
+}
+body.sp-on-foot .sp-hud.is-touch.swipe-flight .sp-toasts {
+  left: 50%; transform: translateX(-50%); bottom: calc(var(--deck-bottom) + 48px);
+  width: min(340px, 92vw); pointer-events: none;
+}
+body.sp-on-foot .sp-hud.is-touch .sp-toast { padding: 7px 10px; font-size: 13px; text-align: center; }
+body.sp-on-foot:has(.sp-hud.is-touch) .rv-lift {
+  max-height: calc(100dvh - 110px); overflow-y: auto; box-sizing: border-box;
+}
+body.sp-on-foot:has(.sp-hud.is-touch) .rv-lift button { min-height: 44px; }
+@media (orientation: landscape) {
+  body.sp-on-foot .sp-hud.is-touch.swipe-flight .sp-toasts { bottom: var(--deck-bottom); }
+}

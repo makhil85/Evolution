@@ -448,7 +448,12 @@ export function createMinimap(root, { onOpenMap } = {}) {
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#cdbfa9';
     const clearedJupiter = view.fromId === 'jupiter' && want === 'sun';
-    ctx.fillText((clearedJupiter ? 'Jupiter system cleared' : leaving ? `Leaving ${want === 'moon' ? 'the Moon' : BODIES[want]?.name || want} · top view` : titleFor(want)).toUpperCase(), cx, 12);
+    const compact = W < 180;
+    const location = want === 'moon' ? 'the Moon' : BODIES[want]?.name || want;
+    const label = compact
+      ? clearedJupiter ? 'Jupiter cleared' : leaving ? 'Leaving ' + location : want === 'sun' ? 'Solar system' : location
+      : (clearedJupiter ? 'Jupiter system cleared' : leaving ? `Leaving ${want === 'moon' ? 'the Moon' : BODIES[want]?.name || want} · top view` : titleFor(want));
+    ctx.fillText(label.toUpperCase(), cx, 12, W - 8);
   }
 
   return {

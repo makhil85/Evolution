@@ -41,7 +41,7 @@ export function partQuestsSteps(game) {
           spots: QUESTS,
           done: [...done],
           async onStation(id) {
-            await playQuest(id, { bus: game.bus });
+            if ((await playQuest(id, { bus: game.bus })) === false) return false;
             // The question first, then the quest counts as done: two missed
             // tries restart the act, and then she redoes this quest too. On
             // foot the question still waits for a calm moment.

@@ -13,6 +13,7 @@ import { el, openLayer } from '../../play/ui.js';
 import { injectStyles } from '../../lesson/card.js';
 import { t } from '../level.js';
 import { CREW_INFO } from './crewInfo.js';
+import { addDeckExit } from '../deckExit.js';
 import { skipButton } from '../../play/grownUp.js';
 import {
   QUESTS, BADGES, DAY_LIMIT, BONES, medbayTotals, medbayAnswer, badgeDose,
@@ -332,11 +333,12 @@ export function playQuest(id, { bus = null } = {}) {
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
   function paint() { const ok = body.ok(); doneBtn.disabled = !ok; doneBtn.classList.toggle('is-ready', ok); }
-  function finish() {
-    if (closed || !body.ok()) return;
+  function finish(back = false) {
+    if (closed || (back !== true && !body.ok())) return;
     closed = true;
     layer.close();
     if (window.__quest === api) delete window.__quest;
+    if (back === true) { finishFn(false); return; }
     finishFn({ id, moves });
   }
   doneBtn.addEventListener('click', finish);
@@ -351,6 +353,7 @@ export function playQuest(id, { bus = null } = {}) {
   // Unlock mode only: a grown-up can skip the puzzle.
   const skip = skipButton(() => { api.solve(); finish(); }, 'ls-btn ls-btn--ghost');
   if (skip) actions.prepend(skip);
+  addDeckExit(actions, () => finish(true));
   body.refresh(); paint();
   return done;
 }

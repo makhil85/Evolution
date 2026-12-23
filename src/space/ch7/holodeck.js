@@ -351,7 +351,7 @@ export function buildHolodeckScene(game = {}) {
     if (!caption) return;
     caption.querySelector('.holo-title').textContent = p === 'load' ? CAPTIONS.load : CAPTIONS.quasar;
     caption.querySelector('.holo-hint').textContent = p === 'fly'
-      ? t('Arrows: turn. Up and down: closer or further.', 'Arrows: turn. Up and down: closer or further.')
+      ? globalThis.navigator?.maxTouchPoints ? 'Drag sideways to turn. Drag up or down to zoom.' : t('Arrows: turn. Up and down: closer or further.', 'Arrows: turn. Up and down: closer or further.')
       : '';
   }
 

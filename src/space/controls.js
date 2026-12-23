@@ -67,7 +67,7 @@ export function createControls({ bus, element }) {
     tapped = useTap = jumpTap = false;
     down.clear();
     if (pointer !== null) endDrag(pointer);
-    mouse.touch = false;
+    mouse.touch = false; mouse.tap = false;
     mouse.dx = mouse.dy = mouse.wheel = 0;
   }
 
@@ -77,6 +77,11 @@ export function createControls({ bus, element }) {
     mouse.side = e.clientX < window.innerWidth / 2 ? -1 : 1;
     mouse.touch = e.pointerType === 'touch';
     mouse.dragging = true;
+    mouse.originX = e.clientX;
+    mouse.originY = e.clientY;
+    mouse.started = e.timeStamp;
+    mouse.moved = false;
+    mouse.tap = false;
     mouse.lastX = e.clientX;
     mouse.lastY = e.clientY;
     element.setPointerCapture?.(e.pointerId);
@@ -84,6 +89,16 @@ export function createControls({ bus, element }) {
 
   function onPointerMove(e) {
     if (!mouse.dragging || pointer !== e.pointerId) return;
+    if (mouse.touch) {
+      const x = e.clientX - mouse.originX, y = e.clientY - mouse.originY;
+      const distance = Math.hypot(x, y);
+      if (distance >= 8) mouse.moved = true;
+      // Follow a long swipe so reversing direction takes only a short movement.
+      if (distance > 48) {
+        mouse.originX = e.clientX - x * 48 / distance;
+        mouse.originY = e.clientY - y * 48 / distance;
+      }
+    }
     mouse.dx += e.clientX - mouse.lastX;
     mouse.dy += e.clientY - mouse.lastY;
     mouse.lastX = e.clientX;
@@ -91,6 +106,10 @@ export function createControls({ bus, element }) {
   }
 
   function onPointerUp(e) {
+    if (pointer === e.pointerId && mouse.touch) {
+      mouse.tap = e.type === 'pointerup' && !mouse.moved && e.timeStamp - mouse.started < 550 &&
+        Math.hypot(e.clientX - mouse.originX, e.clientY - mouse.originY) < 8;
+    }
     endDrag(e.pointerId);
   }
 
@@ -161,7 +180,13 @@ export function createControls({ bus, element }) {
     /** Mouse movement since the last call, then zeroed. */
     takeMouse() {
       const out = { dx: mouse.dx, dy: mouse.dy, wheel: mouse.wheel, dragging: mouse.dragging };
-      if (mouse.touch) { out.touch = true; out.side = mouse.side; }
+      if (mouse.touch) {
+        out.touch = true; out.side = mouse.side;
+        out.tap = mouse.tap;
+        mouse.tap = false;
+        out.walkX = mouse.dragging ? mouse.lastX - mouse.originX : 0;
+        out.walkY = mouse.dragging ? mouse.lastY - mouse.originY : 0;
+      }
       mouse.dx = 0; mouse.dy = 0; mouse.wheel = 0;
       return out;
     },

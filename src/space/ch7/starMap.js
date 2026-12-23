@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { el, openLayer } from '../../play/ui.js';
 import { injectStyles } from '../../lesson/card.js';
+import { addDeckExit } from '../deckExit.js';
 import { skipButton } from '../../play/grownUp.js';
 import { t, LEVEL } from '../level.js';
 import { NEIGHBOURS as STARS } from './voyage.js';
@@ -149,11 +150,12 @@ export function playStarMap({ bus = null } = {}) {
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
-  function finish() {
+  function finish(back = false) {
     if (closed) return;
     closed = true;
     layer.close();
     if (window.__starMap === api) delete window.__starMap;
+    if (back === true) { finishFn(false); return; }
     finishFn();
   }
   doneBtn.addEventListener('click', finish);
@@ -162,6 +164,7 @@ export function playStarMap({ bus = null } = {}) {
   // Unlock mode only: a grown-up can skip the card.
   const skip = skipButton(finish, 'ls-btn ls-btn--ghost');
   if (skip) actions.prepend(skip);
+  addDeckExit(actions, () => finish(true));
   doneBtn.focus();
   return done;
 }

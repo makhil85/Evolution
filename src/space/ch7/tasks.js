@@ -21,6 +21,7 @@ import { el, openLayer } from '../../play/ui.js';
 import { injectStyles } from '../../lesson/card.js';
 import { t, LEVEL } from '../level.js';
 import { CREW_INFO } from '../ch6/crewInfo.js';
+import { addDeckExit } from '../deckExit.js';
 import { skipButton } from '../../play/grownUp.js';
 import {
   TASKS, modesFor, SPLIT, JAR_SIZE, PLANTS, MICROBES, BONES,
@@ -518,11 +519,12 @@ export function playTask(id, { bus = null } = {}) {
     onClose() { try { bus?.emit?.('ui-modal', false); } catch { /* bus gone */ } },
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
-  function finish() {
-    if (closed || !ok()) return;
+  function finish(back = false) {
+    if (closed || (back !== true && !ok())) return;
     closed = true;
     layer.close();
     if (window.__tasks === api) delete window.__tasks;
+    if (back === true) { finishFn(false); return; }
     finishFn({ id, mode, moves });
   }
   retryBtn.addEventListener('click', () => { moves = 0; build(); });
@@ -540,6 +542,7 @@ export function playTask(id, { bus = null } = {}) {
   // Unlock mode only: a grown-up can skip the task.
   const skip = skipButton(() => { api.solve(); finish(); }, 'ls-btn ls-btn--ghost');
   if (skip) actions.prepend(skip);
+  addDeckExit(actions, () => finish(true));
   build();
   return done;
 }

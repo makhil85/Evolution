@@ -39,7 +39,7 @@ export function partBSteps(game) {
           models,
           done: [...done],
           async onStation(id) {
-            await playStation(id, { bus: game.bus });
+            if ((await playStation(id, { bus: game.bus })) === false) return false;
             // The question first, then the station counts as done: two missed
             // tries restart the act, and then she redoes this station too. On
             // foot the question still waits for a calm moment.

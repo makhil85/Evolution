@@ -19,6 +19,7 @@ import { el, openLayer } from '../../play/ui.js';
 import { injectStyles } from '../../lesson/card.js';
 import { t, LEVEL } from '../level.js';
 import { CREW_INFO } from '../ch6/crewInfo.js';
+import { addDeckExit } from '../deckExit.js';
 import { skipButton } from '../../play/grownUp.js';
 import { newGame, step, push, throwTool, playOut, sensibleAct, nextTarget, MODES, MODE_BLURB, ROOM, SHIP, CATCH_R, TOOLS, throwGain, throwSum, contactHint } from './floatLogic.js';
 import { arrow, label, rect } from '../../lesson/draw.js';
@@ -191,7 +192,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   const eyebrow = el('div', 'pl-eyebrow', `${t('Engine room, drive off', 'Engine room')} · ${crew.name}`);
   eyebrow.style.color = crew.color;
   const title = el('h2', 'pl-title', t('Zero g: float to the hatch', 'Float to the hatch'));
-  const tip = el('p', 'ls-line', t('Drift in a straight line. Collect 3 parts and reach the hatch. Tap or use arrows and Enter. Pick tools with 1 or 2.', 'Collect 3 parts and reach the hatch. Tap or use arrows and Enter.'));
+  const tip = el('p', 'ls-line', globalThis.navigator?.maxTouchPoints ? 'Tap a tool and direction. Collect 3 parts and reach the hatch.' : t('Drift in a straight line. Collect 3 parts and reach the hatch. Tap or use arrows and Enter. Pick tools with 1 or 2.', 'Collect 3 parts and reach the hatch. Tap or use arrows and Enter.'));
   // The modes and the tools share one row, so the card is one row shorter (it must fit the window).
   const btnRow = el('div', 'fg-row');
   const modeBtns = Object.values(MODES).map((m) => {
@@ -330,12 +331,13 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   }
 
   let layer;
-  function finish() {
-    if (closed || nextBtn.disabled) return;
+  function finish(back = false) {
+    if (closed || (back !== true && nextBtn.disabled)) return;
     closed = true;
     cancelAnimationFrame(frame);
     layer.close();
     if (window.__float === api) delete window.__float;
+    if (back === true) { finishFn(false); return; }
     finishFn({ mode: modeNow, seed: seedNow, won: true });
   }
   layer = openLayer(card, {
@@ -360,6 +362,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
   // paint() first: finish() only closes when Next is enabled, and that is set by paint().
   const skip = skipButton(() => { api.solve(); if (s) s.status = 'won'; paint(); finish(); }, 'ls-btn ls-btn--ghost');
   if (skip) actions.prepend(skip);
+  addDeckExit(actions, () => finish(true));
   newRoom(modeNow, seed);
   cv.focus();
   last = performance.now();

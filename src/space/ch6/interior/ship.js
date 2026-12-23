@@ -297,7 +297,7 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     clearRoute();
     busy = true;
     overlay.hidePrompt();
-    try { await onStation(st.id); st.done = true; } finally { busy = false; }
+    try { st.done = (await onStation(st.id)) !== false; } finally { busy = false; }
     paintStations();
     const n = nextStation();
     if (!n) finishSoon = 1.2;
@@ -514,8 +514,8 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
       // Close follow can put the overhead marker above or behind the lens.
       const px = locked ? w / 2 : (_v.x * 0.5 + 0.5) * w;
       const py = locked ? h * 0.30 : (-_v.y * 0.5 + 0.5) * h;
-      overlay.showPrompt(px, py, `${t(near.title[0], near.title[1])} · ${CREW_INFO[near.lead].name}`, { key: touch() ? 'Use' : 'E' });
-      if (pressedE) use(near).catch((e) => console.error('[ship] station', e));
+      overlay.showPrompt(px, py, `${t(near.title[0], near.title[1])} · ${CREW_INFO[near.lead].name}`, { key: touch() ? 'Tap' : 'E' });
+      if (pressedE || mouse?.tap) use(near).catch((e) => console.error('[ship] station', e));
     } else overlay.hidePrompt();
     overlay.draw(dt);
     if (finishSoon > 0) { finishSoon -= dt; if (finishSoon <= 0) finish({ done: stations.filter((s) => s.done).map((s) => s.id) }); }
@@ -561,7 +561,7 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     get view() { return viewMode; },
     get viewLabel() { return viewMode === 'close' ? 'Close follow' : viewMode === 'over' ? 'From above' : 'Behind'; },
     start() {
-      hud?.toast?.(touch() ? t('Take the lift between decks. Tap Use at a station.', 'Tap Use at a station.') : t('On board! The lift joins the decks; press E at a station.', 'On board! Press E at a station.'), { kind: 'info', ms: 5200, navigationHint: touch() });
+      hud?.toast?.(touch() ? t('Drag to walk. Tap near a station to use it.', 'Drag to walk. Tap near a station.') : t('On board! The lift joins the decks; press E at a station.', 'On board! Press E at a station.'), { kind: 'info', ms: 5200, navigationHint: touch() });
       const n = nextStation();
       if (n) routeTimer = setTimeout(() => { if (!disposed && !lift && !busy && nextStation() === n) showRoute(n, 4200); }, 5400);
       else finishSoon = 0.5;

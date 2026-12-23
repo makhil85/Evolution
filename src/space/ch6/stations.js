@@ -22,6 +22,7 @@ import {
   PACK_CARDS, PACK_LIMIT, packTotals,
   STATIONS,
 } from './stationsLogic.js';
+import { addDeckExit } from '../deckExit.js';
 import { skipButton } from '../../play/grownUp.js';
 
 const pick = (pair) => (Array.isArray(pair) ? t(pair[0], pair[1]) : pair);
@@ -40,7 +41,7 @@ const CSS = `
 .st-bar.is-good > i { background: #9fe8a8; } .st-bar.is-bad > i { background: #ff8a8a; }
 .st-num { min-width: 11em; font-weight: 800; }
 .st-grid { display: grid; gap: 4px; }
-.st-cell { min-height: 46px; border-radius: 8px; border: 2px solid rgba(255,255,255,.12); font: inherit; font-weight: 900; color: #10161f; cursor: pointer; }
+.st-cell { min-height: 46px; min-width: 0; padding: 0; white-space: nowrap; border-radius: 8px; border: 2px solid rgba(255,255,255,.12); font: inherit; font-weight: 900; color: #10161f; cursor: pointer; }
 .st-cell.is-sel { outline: 3px solid #7ff3ff; outline-offset: 1px; }
 .st-chip { padding: 8px 12px; border-radius: 12px; border: 2px solid rgba(255,255,255,.18); background: #1a2540; color: inherit; font: inherit; font-weight: 800; cursor: pointer; text-align: left; }
 .st-chip.is-on { border-color: #9fe8a8; background: rgba(126,231,135,.16); }
@@ -327,11 +328,12 @@ export function playStation(id, { bus = null } = {}) {
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
   function paint() { const ok = body.ok(); doneBtn.disabled = !ok; doneBtn.classList.toggle('is-ready', ok); }
-  function finish() {
-    if (closed || !body.ok()) return;
+  function finish(back = false) {
+    if (closed || (back !== true && !body.ok())) return;
     closed = true;
     layer.close();
     if (window.__station === api) delete window.__station;
+    if (back === true) { finishFn(false); return; }
     finishFn({ id, moves });
   }
   doneBtn.addEventListener('click', finish);
@@ -346,6 +348,7 @@ export function playStation(id, { bus = null } = {}) {
   // Unlock mode only: a grown-up can skip the puzzle.
   const skip = skipButton(() => { api.solve(); finish(); }, 'ls-btn ls-btn--ghost');
   if (skip) actions.prepend(skip);
+  addDeckExit(actions, () => finish(true));
   body.refresh(); paint();
   return done;
 }

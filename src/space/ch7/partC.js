@@ -40,7 +40,7 @@ async function walkTasks(game, ids) {
     spots,
     done: [...done].filter((id) => ids.includes(id)),
     async onStation(id) {
-      await playTask(id, { bus: game.bus });
+      if ((await playTask(id, { bus: game.bus })) === false) return false;
       // The question first, then the task counts as done.
       // ask() resolves only once the question is answered right: two wrong tries
       // reload the act from its start (hud.askQuestion never resolves), so a task

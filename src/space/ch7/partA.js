@@ -51,7 +51,7 @@ export function partASteps(game) {
           spots: [STAR_MAP_SPOT],
           models,
           async onStation() {
-            await playStarMap({ bus: game.bus });
+            if ((await playStarMap({ bus: game.bus })) === false) return false;
             // The map first, then its two questions: two missed tries restart the act.
             await game.missions.ask('c7StarMap', { calm: WALK_CALM_S });
             await game.missions.ask('c7Nearest');

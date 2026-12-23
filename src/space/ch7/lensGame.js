@@ -172,8 +172,8 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
   const eyebrow = el('div', 'pl-eyebrow', t('Holodeck · Echo the robot', 'Holodeck · Echo'));
   const title = el('h2', 'pl-title', t('Where is it really?', 'Where is it really?'));
   const tip = el('p', 'ls-line', t(
-    'Bent light shifts the image outward. Find the real star between the blue circle and the black hole. Tap or use arrows and Enter.',
-    'Blue circle to hole. Tap closer to the hole, or use arrows and Enter.',
+    'Bent light shifts the image outward. Find the real star between the blue circle and the black hole. Tap the real star.',
+    'Blue circle to hole. Tap closer to the hole.',
   ));
   const canvas = el('canvas', 'lens-canvas');
   canvas.width = W; canvas.height = H;

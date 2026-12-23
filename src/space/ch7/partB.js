@@ -44,7 +44,7 @@ export function partBSteps(game) {
         await game.runScene(createInteriorScene(game, {
           models, gait: 'lope', spots: [DROP_GENTLE],
           async onStation() {
-            await playDropTest('gentle', { bus: game.bus });
+            if ((await playDropTest('gentle', { bus: game.bus })) === false) return false;
             await game.missions.ask(BEAT.gentle, { calm: WALK_CALM_S });
           },
         }));
@@ -83,7 +83,7 @@ export function partBSteps(game) {
         await game.runScene(createInteriorScene(game, {
           models, spots: [ENGINE],
           async onStation() {
-            await playFloatGame({ bus: game.bus });
+            if ((await playFloatGame({ bus: game.bus })) === false) return false;
             await game.missions.ask(BEAT.float, { calm: WALK_CALM_S });
             // The sum of the throw (the callout's numbers), asked after the direction.
             await game.missions.ask(BEAT.sum);
@@ -107,7 +107,7 @@ export function partBSteps(game) {
         await game.runScene(createInteriorScene(game, {
           models, spots: [DROP_FULL],
           async onStation() {
-            await playDropTest('full', { bus: game.bus });
+            if ((await playDropTest('full', { bus: game.bus })) === false) return false;
             await game.missions.ask(BEAT.full, { calm: WALK_CALM_S });
           },
         }));

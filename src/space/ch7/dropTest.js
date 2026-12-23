@@ -12,6 +12,7 @@ import { el, openLayer } from '../../play/ui.js';
 import { injectStyles } from '../../lesson/card.js';
 import { t } from '../level.js';
 import { CREW_INFO } from '../ch6/crewInfo.js';
+import { addDeckExit } from '../deckExit.js';
 import { skipButton } from '../../play/grownUp.js';
 import { PUSH, DROP_H, fallSeconds } from './floatLogic.js';
 
@@ -220,12 +221,13 @@ export function playDropTest(push = 'gentle', { bus = null } = {}) {
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
   dropBtn.addEventListener('click', startDrop);
-  function finish() {
-    if (closed || doneBtn.disabled) return;
+  function finish(back = false) {
+    if (closed || (back !== true && doneBtn.disabled)) return;
     closed = true; finished = true;
     cancelAnimationFrame(frame);
     layer.close();
     if (window.__drop === api) delete window.__drop;
+    if (back === true) { finishFn(false); return; }
     finishFn({ push: target, seconds: seconds[target] ?? null });
   }
   doneBtn.addEventListener('click', finish);
@@ -241,6 +243,7 @@ export function playDropTest(push = 'gentle', { bus = null } = {}) {
   // Unlock mode only: a grown-up can skip the test.
   const skip = skipButton(() => { api.solve(); finish(); }, 'ls-btn ls-btn--ghost');
   if (skip) actions.prepend(skip);
+  addDeckExit(actions, () => finish(true));
   paint();
   return done;
 }
