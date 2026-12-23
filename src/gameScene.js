@@ -120,7 +120,7 @@ addEventListener('keydown', (e) => {
 // and walked her off the south edge of the board.
 bindCameraDrag(renderer.domElement, dx => camView.drag(dx), () => playBlocked() || hud?.isModalOpen() || launch?.active, { touch: false });
 const touchBlocked = () => !controller || playBlocked() || hud?.isModalOpen() || launch?.active || opening?.active || story?.active || arrivalNow?.active;
-const walk = bindTouchWalk(renderer.domElement, touchBlocked);
+const walk = bindTouchWalk(renderer.domElement, touchBlocked, camera, tap => onInteract?.(tap));
 
 /**
  * What a plain visit shows: always the child's own game.
@@ -309,9 +309,9 @@ function huntZoneHere() {
 }
 
 /** One press of E at a supply node (Medium / Hard). True if there was one to mine. */
-function mineHere() {
+function mineHere(selected) {
   if (!pickups || pickups.autoCollect) return false;
-  const hit = pickups.nearestWithin(player.position, MINE_REACH);
+  const hit = selected ?? pickups.nearestWithin(player.position, MINE_REACH);
   if (!hit) return false;
   tools?.swing(hit.node.resource, hit.node);
   const res = miner.hit(hit.id, playMode.mineHits, { x: hit.node.x, y: hit.node.y + 0.9, z: hit.node.z });
@@ -467,7 +467,6 @@ async function main() {
 
   hud = createHud({ mount: document.body, title: 'Chapter 3 - Ready for Lift-off', cameraView: camView.view });
   hud.onCamera = toggleCamera;
-  hud.onInteract = () => { if (!touchBlocked()) onInteract?.(); };
   // Two wrong tries on a question (lead rule): the chapter starts again.
   hud.onCorrect = () => { avatar?.play?.('cheer'); confetti(1800); };
   hud.onOutOfTries = () => {
@@ -671,11 +670,13 @@ async function main() {
     scene.add(keyBlock);
   }
   const LESSON_BEFORE = { rocket_thrust: LESSON_3A, rocket_fuel: LESSON_3C, bonus_mass: LESSON_3B, bonus_liftoff_mass: LESSON_3B };
-  onInteract = () => {
+  onInteract = (tap = null) => {
     if (launch?.active) return;
     // Hard: the treasure hunt gets the first look at every press.
     if (playMode.treasureHunt && hunt && !crystalFound()) {
-      const r = hunt.tryHere(player.position);
+      const clue = hunt.current();
+      const r = !tap || (clue && Number.isFinite(tap(clue.at))) ||
+        hunt.data.decoys?.some(d => Number.isFinite(tap(d.at))) ? hunt.tryHere(player.position) : null;
       // A wrong home's "not here" must not swallow E meant for a supply or a
       // station within reach: it answers only when nothing else is there.
       const busy = r?.kind === 'decoy' && ((!pickups.autoCollect && pickups.nearestWithin(player.position, MINE_REACH)) || stations.nearest);
@@ -686,8 +687,25 @@ async function main() {
       }
     }
     // Medium / Hard: supplies are mined with E, not swept up.
-    if (mineHere()) return;
-    const near = stations.nearest;
+    let near = stations.nearest;
+    if (tap) {
+      near = null;
+      let score = Infinity;
+      for (const station of stations.byId.values()) {
+        if (Math.hypot(player.position.x - station.x, player.position.z - station.z) > INTERACT_RADIUS ||
+            !engine.availableAt(station.id)) continue;
+        const d = tap(station, 4);
+        if (d < score) { near = station; score = d; }
+      }
+      let selected = null;
+      if (!pickups.autoCollect) for (const node of pickups.nodes) {
+        if (Math.hypot(player.position.x - node.x, player.position.z - node.z) > MINE_REACH) continue;
+        const d = tap(node, 2);
+        if (d < score) { selected = { node, id: node.id }; score = d; }
+      }
+      if (selected) return mineHere(selected);
+      if (!near) return;
+    } else if (mineHere()) return;
     if (!near) { say('  (nothing here - follow the gold marker)'); return; }
     // Ask the STATION what it has, rather than asking whether the one active
     // step happens to live here. Optional bonus puzzles are never the "current"
@@ -704,7 +722,7 @@ async function main() {
       // before the two mass puzzles.
       const lesson = LESSON_BEFORE[step.questionId];
       if (lesson && !lessonSeen(lesson.id)) {
-        lessonOnce(lesson).then(() => whenIdle()).then(() => onInteract());
+        lessonOnce(lesson).then(() => whenIdle()).then(() => onInteract(tap));
         return;
       }
       hud.askQuestion(q, (ok) => { if (ok) hud.update(engine); }, {
@@ -986,8 +1004,8 @@ function tick(dt, now = performance.now()) {
       const step = engine && engine.current();
       const isTarget = near && step && step.stationId === near.id;
       const mineable = pickups && !pickups.autoCollect ? pickups.nearestWithin(player.position, MINE_REACH) : null;
-      const key = walk.touched ? 'Tap' : 'E';
-      if (flying || touchBlocked()) hud.hideInteract();
+      const key = 'E';
+      if (walk.touched || flying || touchBlocked()) hud.hideInteract();
       else if (mineable) hud.setInteract(`Mine ${mineable.node.resource} ${miner.progressOf(mineable.id)}/${playMode.mineHits}`, key);
       else if (huntZoneHere()) hud.setInteract('Look here', key);
       else if (!near) hud.hideInteract();

@@ -1212,3 +1212,30 @@ body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-practice-hint { z-ind
   body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .rv-grownup-jump { bottom: 12px; }
 }
 @media (max-width: 580px) { body.earth-practice:has(.sp-hud.is-touch.swipe-flight) .sp-retry { bottom: 22px; right: 50%; transform: translateX(50%); } }
+
+@media (max-width: 580px), (max-height: 540px) {
+  body:not(.sp-on-foot) .sp-hud.is-touch.swipe-flight .sp-minimap { width: 108px; }
+  body:not(.sp-on-foot) .sp-hud.is-touch.swipe-flight .sp-touch:not(.is-on-foot) .sp-touch__btn {
+    height: 48px; width: clamp(60px, 18vw, 76px); padding: 0 3px; font-size: 13px;
+  }
+  body:not(.sp-on-foot) .sp-hud.is-touch.swipe-flight .sp-touch:not(.is-on-foot) .sp-touch__btn.is-up { font-size: 17px; }
+}
+
+body:not(.sp-on-foot) .sp-hud:not(.flight-details-open) .sp-view-panel { display: none; }
+@media (max-width: 580px) {
+  body:has(.sp-hud.is-touch.swipe-flight) .sp-ready {
+    font-size: 14px !important; padding: 9px 12px !important; bottom: 86px !important;
+    left: 12px !important; transform: none !important; width: calc(100vw - 160px);
+  }
+  body:has(.sp-hud.is-touch.swipe-flight) .sp-retry { bottom: 234px; right: 12px; }
+  body:not(.sp-on-foot):has(.sp-hud.is-touch.swipe-flight) .rv-grownup-jump { bottom: 90px; }
+  body:has(.sp-ready) .rv-grownup-jump { bottom: 165px !important; }
+}
+
+@media (max-height: 580px) {
+  body .sp-ready { bottom: 10px !important; padding: 8px 12px !important; font-size: 14px !important; }
+}
+body:not(.sp-on-foot) .sp-hud.flight-details-open .sp-touch { display: none; }
+body:not(.sp-on-foot) .sp-hud.flight-details-open .sp-view-panel { order: -1; }
+body:not(.sp-on-foot) .sp-hud.flight-details-open .sp-energy { order: -2; }
+body:has(.sp-hud.flight-details-open) .sp-ready { visibility: hidden; }

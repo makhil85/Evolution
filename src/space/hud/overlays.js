@@ -228,9 +228,9 @@ export function createOverlays(host) {
         const table = el('table', 'sp-controls-table');
         const swipe = document.querySelector('.sp-hud.is-touch.swipe-flight .sp-touch:not(.is-on-foot)');
         const rows = swipe ? [
-          ['Swipe sideways', 'Turn the rocket. A long swipe turns it around.'],
+          ['Hold the sky', 'Right turns clockwise. Left turns the other way. Lift to stop.'],
           ['Burn', 'Tap for a boost or hold for a longer burn.'],
-          ['Reverse', 'Push backward or stop an automatic burn.'],
+          ['Reverse', 'Push backward.'],
           ['Aim / Steady', 'Hold to aim or stop spinning.'],
           ['Use', 'Grab, scan, land or dock.'],
         ] : CONTROL_ROWS;

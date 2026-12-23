@@ -666,6 +666,10 @@ export class Hud {
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
 
+    this._later = new Map();
+    this._qClose = el('button', 'rv-btn rv-btn--ghost rv-later', 'Back to game');
+    this._qClose.type = 'button';
+    card.appendChild(this._qClose);
     this._qTitle = el('h3', 'rv-modal__title', '');
     card.appendChild(this._qTitle);
     card.setAttribute('aria-labelledby', 'rvQuestionTitle');
@@ -716,15 +720,12 @@ export class Hud {
     card.appendChild(this._qParent);
 
     const actions = el('div', 'rv-modal__actions');
-    this._qClose = el('button', 'rv-btn rv-btn--ghost', 'Close');
-    this._qClose.type = 'button';
     this._qContinue = el('button', 'rv-btn rv-btn--go', 'Continue');
     this._qContinue.type = 'button';
     this._qContinue.hidden = true;
     // Unlock mode only: a grown-up can skip (it answers right and moves on).
     this._qSkip = skipButton(() => this._skip());
     if (this._qSkip) actions.appendChild(this._qSkip);
-    actions.appendChild(this._qClose);
     actions.appendChild(this._qContinue);
     card.appendChild(actions);
 
@@ -750,14 +751,18 @@ export class Hud {
     this._qInput.addEventListener('keyup', (e) => e.stopPropagation());
     this._backdrop.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      // Questions can't be skipped (lead rule): Escape only closes one that
-      // has been answered.
-      if (e.key === 'Escape' && this._modal?.answered) this.closeQuestion();
+      if (e.key === 'Escape' && !this._modal?.failed) this.closeQuestion();
     });
     // Choice questions: Arrow or Tab moves focus along the choices (Shift+Tab
     // back). Capture phase, so it runs before the backdrop stops the event;
     // Enter on a focused choice is the browser's own click, as before.
     this._onChoiceKey = (e) => {
+      if (this._modal && e.key === 'Escape' && !this._modal.failed) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeQuestion();
+        return;
+      }
       if (!this._modal || this._qChoices.hidden) return;
       const dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key] ?? (e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0);
       const buttons = [...this._qChoices.querySelectorAll('button')];
@@ -1260,13 +1265,15 @@ export class Hud {
       return;
     }
 
+    const key = q.id || q.prompt || q;
+    const saved = this._later.get(key);
     const token = Symbol('question');
     this._modal = {
       question: q,
       cb: typeof cb === 'function' ? cb : () => {},
       validate: typeof options.validate === 'function' ? options.validate : null,
       onDismiss: typeof options.onDismiss === 'function' ? options.onDismiss : null,
-      wrongCount: 0,
+      key, wrongCount: saved?.wrongCount || 0,
       answered: false,
       token
     };
@@ -1286,10 +1293,14 @@ export class Hud {
     this._qFeedback.className = 'rv-feedback';
     this._qContinue.hidden = true;
     this._qContinue.textContent = 'Continue';
-    this._qClose.textContent = 'Close';
-    // No way out before answering (lead rule: questions can't be skipped),
-    // except the grown-up Skip in unlock mode.
-    this._qClose.hidden = true;
+    this._qClose.textContent = 'Back to game';
+    this._qClose.hidden = false;
+    this._qClose.parentElement.scrollTop = 0;
+    if (saved?.draft && !this._qTextRow.hidden) this._qInput.value = saved.draft;
+    if (saved?.wrongCount) {
+      const left = this.maxTries - saved.wrongCount;
+      this._showFeedback(left === 1 ? 'One try left.' : left + ' tries left.', 'warn');
+    }
     if (this._qSkip) this._qSkip.hidden = false;
 
     this._qParentBody.textContent = '';
@@ -1311,7 +1322,7 @@ export class Hud {
     // A text answer takes focus, so typing goes to the box instead of the
     // movement handler. A choice question focuses nothing on open: a focused
     // first choice looked already picked. Arrow or Tab moves into the list.
-    if (!this._qTextRow.hidden) setTimeout(() => { try { this._qInput.focus(); } catch { /* detached */ } }, 0);
+    if (!this._qTextRow.hidden && !navigator.maxTouchPoints) setTimeout(() => { try { if (this._modal?.token === token) this._qInput.focus(); } catch { /* detached */ } }, 0);
   }
 
   /**
@@ -1329,6 +1340,9 @@ export class Hud {
    */
   closeQuestion() {
     const session = this._modal;
+    if (session && !session.answered && !session.failed) {
+      this._later.set(session.key, { wrongCount: session.wrongCount, draft: this._qInput.value });
+    } else if (session) this._later.delete(session.key);
     this._modal = null;
     this._backdrop.hidden = true;
     this._backdrop.classList.remove('is-open');
@@ -1472,6 +1486,7 @@ export class Hud {
       if (session.wrongCount >= this.maxTries) {
         // Out of tries: show the answer, then the chapter starts again.
         session.failed = true;
+        this._qClose.hidden = true;
         if (this._qSkip) this._qSkip.hidden = true;
         this._qChoices.classList.add('is-done');
         this._qInput.disabled = true;
@@ -1497,7 +1512,7 @@ export class Hud {
     this._showFeedback(message || q.success || 'Correct!', 'good');
     try { this.onCorrect?.(); } catch { /* celebration only */ }
     this._qContinue.hidden = false;
-    this._qClose.textContent = 'Done';
+    this._qClose.hidden = true;
     try { this._qContinue.focus(); } catch { /* detached */ }
 
     // The world may start rebuilding itself behind the modal; the child keeps

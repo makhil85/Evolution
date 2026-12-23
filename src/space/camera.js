@@ -153,7 +153,18 @@ export function createFlightCamera({ camera, baseFov }) {
 
       // Stable map orientation shows the difference between nose and path.
       // Mouse drag and wheel still allow a closer look.
-      if (earth && mode === 'chase') {
+      if (earth?.departure && mode === 'chase') {
+        // During the departure pause keep the whole Earth above the ship.
+        // Look along the radius so the globe stays in frame around the orbit.
+        const r = BODIES.earth.radius;
+        const radial = Math.max(1, Math.hypot(earth.x, earth.z));
+        const aspect = Math.min(1, Math.max(0.25, camera.aspect));
+        const back = Math.max(4.6, 3.55 / aspect) * r;
+        const offset = 0.58 * r;
+        const x = -earth.x / radial, z = -earth.z / radial;
+        look.set(earth.x + offset * x, 0, earth.z + offset * z);
+        tmpPos.set(earth.x + 0.6 * back * x, 0.8 * back, earth.z + 0.6 * back * z);
+      } else if (earth && mode === 'chase') {
         const pitch = THREE.MathUtils.clamp(1.27 + pitchOffset, 0.65, 1.55);
         tmpLook.set(earth.x, BODIES.earth.radius * 0.12, earth.z);
         tmpPos.set(Math.sin(yawOffset) * Math.cos(pitch), Math.sin(pitch),

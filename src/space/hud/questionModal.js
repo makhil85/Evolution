@@ -61,13 +61,14 @@ export function createQuestionModal(host, onGrade = () => {}) {
    * @param {object} question
    * @returns {Promise<{correct: boolean, attempts: number}>}
    */
+  const savedTries = new Map();
   function askQuestion(question) {
     return new Promise((resolve) => {
       if (!question || typeof question !== 'object') {
         resolve({ correct: false, attempts: 0 });
         return;
       }
-      let attempts = 0;
+      let attempts = savedTries.get(question.id) || 0;
       let answered = false;
       let cardFinish = () => {};
 
@@ -117,9 +118,7 @@ export function createQuestionModal(host, onGrade = () => {}) {
         feedback.setAttribute('aria-live', 'assertive');
 
         const actions = el('div', 'sp-modal__actions');
-        // No "Not now" any more (lead rule, 2026-09-30): a question has to be
-        // answered, in at most MAX_TRIES tries. Continue appears once it's
-        // right - or, out of tries, as "Start this part again".
+        // Only beats with a later retry point can be left unanswered.
         const continueBtn = el('button', 'sp-btn', 'Continue');
         continueBtn.type = 'button';
         continueBtn.hidden = true;
@@ -131,6 +130,12 @@ export function createQuestionModal(host, onGrade = () => {}) {
           grade(right || String((question.answers || [])[0] ?? ''), null);
           if (answered) finish();
         }, 'sp-btn');
+        const later = el('button', 'sp-btn', 'Back to game');
+        later.type = 'button';
+        if (question.allowLater) {
+          later.addEventListener('click', () => { if (!failed && !answered) finish(); });
+          actions.append(later);
+        }
         if (skip) actions.append(skip);
         actions.append(continueBtn);
         let failed = false;
@@ -165,6 +170,7 @@ export function createQuestionModal(host, onGrade = () => {}) {
           if (answered || failed) return;
           const ok = checkAnswer(question, graded);
           onGrade(ok);
+          if (ok) later.hidden = true;
           if (!ok) {
             attempts += 1;
             if (sourceButton) {
@@ -178,6 +184,7 @@ export function createQuestionModal(host, onGrade = () => {}) {
             if (attempts >= MAX_TRIES) {
               // Out of tries: show the answer; this part of the voyage starts again.
               failed = true;
+              later.hidden = true;
               if (skip) skip.hidden = true;
               choicesWrap.classList.add('is-done');
               input.disabled = true;
@@ -218,6 +225,8 @@ export function createQuestionModal(host, onGrade = () => {}) {
         input.addEventListener('keyup', (e) => e.stopPropagation());
 
         function finish() {
+          if (question.allowLater && !answered && !failed) savedTries.set(question.id, attempts);
+          else savedTries.delete(question.id);
           host.close();
           resolve({ correct: answered, failed, attempts: Math.max(attempts, answered ? 1 : 0) });
         }

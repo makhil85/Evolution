@@ -129,7 +129,9 @@ export function createTransferPanel(root) {
   let shownPhase = '';
 
   function setText(node, text) {
-    if (root.classList.contains('is-touch')) text = text.replaceAll('Space', '▲').replace('(S stops it early.)', '(▼ stops it early.)');
+    if (root.classList.contains('is-touch') && root.classList.contains('swipe-flight')) {
+      text = text.replaceAll('Space', 'Burn').replaceAll('▶', '').replaceAll('◀', '');
+    } else if (root.classList.contains('is-touch')) text = text.replaceAll('Space', '▲').replace('(S stops it early.)', '(▼ stops it early.)');
     if (node.textContent !== text) node.textContent = text;
   }
 
@@ -266,6 +268,15 @@ export function createTransferPanel(root) {
       setText(pushSub, '');
       setText(pointKey, '');
       if (ph === 'wait' || ph === 'point') setText(whenSub, '');
+    }
+    if (!h.pilot && root.classList.contains('is-touch') && root.classList.contains('swipe-flight')) {
+      if (ph === 'wait' || ph === 'point') {
+        setText(pushBig, 'Wait');
+        line = h.auto ? 'Auto-turn is aiming. Wait for NOW.' : 'Hold left or right to aim. Wait for NOW.';
+      } else if (ph === 'burn' || ph === 'fix') {
+        line = !lined && h.auto ? 'Lining up… Hold Burn to fire when ready.'
+          : !lined ? 'Hold left or right to line up.' : 'Hold Burn. Lift at 100%.';
+      }
     }
     setText(pushLabel, h.pilot ? 'Engine' : t('Push (hold Space)', 'Push (Space)'));
     setText(say, line);

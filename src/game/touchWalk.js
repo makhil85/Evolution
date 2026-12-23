@@ -1,6 +1,7 @@
 // One finger owns a floating stick. Sliding past the rim moves the centre
 // with it, so reversing direction never requires dragging across the screen.
-export function bindTouchWalk(canvas, blocked) {
+export function bindTouchWalk(canvas, blocked, camera, tap) {
+  let dragged = false, started = 0;
   const radius = 52;
   let owner = null, x, y, direction = null;
   let touched = navigator.maxTouchPoints > 0;
@@ -24,6 +25,8 @@ export function bindTouchWalk(canvas, blocked) {
   canvas.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'touch' || owner !== null || blocked()) return;
     touched = true;
+    dragged = false;
+    started = e.timeStamp;
     owner = e.pointerId;
     x = e.clientX;
     y = e.clientY;
@@ -39,6 +42,7 @@ export function bindTouchWalk(canvas, blocked) {
       pad.hidden = true;
       return;
     }
+    dragged = true;
     const scale = Math.min(1, radius / distance);
     x = e.clientX - dx * scale;
     y = e.clientY - dy * scale;
@@ -47,7 +51,13 @@ export function bindTouchWalk(canvas, blocked) {
     pad.style.transform = `translate(${x - radius}px,${y - radius}px)`;
     knob.style.transform = `translate(${dx * scale}px,${dy * scale}px)`;
   });
-  const end = e => { if (e.pointerId === owner) stop(); };
+  const end = e => {
+    if (e.pointerId !== owner) return;
+    const select = e.type === 'pointerup' && !blocked() && !dragged &&
+      e.timeStamp - started < 500 && Math.hypot(e.clientX - x, e.clientY - y) < 8;
+    stop();
+    if (select) tap(tapScore(canvas, camera, e.clientX, e.clientY));
+  };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
   canvas.addEventListener('lostpointercapture', end);
@@ -60,5 +70,25 @@ export function bindTouchWalk(canvas, blocked) {
       // Follow normally turns on left/right. Keep its heading stable while dragging.
       return direction && { ...direction, cameraYaw: camView.yaw, keepFacing: camView.view === 'follow', jump: false };
     },
+  };
+}
+
+// Score a tap against the screen projection of an in-reach object, from
+// its base to its marker or canopy. Off-screen and behind-camera taps miss.
+function tapScore(canvas, camera, x, y) {
+  const rect = canvas.getBoundingClientRect();
+  const pt = camera.position.clone();
+  return (target, height = 3) => {
+    let distance = Infinity;
+    const base = target.y ?? 0;
+    for (let i = 0; i <= 8; i++) {
+      pt.set(target.x, base + height * i / 8, target.z).project(camera);
+      if (pt.z < -1 || pt.z > 1) continue;
+      const dx = rect.left + (1 + pt.x) * rect.width / 2 - x;
+      const dy = rect.top + (1 - pt.y) * rect.height / 2 - y;
+      distance = Math.min(distance, Math.hypot(dx, dy));
+    }
+    const radius = Math.max(36, Math.min(82, rect.height * 0.09));
+    return distance <= radius ? distance : Infinity;
   };
 }

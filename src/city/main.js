@@ -82,7 +82,7 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 // The camera starts behind her looking north (-z), up the main road.
 bindCameraDrag(renderer.domElement, dx => camView.drag(dx), playBlocked, { touch: false });
 const touchBlocked = () => !controller || playBlocked() || story?.active;
-const walk = bindTouchWalk(renderer.domElement, touchBlocked);
+const walk = bindTouchWalk(renderer.domElement, touchBlocked, camera, interact);
 
 /** True while a question, a play-mode card (chooser / clue) or the first-time chooser is open: no walking, no E. */
 function playBlocked() {
@@ -140,13 +140,21 @@ const RESOURCE_ROWS = [
 ];
 
 /** The nearest thing E would use, within reach: { kind, id, x, z, label }. */
-function nearestUsable(px, pz) {
+function nearestUsable(px, pz, tap = null) {
   let best = null;
-  let bestD = INTERACT_RADIUS;
+  let bestD = Infinity;
+  function closer(x, z, kind) {
+    const distance = Math.hypot(x - px, z - pz);
+    if (distance >= INTERACT_RADIUS) return false;
+    const height = kind === 'apple' ? 4 : kind === 'pickup' ? 1.45 : 3;
+    const score = tap ? tap({ x, z }, height) : distance;
+    if (score >= bestD) return false;
+    bestD = score;
+    return true;
+  }
   const consider = (kind, id, tx, ty, label) => {
     const w = tileToWorld(tx, ty);
-    const d = Math.hypot(w.x - px, w.z - pz);
-    if (d < bestD) { bestD = d; best = { kind, id, x: w.x, z: w.z, label }; }
+    if (closer(w.x, w.z, kind)) best = { kind, id, x: w.x, z: w.z, label };
   };
   for (const p of PICKUPS) if (!rules.isCollected(p.id)) consider('pickup', p.id, p.tx, p.ty, `Pick up ${p.res}`);
   for (const s of STATIONS) {
@@ -155,8 +163,7 @@ function nearestUsable(px, pz) {
     consider('station', s.quest, s.tx, s.ty, locked ? 'Bridge lock (closed)' : s.label);
   }
   if (newton && !newton.isBusy()) {
-    const d = Math.hypot(newton.at.x - px, newton.at.z - pz);
-    if (d < bestD) { bestD = d; best = { kind: 'apple', id: 'newton', x: newton.at.x, z: newton.at.z, label: newton.label() }; }
+    if (closer(newton.at.x, newton.at.z, 'apple')) { best = { kind: 'apple', id: 'newton', x: newton.at.x, z: newton.at.z, label: newton.label() }; }
   }
   if (!rules.state.builtFinal) consider('workshop', 'workshop', WORKSHOP_BUILD_TILE.tx, WORKSHOP_BUILD_TILE.ty, 'Build the Workshop');
   return best;
@@ -345,12 +352,14 @@ function riseStructure(target, pieces, doneMessage, questKey) {
   }, PIECE_INTERVAL_MS);
 }
 
-function interact() {
+function interact(tap = null) {
   if (!rules || !world || !controller) return;
-  const n = nearestUsable(player.position.x, player.position.z);
+  const n = nearestUsable(player.position.x, player.position.z, tap);
   // Hard mode: a clue place or a wrong home gets the first say.
   if (mode.treasureHunt && hunt && !hunt.isFound()) {
-    const h = hunt.tryHere(player.position);
+    const clue = hunt.current();
+    const h = !tap || (clue && Number.isFinite(tap(clue.at))) ||
+      hunt.data.decoys?.some(d => Number.isFinite(tap(d.at))) ? hunt.tryHere(player.position) : null;
     // A wrong home's "not here" must not swallow E meant for a resource or
     // a station within reach: it answers only when nothing else is there.
     if (h && !(h.kind === 'decoy' && n)) {
@@ -358,6 +367,7 @@ function interact() {
       return;
     }
   }
+  if (tap && !n) return;
   if (!n) { hud.toast('Walk closer to something to use it.', 'info'); return; }
   if (n.kind === 'apple') { newton.start(player.position); return; }
   if (n.kind === 'pickup') {
@@ -380,7 +390,7 @@ function interact() {
     const lesson = LESSON_BEFORE[n.id];
     if (lesson && !lessonSeen(lesson.id)) {
       // The lesson first; when it closes, E again opens the real quest.
-      lessonOnce(lesson).then(() => whenIdle()).then(() => interact());
+      lessonOnce(lesson).then(() => whenIdle()).then(() => interact(tap));
       return;
     }
     const q = QUESTIONS[n.id];
@@ -473,7 +483,6 @@ async function main() {
 
   hud = createHud({ mount: document.body, title: 'Chapter 2 - Forces and Machines', resourceRows: RESOURCE_ROWS, missionGoal: 'Build the Engineering Workshop.', rank: false, signpostKey: false, cameraView: camView.view });
   hud.onCamera = toggleCamera;
-  hud.onInteract = () => { if (!touchBlocked()) interact(); };
   // Two wrong tries on a question (lead rule): the chapter starts again.
   hud.onCorrect = () => { avatar?.play?.('cheer'); confetti(1800); };
   hud.onOutOfTries = () => {
@@ -621,8 +630,8 @@ function tick(dt) {
       world.highlight(n ? n.kind : null, n ? n.id : null);
     }
     if (hud) {
-      if (!n || playBlocked()) hud.hideInteract();
-      else hud.setInteract(usableLabel(n), walk.touched ? 'Tap' : 'E');
+      if (walk.touched || !n || playBlocked()) hud.hideInteract();
+      else hud.setInteract(usableLabel(n), 'E');
     }
   }
   renderer.render(scene, camera);

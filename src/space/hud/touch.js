@@ -182,7 +182,7 @@ export function createTouchPad(root, { controls, bus, swipe = false }) {
       const orbit = swipe && !st.onFoot;
       down.labelEl.textContent = orbit ? 'Reverse' : '▼';
       up.labelEl.textContent = orbit ? 'Burn' : wide && !st.onFoot ? '▲ Burn' : '▲';
-      use.labelEl.textContent = swipe || wide || st.onFoot ? 'Use' : 'E';
+      use.labelEl.textContent = orbit || wide || st.onFoot ? 'Use' : 'E';
       up.setAttribute('aria-label', st.ringRun ? 'Steer up' : st.onFoot ? 'Move forward' : 'Burn forward');
       aim.labelEl.textContent = aimLabel;
       aim.setAttribute('aria-label', aimLabel[0] + aimLabel.slice(1).toLowerCase());

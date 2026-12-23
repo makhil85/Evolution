@@ -366,6 +366,7 @@ export function createMissions(game) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sp-ready';
+    game.departureView = game.ship.soi;
     btn.textContent = t('Ready for the next adventure? ▶', 'Ready for the next adventure? ▶');
     btn.title = t(`Leave ${name} for the next stop (Enter)`, 'Go on (Enter)');
     Object.assign(btn.style, {
@@ -383,6 +384,7 @@ export function createMissions(game) {
       let auto = 0;
       const go = () => {
         clearInterval(auto); removeEventListener('keydown', onKey); btn.remove();
+        game.departureView = null;
         if (hold.cancel === go) hold.cancel = null;
         resolve();
       };
@@ -395,6 +397,7 @@ export function createMissions(game) {
       let apFor = 0;
       auto = setInterval(() => {
         // Burned away without pressing it: she is on her way, so the step goes on.
+        if (game.detailsPaused) return;
         if (!inClosedOrbit()) { go(); return; }
         // Her map card, a fact, a question: the button stays out of the way.
         const card = hud.isModalOpen() || anyCardOpen();
@@ -413,7 +416,8 @@ export function createMissions(game) {
     const q = questionForBeat(beat);
     if (!q || my !== gen) return;
     const intro = ['wingsFolded', 'cabinFloat', 'firstOrbit'].includes(beat);
-    const res = await presentQuestion(personalise(q));
+    // Only mission beats have a retry queue. Required final questions stay put.
+    const res = await presentQuestion({ ...personalise(q), allowLater: index < steps.length - 1 });
     if (!res || my !== gen) return;
     if (res.correct) {
       answered.add(q.id);
@@ -528,7 +532,7 @@ export function createMissions(game) {
       if (my !== gen) return;
       if (deferred.size) {
         // A newly deferred card waits for the next step instead of reopening immediately.
-        await askDeferred(my, OUTER || index === steps.length - 1 ? deferred : priorDeferred);
+        await askDeferred(my, index === steps.length - 1 ? deferred : priorDeferred);
         if (my !== gen) return;
       }
     } catch (e) {

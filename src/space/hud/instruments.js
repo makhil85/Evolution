@@ -1,4 +1,4 @@
-import { gameStorage } from '../../gameStorage.js';
+
 // The live instrument cluster: speed, fuel, cargo, the pull meter, the solar
 // meter, time-warp, the orbit readout, a radiation banner and the landing
 // panel. Everything here is built ONCE in `mount()` and then only touched in
@@ -135,19 +135,16 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
   energyPanel.appendChild(energyBody);
   left.appendChild(energyPanel);
 
-  const DETAILS_KEY = 'rocket_village_hud_details';
-  function setDetails(open, remember = true) {
+  function setDetails(open) {
     energyPanel.classList.toggle('is-collapsed', !open);
     root.classList.toggle('flight-details-open', !!open);
     energyToggle.setAttribute('aria-expanded', String(!!open));
-    if (remember) {
-      try { gameStorage().setItem(DETAILS_KEY, open ? '1' : '0'); } catch { /* private mode */ }
-    }
+    pullSum.textContent = open ? 'Paused · Resume' : 'Details';
+    energyToggle.setAttribute('aria-label', open ? 'Resume flight and close details' : 'Details');
   }
   energyToggle.addEventListener('click', () => { energyToggle.blur(); setDetails(energyPanel.classList.contains('is-collapsed')); });
-  let detailsOpen = false;
-  try { detailsOpen = gameStorage().getItem(DETAILS_KEY) === '1'; } catch { /* private mode */ }
-  setDetails(detailsOpen, false);
+  // Never restore a paused flight on reload.
+  setDetails(false);
 
   // --- fuel + cargo + warp: same column, flowing below solar -------------
   // (Originally a second, bottom-anchored absolute block: at 900px tall that

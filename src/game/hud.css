@@ -1429,3 +1429,9 @@
 }
 body:has(.rv-compact.rv-mission-open) .play-nav-text { visibility: hidden; }
 .rv-hud.rv-compact.rv-mission-open .rv-toasts { visibility: hidden; }
+
+.rv-hud .rv-modal__card .rv-later {
+  float: right; margin: 0 0 8px 10px; min-height: 44px; padding: 8px 12px;
+  border: 1px solid #80d8eb; color: #bbf3ff; background: #172e45;
+}
+.rv-hud .rv-modal__prompt { clear: both; }

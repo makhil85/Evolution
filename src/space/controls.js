@@ -74,6 +74,7 @@ export function createControls({ bus, element }) {
   function onPointerDown(e) {
     if (!enabled || modal || pointer !== null || e.button !== 0 && e.button !== 2) return;
     pointer = e.pointerId;
+    mouse.side = e.clientX < window.innerWidth / 2 ? -1 : 1;
     mouse.touch = e.pointerType === 'touch';
     mouse.dragging = true;
     mouse.lastX = e.clientX;
@@ -128,6 +129,7 @@ export function createControls({ bus, element }) {
 
   return {
     input,
+    clearHeld: onBlur,
     /** Refresh `input` from the held keys. Call once per frame before physics. */
     sample() {
       const on = enabled && !modal;
@@ -159,7 +161,7 @@ export function createControls({ bus, element }) {
     /** Mouse movement since the last call, then zeroed. */
     takeMouse() {
       const out = { dx: mouse.dx, dy: mouse.dy, wheel: mouse.wheel, dragging: mouse.dragging };
-      if (mouse.touch) out.touch = true;
+      if (mouse.touch) { out.touch = true; out.side = mouse.side; }
       mouse.dx = 0; mouse.dy = 0; mouse.wheel = 0;
       return out;
     },

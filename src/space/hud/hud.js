@@ -312,7 +312,7 @@ export class Hud {
     const act = typeof m.act === 'string' ? m.act : '';
     const rawObjective = typeof m.objective === 'string' ? m.objective : '';
     const objective = this.root.classList.contains('is-touch') ? this.root.classList.contains('swipe-flight')
-      ? rawObjective.replaceAll('Space', 'Burn').replace('turn around with the arrows', 'swipe sideways to turn around')
+      ? rawObjective.replaceAll('Space', 'Burn').replace('turn around with the arrows', 'hold either side to turn. Lift to stop')
       : rawObjective.replaceAll('Space', '▲') : rawObjective;
     const steps = Array.isArray(m.steps) ? m.steps : [];
 

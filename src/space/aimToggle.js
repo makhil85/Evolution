@@ -34,6 +34,7 @@ export function createAimToggle(game) {
   }
   function toggle() {
     game.manualAim = !game.manualAim;
+    if (game.ship && game.manualAim && !game.autopilot?.on) game.ship.angVel = 0;
     paint();
     game.hud?.toast?.(game.manualAim
       ? 'You steer now: turn left and right to turn the ship. Click the button to let it turn itself again.'
@@ -51,11 +52,11 @@ export function createAimToggle(game) {
   paint();
   return {
     /** Per frame: shown in flight (not in a cut-scene or on foot). */
-    update() {
+    update(touchSteering = false) {
       const show = !game.cinematic && !game.activeScene;
       const d = show ? '' : 'none';
       if (btn.style.display !== d) btn.style.display = d;
-      const st = show && TURN_KEYS.some((c) => game.controls?.isDown?.(c));
+      const st = show && (touchSteering || TURN_KEYS.some((c) => game.controls?.isDown?.(c)));
       if (st !== steering) { steering = st; paint(); }
     },
   };

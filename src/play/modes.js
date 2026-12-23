@@ -106,7 +106,7 @@ export function choosePlayMode({ level = 4, current = savedPlayModeId() || 'easy
     const card = el('div', 'pl-card');
     card.appendChild(el('div', 'pl-eyebrow', 'Play mode'));
     card.appendChild(el('h2', 'pl-title', title));
-    card.appendChild(el('p', 'pl-sub', touch ? 'Drag to walk. Drag farther to run. Lift to stop. Tap a nearby action to use it.' : level === 1
+    card.appendChild(el('p', 'pl-sub', touch ? 'Drag to walk. Lift to stop. Tap nearby puzzles or trees.' : level === 1
       ? 'This changes the help. The questions stay the same. You can change it any time.'
       : 'This changes the help and mining. The questions stay the same. Change it any time with the Help button.'));
 

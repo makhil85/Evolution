@@ -179,7 +179,7 @@ scene.add(shipBeacon);
 const hud = createHud({ mount: document.getElementById('hud-root'), bus });
 const controls = createControls({ bus, element: renderer.domElement });
 // On-screen buttons on touch screens with no mouse (hud/touch.js): they press the same keys.
-const touch = createTouchPad(hud.root, { controls, bus, swipe: !OUTER });
+const touch = createTouchPad(hud.root, { controls, bus, swipe: !OUTER || IS_CH5 });
 // The camera view button in the left column (instruments.js): the same as C (cycleView).
 hud.instruments.cameraButton.addEventListener('click', () => {
   hud.instruments.cameraButton.blur();
@@ -563,7 +563,7 @@ function aimHeading(states) {
   // The autopilot tidying her orbit (autopilot.js orbitFix) points her itself.
   if (game.aimOverride != null) return game.aimOverride;
   const hint = game.aimHint;
-  if (!hint) return null;
+  if (hint == null || hint === '') return null;
   const rel = ship.soi === 'sun' || !states[ship.soi] ? { vx: ship.vx, vz: ship.vz } : { vx: ship.vx - states[ship.soi].vx, vz: ship.vz - states[ship.soi].vz };
   if (hint === 'prograde') return Math.atan2(rel.vz, rel.vx);
   if (hint === 'retrograde') return Math.atan2(-rel.vz, -rel.vx);
@@ -778,7 +778,7 @@ function setCue(kind, text) {
   burnCue.style.display = bottomPanelUp() ? 'none' : 'block';
   burnCue.style.background = look[0];
   burnCue.style.color = look[1];
-  if (touch.enabled) text = text.replaceAll('Space', OUTER ? '▲' : 'Burn');
+  if (touch.enabled) text = text.replaceAll('Space', OUTER && !IS_CH5 ? '▲' : 'Burn');
   if (burnCue.textContent !== text) burnCue.textContent = text;
 }
 
@@ -1306,7 +1306,7 @@ function updateBurnCue(states, thrust) {
     }
     if (ship.t - burnPlan.startT <= burnPlan.maxT) {
       help('burn', { ...bar, latched: !!burnPlan.latched });
-      cue('burn', game.mode.autoAim
+      cue('burn', game.mode.autoAim && !(touch.enabled && (!OUTER || IS_CH5))
         ? t('BURN NOW! Tap Space to start the booster.', 'BURN NOW! Tap Space.')
         : t(`BURN NOW! ${burnPlan.along ? 'Point along your path' : RETRO()}, hold Space`, `BURN NOW! ${burnPlan.along ? 'Point forward' : RETRO()}, hold Space`));
       return;
@@ -1435,7 +1435,7 @@ function updateBurnCue(states, thrust) {
   if (tau <= burnTime * 0.5 + 0.3) {
     burnPlan = { target, dvTarget: Math.abs(p.dv), along, delivered: 0, startT: ship.t, maxT: burnTime * 2 + 6, seenAt: ship.t };
     help('burn', { dvNeed: burnPlan.dvTarget, dvDone: 0, along });
-    cue('burn', game.mode.autoAim
+    cue('burn', game.mode.autoAim && !(touch.enabled && (!OUTER || IS_CH5))
       ? t('BURN NOW! Tap Space to start the booster.', 'BURN NOW! Tap Space.')
       : t(`BURN NOW! ${along ? 'Point along your path' : RETRO()}, hold Space`, `BURN NOW! ${along ? 'Point forward' : RETRO()}, hold Space`));
     return;
@@ -1479,15 +1479,17 @@ let practicePlume = 0;
 let practicePressed = false;
 let practiceShots = 0;
 let practiceTurn = false;
-let touchHeading = null;
+let turnHeld = false;
+let previousAim = null;
+let previousAimTime = 0;
 let practiceTouch = false;
-window.addEventListener('blur', () => { touchHeading = null; });
+
 let firstBurnHeading = null;
 let wasFiring = false;
 function swipeHint(step) {
-  if (step === 'a1_arrive') return 'Tap Burn, then swipe sideways to turn around.';
-  if (step === 'a1_orbit') return 'Swipe to face backward. Tap Burn to slow down.';
-  return 'Swipe left or right to turn. Watch your path.';
+  if (step === 'a1_arrive') return 'Tap Burn. Hold the right side to turn clockwise. Lift to stop.';
+  if (step === 'a1_orbit') return 'Hold to face backward. Lift, then tap Burn.';
+  return 'Hold left or right to turn. Lift to stop.';
 }
 const practiceHint = document.createElement('div');
 practiceHint.className = 'sp-practice-hint';
@@ -1518,6 +1520,14 @@ function prof(name, t0) {
 function tick(realDt, render = true, practiceDt = realDt) {
   // F / the button: everything stops where it is until she says carry on.
   freeze.update();
+  const detailsPaused = !activeScene && !game.cinematic && hud.root.classList.contains('flight-details-open');
+  if (detailsPaused || game.detailsPaused) controls.clearHeld();
+  game.detailsPaused = detailsPaused;
+  if (detailsPaused) {
+    game.firing = false;
+    shipView.setThrottle(0);
+    return;
+  }
   // Real seconds played, for the end card (saved with the stats).
   if (!game.paused && !game.frozen && realDt < 1) { game.stats = game.stats || {}; game.stats.played = (game.stats.played || 0) + realDt; }
   if (activeScene) {
@@ -1547,27 +1557,21 @@ function tick(realDt, render = true, practiceDt = realDt) {
   const input = controls.sample();
   const paused = modalOpen || game.paused || game.frozen;
   const mouse = controls.takeMouse();
-  const swipe = !OUTER && touch.enabled;
-  if (mouse.dragging && (mouse.dx || mouse.dy)) noteInput();
-  // In orbit, a horizontal swipe sets the nose heading. One long swipe
-  // requests a half-turn. Use the ship's own torque to turn and settle.
-  const dx = swipe && mouse.touch ? mouse.dx : 0;
+  const swipe = (!OUTER || IS_CH5) && touch.enabled;
+  const skyHold = swipe && mouse.touch && mouse.dragging;
   if (swipe && mouse.touch) { mouse.dx = mouse.dy = 0; mouse.dragging = false; }
-  if (!swipe || paused || game.cinematic || ship.landedOn || game.autopilot?.on ||
-      game.warpIndex !== 0 || input.turn || input.steady) {
-    touchHeading = null;
-  } else {
-    if (dx) {
-      const halfTurn = Math.min(180, innerWidth * 0.38);
-      const remaining = (touchHeading ?? ship.angle) - ship.angle + dx * Math.PI / halfTurn;
-      touchHeading = ship.angle + Math.max(-Math.PI, Math.min(Math.PI, remaining));
-    }
-    if (touchHeading !== null) {
-      const delta = touchHeading - ship.angle;
-      if (Math.abs(delta) < 0.012 && Math.abs(ship.angVel) < 0.03) touchHeading = null;
-      else input.turn = Math.max(-1, Math.min(1, delta * 4 - ship.angVel * 2.5));
-    }
+  if (mouse.dragging && (mouse.dx || mouse.dy)) noteInput();
+  const manualTurn = skyHold && !paused && !game.cinematic && !ship.landedOn &&
+    !game.autopilot?.on && game.warpIndex === 0 && !input.steady;
+  if (manualTurn) {
+    // Each half of the sky turns in one direction. Ease in for fine adjustments.
+    if (!turnHeld) ship.angVel = 0;
+    input.turn = mouse.side;
+    ship.angVel = Math.max(-1.35, Math.min(1.35, ship.angVel));
+  } else if (turnHeld) {
+    ship.angVel = 0;
   }
+  turnHeld = !!manualTurn;
   // Is she steering by hand right now? Questions wait until she has let go
   // for a while (missions.js, QUIET_S); the autopilot's own key presses don't count.
   game.kidSteering = !game.autopilot?.on && !ship.landedOn && !game.cinematic
@@ -1612,13 +1616,13 @@ function tick(realDt, render = true, practiceDt = realDt) {
     const along = v.vx * Math.cos(ship.angle) + v.vz * Math.sin(ship.angle);
     if (tutorialStep === 'a1_orbit' && practiceTurn && along < -0.5 * v.speed) game.practiceDone = true;
     practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Your rocket slows down.'
-      : along > 0.5 * v.speed ? (swipe ? 'Boost! Swipe sideways to turn around.' : 'Boost! Now turn around with the arrows.')
+      : along > 0.5 * v.speed ? (swipe ? 'Boost! Hold right to turn clockwise. Lift to stop.' : 'Boost! Now turn around with the arrows.')
         : 'Sideways push! Watch your path bend.';
-    if (swipe && tutorialStep === 'a1_arrive' && !game.practiceDone) practiceHint.textContent = 'Swipe sideways to turn around.';
+    if (swipe && tutorialStep === 'a1_arrive' && !game.practiceDone) practiceHint.textContent = 'Hold right to turn clockwise. Lift to stop.';
     else if (practiceShots === 2) practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Now watch your speed.' : 'Two boosts done. Watch your path!';
   } else if (input.turn && !practiceTurn) {
     practiceTurn = true;
-    if (practiceShots < 2) practiceHint.textContent = swipe && tutorialStep === 'a1_arrive' ? 'Turn halfway around. Swipe again if needed.' : 'Turning changes your aim. Fire backward to brake!';
+    if (practiceShots < 2) practiceHint.textContent = swipe && tutorialStep === 'a1_arrive' ? 'Lift to stop when you face backward.' : 'Turning changes your aim. Fire backward to brake!';
   }
   if (practicing && !paused) {
     if (tutorialStep === 'a1_arrive' && !game.practiceDone && practiceTurn && firstBurnHeading !== null) {
@@ -1637,9 +1641,9 @@ function tick(realDt, render = true, practiceDt = realDt) {
   }
   if (practicePlume > 0) practicePlume = Math.max(0, practicePlume - realDt);
   practicePressed = pressed;
-  const flyThrust = earlyEarthTutorial ? Number(practiceBoost > 0) : (input.fire && input.thrust >= 0 ? 1 : input.thrust);
+  const flyThrust = earlyEarthTutorial ? Number(practiceBoost > 0) : ((input.fire || (swipe && input.tapped)) && input.thrust >= 0 ? 1 : input.thrust);
   let wantThrust = flyThrust;
-  if (liveBurn && game.mode.autoAim && !paused) {
+  if (liveBurn && game.mode.autoAim && !paused && !swipe) {
     if (flyThrust > 0) liveBurn.latched = true;
     if (flyThrust < 0 || liveBurn.dvTarget - liveBurn.delivered <= 0.001) {
       if (liveBurn.latched && flyThrust < 0) wantThrust = 0; // S = stop, not reverse
@@ -1670,20 +1674,31 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // the nose on it spun the ship - and the camera behind it - round and round.
   // She holds her attitude while warping; no burn can happen then anyway.
   const landSteer = landSteerOn() && input.turn === 0;
-  aimToggle.update();
-  let aimHoldFlame = false; // Easy holds the engine while it swings round: show a small flame then
-  if (!earlyEarthTutorial && (game.mode.autoAim || landSteer) && !game.manualAim && game.warpIndex === 0 && (input.steady || xferSteer || landSteer) && aimAngle !== null && !ship.landedOn) {
-    // Easy mode: hold Space and the ship turns itself to where the step wants
-    // it pointed. A damped P-controller on the heading error; the physics'
-    // own "steady" damping is switched off so the two don't fight.
+  aimToggle.update(!!manualTurn);
+  let aimHoldFlame = false;
+  // Track the moving burn vector, including between burns. Manual input
+  // temporarily wins. Keep the hands-on Earth lesson and other chapters intact.
+  const guidedFlight = (!OUTER || IS_CH5) && !game.autopilot?.on;
+  const tracking = guidedFlight ? !input.turn && !game.cinematic && !paused :
+    (game.mode.autoAim || landSteer) && (input.steady || xferSteer || landSteer);
+  if (!earlyEarthTutorial && tracking && !game.manualAim && game.warpIndex === 0 &&
+      aimAngle !== null && !ship.landedOn) {
     const err = Math.atan2(Math.sin(aimAngle - ship.angle), Math.cos(aimAngle - ship.angle));
-    physInput.turn = Math.max(-1, Math.min(1, err * 3 - ship.angVel * 1.4));
+    const dt = ship.t - previousAimTime;
+    const change = previousAim === null ? 0 : aimAngle - previousAim;
+    const rate = dt > 0 && dt < 0.3 ? Math.atan2(Math.sin(change), Math.cos(change)) / dt : 0;
+    const targetRate = Math.abs(rate) < 1.2 ? rate : 0;
+    previousAim = aimAngle;
+    previousAimTime = ship.t;
+    const torque = guidedFlight ? err * 5 + (targetRate - ship.angVel) * 2.7 : err * 3 - ship.angVel * 1.4;
+    physInput.turn = Math.max(-1, Math.min(1, torque));
     physInput.steady = false;
-    // While it's still swinging round, hold the engine: firing sideways wasted
-    // most of the fuel in playtest (a landing cost 3 t instead of ~1).
-    // The flame still shows a little while it swings (lead: "pressing Space it
-    // doesn't show the exhaust anymore"), so she sees the engine answer.
-    if (Math.abs(err) > 0.45 && physInput.thrust > 0) { physInput.thrust = 0; aimHoldFlame = true; }
+    if (Math.abs(err) > (guidedFlight ? 0.14 : 0.45) && physInput.thrust > 0) {
+      physInput.thrust = 0;
+      aimHoldFlame = !guidedFlight;
+    }
+  } else {
+    previousAim = null;
   }
   // Easy and Medium landings: the engine only ever BRAKES. Holding W too long
   // used to stop her and then push her back up and forward, away from the
@@ -1810,6 +1825,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // Time warp: the camera holds its direction (her path and the planet
   // beside her both sweep round once per orbit in a second or two). The
   // autopilot's turns are followed gently. Both ease back afterwards.
+  const departure = game.departureView === 'earth' && !game.cinematic && flightCam.mode === 'chase';
   const wide = (practicing || game.cinematic?.earthOpening) && flightCam.mode === 'chase';
   if (wide && tutorialAspect !== camera.aspect) {
     flightCam.frameEarthTutorial(camera.aspect);
@@ -1820,7 +1836,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   }
   flightCam.update({
     rocket: !game.aboardStarship,
-    earth: wide ? { x: states.earth.x - ship.x, z: states.earth.z - ship.z } : null,
+    earth: wide || departure ? { x: states.earth.x - ship.x, z: states.earth.z - ship.z, departure } : null,
     dt: realDt, yaw: shipView.group.rotation.y,
     hold: game.warpIndex > 0, follow: game.autopilot?.on ? 0.9 : 2.4,
     mouse: modalOpen ? { dx: 0, dy: 0, wheel: 0, dragging: false } : mouse,
@@ -1830,7 +1846,15 @@ function tick(realDt, render = true, practiceDt = realDt) {
     const scale = Math.max(1, flightCam.distance * 0.085);
     practiceScale = wide ? scale : !game.cinematic && flightCam.mode === 'chase'
       ? Math.min(practiceScale, scale) : 1;
-    shipView.group.scale.setScalar(SHIP.flightScale * practiceScale);
+  }
+  // Scale the model and its attached engine only. Keep world distances unchanged.
+  const phone = swipe && Math.min(innerWidth, innerHeight) <= 540;
+  if (!game.cinematic && !game.aboardStarship) {
+    const phoneScale = phone ? (wide ? 0.76 : Math.min(0.52, 0.68 * camera.aspect)) : 1;
+    const displayScale = departure
+      ? camera.position.length() * (phone ? 0.065 : 0.105)
+      : practiceScale * phoneScale;
+    shipView.group.scale.setScalar(SHIP.flightScale * displayScale);
   }
   // Aboard, the chase view is of the starship. Before any cinematic takes over, so a
   // cutscene blends from it (not from her rocket's old view).
@@ -1905,6 +1929,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   plannedView.update({ time: ship.t, origin: _origin, positions: states });
   if (xfer) {
     const want = aimHeading(states);
+    if (guidedFlight) xfer.auto = !game.manualAim && !input.turn;
     xfer.err = want === null ? null : Math.atan2(Math.sin(want - ship.angle), Math.cos(want - ship.angle));
   }
   hud.transfer.update(paused || modalOpen ? null : xfer);
@@ -1915,7 +1940,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
     aimHelp.err = want === null ? null : Math.atan2(Math.sin(want - ship.angle), Math.cos(want - ship.angle));
     const m = Math.atan2(mvz, mvx);
     aimHelp.motion = want === null || Math.hypot(mvx, mvz) < 0.05 ? null : Math.atan2(Math.sin(want - m), Math.cos(want - m));
-    aimHelp.auto = (!!game.mode.autoAim && !game.manualAim) || !!game.autopilot?.on || landSteerOn();
+    aimHelp.auto = ((guidedFlight || game.mode.autoAim) && !game.manualAim && !input.turn) || !!game.autopilot?.on || landSteerOn();
   }
   aimDial.update(paused || modalOpen || xfer ? null : aimHelp);
   const _tb = performance.now();
