@@ -1341,3 +1341,31 @@ body.sp-on-foot:has(.sp-hud.is-touch) .play-nav-text {
 }
 
 body.earth-practice .sp-hud.is-touch .sp-aimtoggle {display:none !important;}
+
+/* Keep question text, drawings and touch choices in the same view. */
+body:has(.sp-hud.is-touch .sp-modal .sp-choices:not(:empty)) :is(#rvBackToChapters,#rvAudio) {display:none!important;}
+.sp-hud.is-touch .sp-modal__card:has(.sp-choice) {overscroll-behavior:contain;}
+@media (max-width:540px) {
+  .sp-hud.is-touch .sp-modal:has(.sp-choice) {padding:10px;}
+  .sp-hud.is-touch .sp-modal__card:has(.sp-choice) {padding:14px;max-height:calc(100dvh - 24px);}
+  .sp-hud.is-touch .sp-modal__card:has(.sp-choice) .sp-demo {padding:0 4px;gap:2px;}
+  .sp-hud.is-touch .sp-modal__card:has(.sp-choice) .sp-demo svg {height:68px!important;}
+  .sp-hud.is-touch .sp-choice:not(.is-symbols) {min-height:44px;font-size:15px;padding:9px;}
+}
+@media (orientation:landscape) and (min-width:600px) and (max-height:520px) {
+  .sp-hud.is-touch .sp-modal:has(.sp-choice) {padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));}
+  .sp-hud.is-touch .sp-modal__card:has(> .sp-choices .sp-choice) {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:4px 14px; align-content:start; padding:10px 14px; width:min(100%,940px); max-height:calc(100dvh - 12px);
+    > * {grid-column:1;min-width:0;}
+    .sp-modal__title {font-size:19px;margin:0;}
+    .sp-modal__body {font-size:15px;line-height:1.35;margin:0;}
+    .sp-demo {flex-wrap:nowrap;gap:3px;}
+    .sp-demo svg {height:68px!important;flex:1 1 0;min-width:0;}
+    .sp-demo .sp-replay {padding-inline:7px;font-size:13px;}
+    .sp-choices {grid-column:2; grid-row:1 / span 6; margin:0; gap:6px;align-content:start;}
+    .sp-choice:not(.is-symbols) {min-height:44px;font-size:15px;padding:8px 10px;line-height:1.28;}
+    .sp-feedback {grid-column:1/-1;grid-row:7;margin:0;}
+    .sp-modal__actions {grid-column:1/-1;grid-row:8;margin:0;flex-wrap:wrap;}
+  }
+}

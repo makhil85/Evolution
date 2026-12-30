@@ -1472,3 +1472,25 @@ body.rv-question-open .rv-modal__card {overscroll-behavior:contain;touch-action:
   body.rv-question-open .rv-hud .rv-choices:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;clear:both;}
   body.rv-question-open .rv-hud .rv-choices button {font-size:15px;min-height:44px;padding:6px 10px;}
 }
+
+/* Diagram and number pad share a row on a wide touch screen. */
+@media (orientation:landscape) and (min-width:650px) and (pointer:coarse) {
+  body.rv-question-open .rv-hud .rv-modal__card:has(> .rv-visual:not([hidden]) .rv-visual__row):has(> .number-pad) {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(290px,0.95fr);
+    gap:6px 12px;align-items:start;width:min(920px,100%);
+    > * {grid-column:1/-1;min-width:0;}
+    > .rv-later {grid-column:2;grid-row:1;justify-self:end;margin:0;}
+    > .rv-modal__title {grid-column:1;grid-row:1;align-self:center;margin:0;}
+    > .rv-modal__prompt {margin:0;}
+    > .rv-visual {grid-column:1;grid-row:4 / span 2;margin:0;padding:5px 8px;}
+    .rv-visual__row {gap:4px;margin:3px 0;}
+    .rv-visual__label {min-width:64px;}
+    .rv-tile:not(.is-wide) {min-width:26px;min-height:30px;padding:0 4px;font-size:14px;}
+    > .rv-answer {grid-column:2;grid-row:4;margin:0;}
+    > .number-pad {grid-column:2;grid-row:5;margin:0!important;}
+    > .rv-workbench {grid-row:6;margin:0;}
+    > .rv-feedback {grid-row:7;}
+    > .rv-parent--modal {grid-row:8;}
+    > .rv-modal__actions {grid-row:9;}
+  }
+}
