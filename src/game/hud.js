@@ -271,7 +271,7 @@ export class Hud {
     this._missionGoal = options.missionGoal || MISSION_GOAL;
     this._buildTop(options.title || 'Evolution', options);
     this._buildSide();
-    this._smallScreen = window.matchMedia?.('(max-width: 900px), (max-height: 500px) and (pointer: coarse)');
+    this._smallScreen = window.matchMedia?.('(max-width: 900px), (pointer: coarse)');
     this._syncMissionLayout = () => {
       clearTimeout(this._missionFlashTimer);
       this._missionCard.classList.remove('is-new');

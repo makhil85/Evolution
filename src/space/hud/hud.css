@@ -1318,3 +1318,24 @@ body:has(.sp-hud.is-touch.swipe-flight:not(.flight-details-open)) .rv-grownup-ju
   .sp-hud.is-touch.guided-descent .sp-landing__verdict {font-size:12px;}
   .sp-hud.is-touch.swipe-flight .sp-minimap__hint {display:none;}
 }
+
+.rv-lift-near {
+  position:fixed; z-index:32; left:50%; transform:translateX(-50%);
+  bottom:max(16px,env(safe-area-inset-bottom)); padding:10px 20px; min-height:46px;
+  border:1px solid #ffdb96; border-radius:24px; background:#101929f2;
+  font:800 16px/1.25 system-ui,sans-serif; color:#ffdb96; touch-action:manipulation;
+}
+body.sp-on-foot:has(.sp-hud.is-touch) .rv-lift {
+  right:max(12px,env(safe-area-inset-right)) !important;
+  overscroll-behavior:contain; touch-action:pan-y;
+}
+body.sp-on-foot:has(.sp-hud.is-touch) .play-nav-text {
+  width:max-content; max-width:min(90vw,360px); text-align:center; pointer-events:none;
+}
+@media (orientation:landscape) and (max-height:500px) {
+  body.sp-on-foot:has(.sp-hud.is-touch) .play-nav-text {max-width:40vw; font-size:13px;}
+  body.sp-on-foot:has(.sp-hud.is-touch) .rv-lift {
+    top:calc(50% + 20px) !important; max-height:calc(100dvh - 95px - env(safe-area-inset-bottom));
+  }
+  body.sp-on-foot:has(.rv-lift-near:not([hidden])) .sp-hud.is-touch .sp-toasts {bottom:72px;}
+}

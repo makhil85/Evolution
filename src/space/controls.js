@@ -132,6 +132,9 @@ export function createControls({ bus, element }) {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
+  window.addEventListener('pagehide', onBlur);
+  window.addEventListener('orientationchange', onBlur);
+  window.screen?.orientation?.addEventListener?.('change', onBlur);
   element.addEventListener('pointerdown', onPointerDown);
   element.addEventListener('pointermove', onPointerMove);
   element.addEventListener('pointerup', onPointerUp);
@@ -214,6 +217,9 @@ export function createControls({ bus, element }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pagehide', onBlur);
+      window.removeEventListener('orientationchange', onBlur);
+      window.screen?.orientation?.removeEventListener?.('change', onBlur);
       down.dispose();
       element.removeEventListener('pointerdown', onPointerDown);
       element.removeEventListener('pointermove', onPointerMove);

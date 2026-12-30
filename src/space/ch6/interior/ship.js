@@ -311,6 +311,19 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
 
   // --- the lift: a small deck panel, then a fade -----------------------------------------
   let panel = null;
+  // The lift is behind the arrival camera. Offer the next deck while the
+  // explorer is by its door, even when the door itself is off screen.
+  const liftButton = document.createElement('button');
+  liftButton.type = 'button';
+  liftButton.className = 'rv-lift-near';
+  liftButton.hidden = true;
+  liftButton.addEventListener('click', () => {
+    const next = nextStation();
+    if (liftButton.hidden || !next || busy || lift || disposed) return;
+    liftButton.hidden = true;
+    takeLift(next.deck);
+  });
+  document.body.appendChild(liftButton);
   function openLiftPanel() {
     if (panel || lift) return;
     const n = nextStation();
@@ -496,10 +509,17 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     if (!near && touch() && nx?.deck === 'bridge' && deck.spec.id === 'bridge' &&
         Math.hypot(hx - nx.x, hz - nx.z) <= 3.2) near = nx;
     greet(near || nx, hx, hz, modal);
-    if (nx && !modal && !near && !inLift(hx, hz)) {
+    const byDoor = touch() && nx && !modal && !near && nx.deck !== deck.spec.id &&
+      !inLift(hx, hz) && Math.abs(hx) < 1.55 && hz >= -0.2 && hz <= 3.25;
+    liftButton.hidden = !byDoor;
+    if (byDoor) {
+      const label = 'Lift to Deck ' + decks[nx.deck].spec.n;
+      if (liftButton.textContent !== label) liftButton.textContent = label;
+    }
+    if (nx && !modal && !near && !byDoor && !inLift(hx, hz)) {
       const here = nx.deck === deck.spec.id;
       navTarget.x = here ? nx.x : 0; navTarget.z = here ? nx.z : -1.2;
-      navTarget.label = here ? t(nx.title[0], nx.title[1]) : t(`Take the lift to Deck ${decks[nx.deck].spec.n}`, `Lift to Deck ${decks[nx.deck].spec.n}`);
+      navTarget.label = here ? t(nx.title[0], nx.title[1]) : touch() ? 'Lift to Deck ' + decks[nx.deck].spec.n : t(`Take the lift to Deck ${decks[nx.deck].spec.n}`, `Lift to Deck ${decks[nx.deck].spec.n}`);
       nav.setTarget(navTarget);
     } else nav.setTarget(null);
     const cargo = nx?.deck === 'engineering' && deck.spec.id === nx.deck && nx.z > 24;
@@ -578,7 +598,7 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
     dispose() {
       disposed = true;
       clearRoute();
-      closeLiftPanel(); fade?.remove();
+      closeLiftPanel(); liftButton.remove(); fade?.remove();
       overlay.canvas.remove();
       crew.dispose();
       walker.dispose?.();

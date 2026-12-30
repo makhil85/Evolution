@@ -1406,7 +1406,7 @@
 }
 .rv-hud.rv-compact .rv-side > * { flex: none; }
 .rv-hud.rv-compact:not(.rv-mission-open) .rv-side > :not(.rv-card--mission),
-.rv-hud.rv-compact .rv-card--mission.is-collapsed :is(.rv-mission__peek, .rv-destination) {
+.rv-hud.rv-compact .rv-card--mission.is-collapsed .rv-mission__peek {
   display: none;
 }
 .rv-hud.rv-compact .rv-card--mission { order: -1; padding: 0 10px; }
@@ -1435,3 +1435,40 @@ body:has(.rv-compact.rv-mission-open) .play-nav-text { visibility: hidden; }
   border: 1px solid #80d8eb; color: #bbf3ff; background: #172e45;
 }
 .rv-hud .rv-modal__prompt { clear: both; }
+
+/* Keep the direction visible even with the inventory folded away. */
+.rv-hud.rv-compact .rv-card--mission.is-collapsed .rv-destination:not([hidden]) {
+  max-width: min(46vw, 235px); margin:0; padding:0 0 8px; border:0;
+  font-size:12px; overflow-wrap:anywhere; pointer-events:none;
+}
+.rv-hud.rv-compact .rv-side { top:calc(52px + env(safe-area-inset-top)); }
+.rv-hud.rv-compact .rv-card__toggle { min-height:44px; }
+.rv-hud.rv-compact .rv-top {right:calc(300px + env(safe-area-inset-right));left:env(safe-area-inset-left);}
+.rv-hud.rv-compact .rv-progress { min-width:0; }
+@media (max-width:900px), (max-height:500px) {
+  .rv-hud.rv-compact :is(.rv-title,.rv-rank) { display:none; }
+  .rv-hud.rv-compact .rv-top {right:calc(342px + env(safe-area-inset-right));}
+  .rv-hud.rv-compact .rv-progress {max-width:200px;}
+}
+@media (max-width:560px) {
+  .rv-hud.rv-compact .rv-top {right:287px;}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .rv-hud.rv-compact.rv-mission-open .rv-side {max-height:calc(100dvh - 65px - env(safe-area-inset-bottom));width:min(40vw,300px);}
+  .rv-hud.rv-compact .rv-card--mission.is-collapsed .rv-destination:not([hidden]) {max-width:29vw;}
+}
+
+/* Keep the chapter controls from covering a puzzle in short landscape. */
+body.rv-question-open :is(#rvSound,#rvMusic,#rvBackToChapters,.rv-grownup-jump) {display:none !important;}
+body.rv-question-open .rv-modal__card {overscroll-behavior:contain;touch-action:pan-y;}
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px) {
+  body.rv-question-open .rv-hud .rv-modal {padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));}
+  body.rv-question-open .rv-hud .rv-modal__card {width:min(100%,940px);padding:10px 14px;max-height:calc(100dvh - 12px);}
+  body.rv-question-open .rv-hud .rv-modal__title {font-size:18px;}
+  body.rv-question-open .rv-hud .rv-modal__prompt {font-size:15px;line-height:1.35;margin:5px 0;clear:none;}
+  body.rv-question-open .rv-hud .rv-modal__card .rv-later {margin-bottom:4px;}
+  body.rv-question-open .rv-hud .rv-answer {margin-top:6px;}
+  body.rv-question-open .rv-hud .rv-answer :is(input,button) {min-height:44px;padding-block:6px;}
+  body.rv-question-open .rv-hud .rv-choices:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;clear:both;}
+  body.rv-question-open .rv-hud .rv-choices button {font-size:15px;min-height:44px;padding:6px 10px;}
+}

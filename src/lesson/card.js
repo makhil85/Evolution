@@ -111,6 +111,22 @@ const CHEERS = [['Yes! Great thinking!', 'Yes! Well done!'], ['Spot on!', 'You g
 const STYLE_ID = 'lesson-styles';
 const CSS = `
 .ls-card { width: min(980px, 100%); }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  .pl-back:has(.ls-card[data-lesson]) {padding:6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));}
+  .pl-card.ls-card[data-lesson] {padding:10px 14px;max-height:calc(100dvh - 12px);overscroll-behavior:contain;}
+  .ls-card[data-lesson] .pl-title {font-size:18px;margin:0;}
+  .ls-card[data-lesson] .pl-eyebrow {margin:0;font-size:11px;}
+  .ls-card[data-lesson] .ls-stage {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;margin-top:5px;align-items:start;}
+  .ls-card[data-lesson] .ls-canvas {height:clamp(112px,calc(100dvh - 140px),260px);}
+  .ls-card[data-lesson] .ls-line {font-size:15px;line-height:1.33;}
+  .ls-card[data-lesson] .ls-actions {margin-top:6px;gap:6px;flex-wrap:wrap;}
+  .ls-card[data-lesson] .ls-btn {padding:0 10px;min-height:44px;font-size:14px;}
+  .ls-card[data-lesson] .ls-stage:has(.ls-q:not([hidden])) .ls-view {position:sticky;top:0;}
+}
+@media (pointer:coarse) and (min-width:960px) and (min-height:521px) and (orientation:landscape) {
+  .ls-card[data-lesson] .ls-stage {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:20px;}
+  .ls-card[data-lesson] .ls-canvas {height:auto;aspect-ratio:16/9;}
+}
 .ls-stage { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 8px; }
 .ls-view { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); background: #0b1222; }
 .ls-canvas { display: block; width: 100%; height: clamp(220px, 50vh, 460px); }

@@ -25,7 +25,7 @@ async function playRingRun(game) {
       compactColumns: true,
       title: t('How thick is the ice?', 'How much ice?'),
       body: hud.root?.classList.contains('is-touch')
-        ? t('Steer with the arrows. Hold FIRE to shoot blue ice and orange rock. A bump jams your gun.', 'Use the arrows. Hold FIRE to shoot ice and rock.')
+        ? t('Drag the ship to steer. On Easy and Medium the cannon fires automatically. On Hard hold FIRE. A bump jams your gun.', 'Drag the ship. It fires for you on Easy and Medium. Hold FIRE on Hard.')
         : t('Steer with arrows or WASD. Hold Space to shoot blue ice and orange rock. Aim at the center. Bumps jam your gun.', 'Use arrows or WASD. Hold Space to shoot. Bumps jam your gun.'),
       options: Object.values(LEVELS).map((L) => ({
         id: L.id, label: L.label, tag: L.id === level ? t('Suggested', 'Try this') : '',

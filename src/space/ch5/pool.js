@@ -67,7 +67,7 @@ export function playPool({ bus = null } = {}) {
   let pool = createPool(0);
   let cueId = pool.rocks.find((r) => r.cue).id;
   let aim = 0; let power = 0.6;
-  let drag = null; // {x, y} while pulling back
+  let drag = null; // Active pointer while pulling back
   let slow = 0; // real seconds of slow motion left
   let acc = 0;
   let banner = ''; let bannerT = 0;
@@ -98,7 +98,7 @@ export function playPool({ bus = null } = {}) {
     aim = Math.atan2(gold.y - cue.y, gold.x - cue.x);
     eyebrow.textContent = `${t('Space pool', 'Space pool')} · ${i + 1} of ${POOL_LEVELS.length}`;
     title.textContent = pick(pool.level.title);
-    tip.textContent = pick(pool.level.tip);
+    tip.textContent = pick(pool.level.tip) + (window.matchMedia?.('(any-pointer: coarse)').matches ? ' Drag a cue rock backwards, then release to shoot.' : '');
     [...dots.children].forEach((d, k) => { d.className = `ls-dot${k < i ? ' is-done' : k === i ? ' is-active' : ''}`; });
     banner = ''; slow = 0;
   }
@@ -122,19 +122,28 @@ export function playPool({ bus = null } = {}) {
   canvas.addEventListener('pointerdown', (e) => {
     if (pool.moving) return;
     const p = toStage(e);
-    const hit = pool.rocks.find((r) => r.cue && !r.lost && Math.hypot(r.x - p.x, r.y - p.y) < r.r + 14);
+    const bounds = canvas.getBoundingClientRect();
+    const scale = Math.min(bounds.width / STAGE_W, bounds.height / STAGE_H);
+    // At small phone sizes keep the target at least 44 CSS pixels across.
+    const radius = 22 / Math.max(scale, 0.001);
+    const hit = pool.rocks.filter((r) => r.cue && !r.lost && !r.netted)
+      .map((r) => ({ rock: r, distance: Math.hypot(r.x - p.x, r.y - p.y) }))
+      .filter(({rock, distance}) => distance <= Math.max(rock.r + 14, radius))
+      .sort((a, b) => a.distance - b.distance)[0]?.rock;
     if (!hit) return;
     cueId = hit.id;
-    drag = p;
+    drag = { pointerId: e.pointerId, moved: false };
     canvas.setPointerCapture?.(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag || drag.pointerId !== e.pointerId) return;
     const p = toStage(e); const r = pool.rocks.find((x) => x.id === cueId);
     const dx = r.x - p.x; const dy = r.y - p.y;
-    if (Math.hypot(dx, dy) > 6) { aim = Math.atan2(dy, dx); power = Math.min(1, Math.hypot(dx, dy) / 160); }
+    if (Math.hypot(dx, dy) > 6) { drag.moved = true; aim = Math.atan2(dy, dx); power = Math.min(1, Math.hypot(dx, dy) / 160); }
   });
-  canvas.addEventListener('pointerup', () => { if (drag) { drag = null; fire(); } });
+  canvas.addEventListener('pointerup', (e) => { if (drag?.pointerId === e.pointerId) { const moved = drag.moved; drag = null; if (moved) fire(); } });
+  canvas.addEventListener('pointercancel', (e) => { if (drag?.pointerId === e.pointerId) drag = null; });
+  canvas.addEventListener('lostpointercapture', (e) => { if (drag?.pointerId === e.pointerId) drag = null; });
 
   function onEvents(ev) {
     for (const e of ev) {

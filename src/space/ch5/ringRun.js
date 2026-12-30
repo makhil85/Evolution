@@ -10,7 +10,7 @@ import { createRings } from '../rings.js';
 import { t as lvl } from '../level.js';
 import { skipButton } from '../../play/grownUp.js';
 import { readMs } from '../../play/readTime.js';
-import { createRun, stepRun, result, botInput, goalMet, skipRun } from './ringRunLogic.js';
+import { createRun, stepRun, result, botInput, goalMet, skipRun, BOX } from './ringRunLogic.js';
 
 const R = 2400; // Saturn's radius in the scene (only the look matters)
 const STEP = 1 / 60;
@@ -283,6 +283,13 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}, stage = pr
 
   const run = createRun(level, seed);
   const panel = buildPanel(run.level.goal, () => skipRun(run));
+  // Touch players drag the ship itself. Easy and Medium fire continuously.
+  const assisted = level !== 'hard';
+  const touchStyle = document.createElement('style');
+  touchStyle.textContent = 'body.in-ring-run:has(.sp-hud.is-touch) .sp-touch__dpad{display:none!important}' +
+    (assisted ? 'body.in-ring-run:has(.sp-hud.is-touch) .sp-touch__actions{display:none!important}' : '');
+  document.head.appendChild(touchStyle);
+  let touchTarget = null;
   const debug = { run, auto: false, events: [] };
 
   let phase = 'count'; // count -> play -> done
@@ -380,10 +387,25 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}, stage = pr
       return;
     }
     if (phase === 'play') {
+      const isTouch = !!game.hud.root?.classList.contains('is-touch');
+      if (isTouch && mouse?.touch && mouse.dragging) {
+        if (!touchTarget) touchTarget = { x: run.ship.x, y: run.ship.y };
+        const height = game.renderer.domElement.clientHeight || window.innerHeight || 700;
+        // The same screen movement travels the same visible distance in both orientations.
+        const scale = 2 * BOX.h / Math.max(height * 0.6, 120);
+        touchTarget.x = THREE.MathUtils.clamp(touchTarget.x + mouse.dx * scale, -BOX.w, BOX.w);
+        touchTarget.y = THREE.MathUtils.clamp(touchTarget.y - mouse.dy * scale, -BOX.h, BOX.h);
+      } else {
+        touchTarget = null;
+      }
       acc += dt;
       while (acc >= STEP && !run.over) {
         acc -= STEP;
-        const inp = debug.auto ? botInput(run) : { turn: input.turn, thrust: input.thrust, fire: input.steady };
+        const inp = debug.auto ? botInput(run) : {
+          turn: touchTarget ? THREE.MathUtils.clamp((touchTarget.x - run.ship.x) * 1.3, -1, 1) : input.turn,
+          thrust: touchTarget ? THREE.MathUtils.clamp((touchTarget.y - run.ship.y) * 1.3, -1, 1) : input.thrust,
+          fire: input.steady || (isTouch && assisted),
+        };
         onEvents(stepRun(run, STEP, inp));
       }
       if (run.over) {
@@ -411,7 +433,10 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}, stage = pr
       const tip = lvl(`Arrows or WASD to steer · hold Space to fire · big rocks take ${L.bigHits} hits`,
         `Arrows or WASD steer · hold Space to shoot. Get ${L.goal.ice} ice and ${L.goal.rock} rock!`);
       // Stays up for its reading time (lead 2026-10-09), not a fixed 4 s.
-      const visibleTip = document.querySelector('.sp-hud.is-touch') ? lvl('Slide between arrows · hold FIRE to shoot', 'Slide on arrows. Hold FIRE!') : tip;
+      const visibleTip = document.querySelector('.sp-hud.is-touch')
+        ? assisted ? lvl('Drag the ship to steer · the cannon fires automatically', 'Drag to steer. Your cannon fires!')
+          : lvl('Drag the ship to steer · hold FIRE to shoot', 'Drag to steer. Hold FIRE!')
+        : tip;
       panel.tip(visibleTip);
       clearTimeout(tipTimer);
       tipTimer = setTimeout(() => panel.tip(''), readMs(visibleTip));
@@ -424,6 +449,7 @@ export function buildRingRun(game, { level = 'easy', seed = 7 } = {}, stage = pr
     dispose() {
       clearTimeout(tipTimer);
       panel.remove();
+      touchStyle.remove();
       shipParent?.add(shipView.group);
       shipView.group.position.copy(shipWas.pos);
       shipView.group.quaternion.copy(shipWas.quat);
