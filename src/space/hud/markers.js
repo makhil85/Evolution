@@ -192,6 +192,12 @@ export function createMarkers(root, { leftPanel, rightPanel } = {}) {
         y = Math.min(Math.max(y, b0.nh / 2 + 4), h - b0.nh / 2 - 4);
       }
       const keep = (margin.keep || []).concat(placed);
+      // Keep the centre of a small chase view clear. The existing offset
+      // arrow still points to the actual projected location of the target.
+      if (navigator.maxTouchPoints && (m.kind === 'target' || m.kind === 'goal')) {
+        const r = Math.min(66, w * .13, h * .12);
+        keep.push({l:w/2-r, r:w/2+r, t:h/2-r, b:h/2+r});
+      }
       if (keep.some((k) => overlaps(boxAt(x, y, text, onScreen), k))) {
         const b = boxAt(x, y, text, false);
         const tries = [];

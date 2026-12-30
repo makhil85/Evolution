@@ -162,8 +162,10 @@ export function createMinimap(root, { onOpenMap } = {}) {
     size = css;
     canvas.width = Math.round(css * dpr);
     canvas.height = Math.round(css * dpr);
-    canvas.style.width = `${css}px`;
-    canvas.style.height = `${css}px`;
+    // The map can initialise while flight controls are hidden. Keep the
+    // square drawing buffer, but always fit its visible panel.
+    canvas.style.width = '100%';
+    canvas.style.height = 'auto';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', () => { size = 0; });
