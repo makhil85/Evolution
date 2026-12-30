@@ -120,7 +120,7 @@ export function playPool({ bus = null } = {}) {
     return { x: (e.clientX - b.left - ox) / s, y: (e.clientY - b.top - oy) / s };
   };
   canvas.addEventListener('pointerdown', (e) => {
-    if (pool.moving) return;
+    if (pool.moving || drag) return;
     const p = toStage(e);
     const bounds = canvas.getBoundingClientRect();
     const scale = Math.min(bounds.width / STAGE_W, bounds.height / STAGE_H);

@@ -185,6 +185,9 @@ export function buildDeck(kit) {
   const cb = kit.batch();
   const corr = { ring: [CORR, 0, 38.3, 41.95], from: A_LIFT, to: A_END };
   floors.push(kit.floor(cb, corr));
+  // The straight end of the corridor only touches the round room at a
+  // single point. Span the gap across the open doorway for the walk map.
+  floors.push({ rect: [DOOR[0], DOOR[1], 2.6, 1.2], rot: YAW });
   roofs.push({ shape: corr, h: 3.6 }, { shape: shapeToDeck({ disc: [0, 0, R] }), h: (x, z) => domeAt(Math.hypot(x - HUB[0], z - HUB[1])) });
   band(cb, 38.3, 41.95, A_LIFT, A_END, ceilMat, { x: CORR, y: 3.6, down: true });
   if (M) {

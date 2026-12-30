@@ -110,6 +110,24 @@ const CSS_ID = 'ch7-starmap-css';
 const CSS = `
 .c7-map-canvas { display: block; width: 100%; max-width: 640px; height: auto; margin: 10px auto 0; border-radius: 14px; background: #05060c; }
 .c7-map-tip { font-size: 15px; line-height: 1.45; color: #cfe8ff; }
+@media (orientation:landscape) and (min-width:600px) and (max-height:840px) {
+  .pl-back:has(.c7-map-canvas) {padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));}
+  .ls-card[data-game="ch7-star-map"] {
+    display:grid; grid-template-columns:minmax(0,1.35fr) minmax(245px,1fr);
+    gap:8px 16px;max-height:calc(100dvh - 12px);align-items:center;
+  }
+  [data-game="ch7-star-map"] > .ls-btn {grid-column:2;grid-row:1;justify-self:end;margin:0!important;}
+  [data-game="ch7-star-map"] .pl-eyebrow {display:none;}
+  [data-game="ch7-star-map"] .pl-title {grid-column:1;grid-row:1;margin:0;}
+  [data-game="ch7-star-map"] .c7-map-canvas {grid-column:1;grid-row:2 / 5; margin:0 auto;}
+  [data-game="ch7-star-map"] :is(.ls-line,.c7-map-tip,.ls-actions) {grid-column:2; margin:0;}
+}
+@media (orientation:landscape) and (min-width:600px) and (max-height:520px) {
+  .ls-card[data-game="ch7-star-map"] {padding:8px 12px;gap:5px 12px;}
+  [data-game="ch7-star-map"] .pl-title {font-size:20px;}
+  [data-game="ch7-star-map"] :is(.ls-line,.c7-map-tip) {font-size:14px;line-height:1.25;}
+  [data-game="ch7-star-map"] .ls-actions button {padding:0 8px;min-height:44px;font-size:13px;}
+}
 `;
 function injectCss() {
   if (document.getElementById(CSS_ID)) return;

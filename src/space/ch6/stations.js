@@ -30,6 +30,29 @@ const pick = (pair) => (Array.isArray(pair) ? t(pair[0], pair[1]) : pair);
 const CSS_ID = 'ch6-stations-css';
 const CSS = `
 .st-body { display: grid; gap: 12px; margin-top: 10px; }
+@media (pointer:coarse) {
+  .st-body .st-step button {min-width:44px; min-height:44px;}
+  .st-body .st-cell {touch-action:manipulation;}
+}
+@media (orientation:landscape) and (min-width:600px) and (max-height:520px) {
+  .pl-back:has([data-game="station-shield"]) {padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));}
+  .ls-card[data-game="station-shield"] {
+    display:grid; grid-template-columns:minmax(0,1.4fr) minmax(235px,1fr);
+    grid-template-rows:auto auto auto auto auto; gap:6px 14px; padding:10px 12px;
+    max-height:calc(100dvh - 12px); align-items:center;
+  }
+  [data-game="station-shield"] > .ls-btn {grid-column:2;grid-row:1;justify-self:end;margin:0!important;}
+  [data-game="station-shield"] .pl-eyebrow {display:none;}
+  [data-game="station-shield"] .pl-title {grid-column:1; grid-row:1; font-size:20px; margin:0;}
+  [data-game="station-shield"] .ls-line {grid-column:2;grid-row:2;min-height:0;margin:0;font-size:14px;line-height:1.3;}
+  [data-game="station-shield"] .st-body {display:contents;}
+  [data-game="station-shield"] .st-grid {grid-column:1;grid-row:2 / 6;gap:4px;}
+  [data-game="station-shield"] .st-cell {min-width:0;min-height:44px;padding:0;font-size:14px;}
+  [data-game="station-shield"] .st-row {grid-column:2;grid-row:3;}
+  [data-game="station-shield"] .st-note {grid-column:2;grid-row:4;font-size:14px;line-height:1.25;}
+  [data-game="station-shield"] .ls-actions {grid-column:2;grid-row:5; margin:0;gap:4px;}
+  [data-game="station-shield"] .ls-actions button {min-height:44px;padding:0 8px;font-size:13px;}
+}
 .st-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .st-step { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: #1a2540; border: 1px solid rgba(255,255,255,.14); }
 .st-step b { min-width: 2.2em; text-align: center; font-size: 18px; }

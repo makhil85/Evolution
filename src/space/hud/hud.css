@@ -1339,3 +1339,5 @@ body.sp-on-foot:has(.sp-hud.is-touch) .play-nav-text {
   }
   body.sp-on-foot:has(.rv-lift-near:not([hidden])) .sp-hud.is-touch .sp-toasts {bottom:72px;}
 }
+
+body.earth-practice .sp-hud.is-touch .sp-aimtoggle {display:none !important;}

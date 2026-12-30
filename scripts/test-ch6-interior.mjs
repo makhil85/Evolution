@@ -122,6 +122,9 @@ try {
     const d = spec.build(kit);
     const m = map.createWalkMap({ floors: [...d.floors, LIFT_FLOOR], solids: d.solids });
     built[spec.id] = { m, roof: d.ceilingAt ?? (() => d.ceiling) };
+    if (spec.id === 'bridge') ok('straight touch walk crosses the bridge threshold', () => {
+      for (let z = 6; z <= 9; z += 0.05) assert.ok(m.fits(0, z, 0.3), 'blocked at ' + z);
+    });
     // Flood fill from the lift door with her body (the fits() test), 0.25 m steps.
     const STEP = 0.25; const seen = new Set(); const key = (i, j) => `${i},${j}`;
     const q = [[0, Math.round(1.4 / STEP)]]; seen.add(key(...q[0]));

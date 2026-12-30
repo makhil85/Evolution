@@ -1653,7 +1653,11 @@ function tick(realDt, render = true, practiceDt = realDt) {
     else if (practiceShots === 2) practiceHint.textContent = along < -0.5 * v.speed ? 'Braking! Now watch your speed.' : 'Two boosts done. Watch your path!';
   } else if (input.turn && !practiceTurn) {
     practiceTurn = true;
-    if (practiceShots < 2) practiceHint.textContent = swipe && tutorialStep === 'a1_arrive' ? 'Lift to stop when you face backward.' : 'Turning changes your aim. Fire backward to brake!';
+    if (swipe && tutorialStep === 'a1_arrive' && firstBurnHeading === null) {
+      practiceHint.textContent = 'Lift your finger. Tap Burn first, then turn around.';
+    } else if (practiceShots < 2) {
+      practiceHint.textContent = swipe && tutorialStep === 'a1_arrive' ? 'Lift to stop when you face backward.' : 'Turning changes your aim. Fire backward to brake!';
+    }
   }
   if (practicing && !paused) {
     if (tutorialStep === 'a1_arrive' && !game.practiceDone && practiceTurn && firstBurnHeading !== null) {
