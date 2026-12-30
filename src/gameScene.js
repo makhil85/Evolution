@@ -700,12 +700,15 @@ async function main() {
         if (d < score) { near = station; score = d; }
       }
       let selected = null;
-      if (!pickups.autoCollect) for (const node of pickups.nodes) {
+      for (const node of pickups.nodes) {
         if (Math.hypot(player.position.x - node.x, player.position.z - node.z) > MINE_REACH) continue;
         const d = tap(node, 2);
         if (d < score) { selected = { node, id: node.id }; score = d; }
       }
-      if (selected) return mineHere(selected);
+      if (selected) {
+        if (pickups.autoCollect) return pickups.collect(pickups.nodes.indexOf(selected.node));
+        return mineHere(selected);
+      }
       if (!near) return;
     } else if (mineHere()) return;
     if (!near) { say('  (nothing here - follow the gold marker)'); return; }

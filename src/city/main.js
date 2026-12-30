@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { configureRenderer, freezeShadows, refreshStaticShadows } from '../game/toonPipeline.js';
 import { createCharacterController } from '../game/physics.js';
 import { createHeldKeys } from '../game/heldKeys.js';
+import { createWalkGuide } from '../play/walkGuide.js';
 import { bindTouchWalk } from '../game/touchWalk.js';
 import { bindCameraDrag, createCameraView } from '../game/cameraView.js';
 import { addVillageJump, isGrownUp } from '../play/grownUp.js';
@@ -129,6 +130,7 @@ let miner = null;
 let hunt = null;
 let modeChip = null;
 let navTimer = 0;
+const guideWalk = createWalkGuide();
 let navGoal = null; // the target the arrow shows (its sign is kept on screen first)
 let filming = false;        // a film is playing: no name tags, beacons, glows, arrow or E hint
 
@@ -621,7 +623,8 @@ function tick(dt) {
   if (nav && world && rules) {
     navTimer -= gdt;
     if (navTimer <= 0) { navTimer = 0.2; navGoal = currentTarget(); nav.setTarget(navGoal); }
-    nav.update(gdt, player.position, camera.position);
+    const via = guideWalk(gdt, player.position, walk.touched && mode.navArrow ? navGoal : null, world.bodyBlocked);
+    nav.update(gdt, player.position, camera.position, via);
     hud?.setDestination(!filming && mode.targetBeacon && !mode.navArrow ? navGoal : null, player.position, INTERACT_RADIUS);
   }
   if (miner) miner.update(gdt);

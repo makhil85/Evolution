@@ -11,6 +11,7 @@ import { gameStorage } from '../gameStorage.js';
 import * as THREE from 'three';
 import { configureRenderer, freezeShadows, refreshStaticShadows } from '../game/toonPipeline.js';
 import { createCharacterController } from '../game/physics.js';
+import { createWalkGuide } from '../play/walkGuide.js';
 import { bindTouchWalk } from '../game/touchWalk.js';
 import { createHeldKeys } from '../game/heldKeys.js';
 import { bindCameraDrag, createCameraView } from '../game/cameraView.js';
@@ -121,6 +122,7 @@ let tools = null; // axe / hammer / ... in her hand while mining (play/tools.js)
 let hunt = null;
 let modeChip = null;
 let navTimer = 0;
+const guideWalk = createWalkGuide();
 let navGoal = null; // the target the arrow shows (its sign is kept on screen first)
 const PICKUP_BY_ID = new Map(PICKUPS.map((p) => [p.id, p]));
 
@@ -564,7 +566,8 @@ function tick(dt) {
   if (nav && world && rules) {
     navTimer -= gdt;
     if (navTimer <= 0) { navTimer = 0.2; navGoal = currentTarget(); nav.setTarget(navGoal); }
-    nav.update(gdt, player.position, camera.position);
+    const via = guideWalk(gdt, player.position, walk.touched && mode.navArrow ? navGoal : null, world.bodyBlocked);
+    nav.update(gdt, player.position, camera.position, via);
     hud?.setDestination(!filming && mode.targetBeacon && !mode.navArrow ? navGoal : null, player.position, INTERACT_RADIUS);
   }
   if (miner) miner.update(gdt);
