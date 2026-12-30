@@ -239,6 +239,7 @@ let onInteract = null;
 let hud = null;
 let launch = null;
 let pickups = null;
+let launchPending = false;
 let villagers = null;
 let avatar = null;
 let emotes = null;
@@ -770,6 +771,10 @@ async function main() {
       // she picks the tanks and the nose, test-flies them on the real sim,
       // and the launch flies the build she chose. Only a build that reached
       // space in a test can be launched, so the chapter's ending still comes.
+      // Extra taps while waiting for the lesson or idle timer must not
+      // queue more launch panels behind the first one.
+      if (launchPending) return;
+      launchPending = true;
       (async () => {
         await lessonOnce(LESSON_3B);
         await whenIdle(); // the tuner opens by itself after the lesson: only once she has stopped playing
@@ -786,7 +791,7 @@ async function main() {
           hud.toast('Ignition!', 'good');
         }
         hud.update(engine);
-      })();
+      })().finally(() => { launchPending = false; });
     } else {
       hud.toast(step.title || 'Nothing to do here yet.', 'info');
     }
