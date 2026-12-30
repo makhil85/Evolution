@@ -800,6 +800,10 @@
 /* Make room for the pad: pop-ups and the landing gauge sit above it. */
 .sp-hud.is-touch .sp-toasts { bottom: 176px; }
 .sp-hud.is-touch .sp-landing { bottom: 176px; }
+/* The landing verdict takes priority over the inset on narrow screens. */
+@media (max-width: 760px) {
+  .sp-hud.is-touch:has(.sp-landing:not([hidden])) .sp-minimap { display: none; }
+}
 @media (max-width: 1366px) { .sp-hud .sp-touch__dpad { left: 254px; } }
 
 /* --- orbit transfer help (transferPanel.js) ---------------------------------
