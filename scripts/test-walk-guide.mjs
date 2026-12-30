@@ -21,4 +21,18 @@ for(let i=0;i<1000;i++){
 assert(detour && Math.hypot(pos.x-12,pos.z)<3,'unreachable destination');
 assert.equal(guide(.05,pos,null,wall),null);
 assert.equal(guide(.05,pos,{x:pos.x+1,z:pos.z},wall),null);
+import {createServer} from 'vite';
+const server = await createServer({configFile:false, logLevel:'silent',server:{middlewareMode:true,hmr:false}});
+try {
+const {createCharacterController} = await server.ssrLoadModule('/src/game/physics.js');
+const target={position:{x:0,y:0,z:0},rotation:{y:0}};
+const controller=createCharacterController({target,radius:.24,solids:[
+  {type:'box',x:3,z:0,halfX:1,halfZ:2,yMin:0,yMax:3},
+  {type:'circle',x:6,z:0,radius:1,yMin:4,yMax:6}
+]});
+assert(controller.bodyBlocked(1.9,0));
+assert(!controller.bodyBlocked(1.5,0));
+assert(!controller.bodyBlocked(6,0));
+assert.deepEqual(target.position,{x:0,y:0,z:0});
+} finally { await server.close(); }
 console.log('Touch guide passed direct path, detour, range and reset checks.');

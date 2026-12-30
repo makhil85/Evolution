@@ -43,6 +43,7 @@ import { createHud } from './game/hud.js';
 import { install, whenIdle } from './play/readGate.js';
 import { audio } from './game/audio.js';
 import { QUESTIONS } from './game/questions.js';
+import { createWalkGuide } from './play/walkGuide.js';
 import { createNavArrow, schoolWalkWaypoint } from './play/navArrow.js';
 import { createMiner } from './play/mining.js';
 import { createToolHands, flyToSupplies } from './play/tools.js';
@@ -121,6 +122,8 @@ addEventListener('keydown', (e) => {
 // and walked her off the south edge of the board.
 bindCameraDrag(renderer.domElement, dx => camView.drag(dx), () => playBlocked() || hud?.isModalOpen() || launch?.active, { touch: false });
 const touchBlocked = () => !controller || playBlocked() || hud?.isModalOpen() || launch?.active || opening?.active || story?.active || arrivalNow?.active;
+const guideWalk = createWalkGuide();
+const routeBlocked = (x, z) => !village.isWalkable(x, z) || controller.bodyBlocked(x, z);
 const walk = bindTouchWalk(renderer.domElement, touchBlocked, camera, tap => onInteract?.(tap));
 
 /**
@@ -1003,7 +1006,9 @@ function tick(dt, now = performance.now()) {
   if (nav) {
     nav.setTarget(goalSpot);
     const waypoint = schoolWalkWaypoint(player.position, goalSpot, playMode.id === 'easy' && engine?.current()?.id === 'step_cadet');
-    nav.update(gdt, player.position, camera.position, waypoint);
+    const routeTarget = !waypoint && walk.touched && playMode.navArrow && controller && goalSpot?.siteId ? goalSpot : null;
+    const via = guideWalk(gdt, player.position, routeTarget, routeBlocked);
+    nav.update(gdt, player.position, camera.position, waypoint || via);
     hud?.setDestination(walkingCamera && playMode.targetBeacon && !playMode.navArrow ? goalSpot : null, player.position, INTERACT_RADIUS);
   }
   if (stations) {

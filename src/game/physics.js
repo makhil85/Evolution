@@ -474,6 +474,11 @@ export function createCharacterController(options) {
     clearSolids() { world.length = 0; },
 
     get solids() { return world; },
+    // Same clearance as horizontal movement, without moving the player.
+    bodyBlocked(x, z) {
+      const feet = groundHeightAt(x, z);
+      return world.some(s => blocksAt(s, feet) && overlapsColumn(s, x, z, radius));
+    },
     get state() { return state; },
   };
 }
