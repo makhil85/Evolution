@@ -1569,7 +1569,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
     if (input.thrust || input.turn || input.strafe || input.steady || (mouse.dragging && (mouse.dx || mouse.dy))) noteInput();
     activeScene.tick(realDt, input, modalOpen ? { dx: 0, dy: 0, wheel: 0, dragging: false } : mouse, modalOpen);
     missions.tickCalm(realDt, modalOpen || game.paused || game.frozen);
-    touch.update({ onFoot: true, cinematic: dragWalk, autoAim: game.mode.autoAim, ringRun: !!activeScene.ringRun, closeFollow: activeScene.view === 'close' });
+    touch.update({ onFoot: true, cinematic: dragWalk || !!activeScene.touchPanels, autoAim: game.mode.autoAim, ringRun: !!activeScene.ringRun, closeFollow: activeScene.view === 'close' });
     // On foot the flight panels and switches go (hud.css, body.sp-on-foot); the mission card and toasts stay.
     document.body.classList.toggle('sp-on-foot', !!activeScene.onFoot);
     // Ring Run needs a stable view for aiming. Render its opaque scene directly
@@ -1636,8 +1636,14 @@ function tick(realDt, render = true, practiceDt = realDt) {
     practiceTouch = swipe;
     practiceHint.textContent = swipe ? swipeHint(tutorialStep) : game.missions.step.objective;
   }
+  // A retry is available only while the nose points against motion.
+  // Recheck on every frame, including the frame the child taps Burn.
+  const brakeRetry = practicing && tutorialStep === 'a1_orbit' && !game.practiceDone && practiceShots >= 2;
+  const velocity = brakeRetry ? relativeSpeed(game.states) : null;
+  const brakeReady = brakeRetry && practiceTurn &&
+    velocity.vx * Math.cos(ship.angle) + velocity.vz * Math.sin(ship.angle) < -0.5 * velocity.speed;
   if (!practicing || paused) { practiceBoost = 0; practicePlume = 0; }
-  else if ((input.tapped || (pressed && !practicePressed)) && practiceShots < 2 && ship.fuel > 0) {
+  else if ((input.tapped || (pressed && !practicePressed)) && (practiceShots < 2 || brakeReady) && ship.fuel > 0) {
     // Two small impulses per exercise. Holding Space never becomes a continuous burn.
     practiceShots++;
     firstBurnHeading ??= ship.angle;
@@ -1666,12 +1672,8 @@ function tick(realDt, render = true, practiceDt = realDt) {
       if (game.practiceDone) practiceHint.textContent = 'Turn complete! Watch your path.';
     }
     if (tutorialStep === 'a1_float') game.practiceDone = practiceTurn;
-    if (tutorialStep === 'a1_orbit' && !game.practiceDone && practiceShots >= 2) {
-      // Only unlock a final attempt once the nose actually points back.
-      const v = relativeSpeed(game.states);
-      const ready = practiceTurn && v.vx * Math.cos(ship.angle) + v.vz * Math.sin(ship.angle) < -0.5 * v.speed;
-      if (ready) practiceShots = 1;
-      practiceHint.textContent = ready ? 'Tap the engine now to brake!' : 'Turn against your path to try braking again.';
+    if (brakeRetry) {
+      practiceHint.textContent = brakeReady ? (swipe ? 'Tap Burn now to brake!' : 'Press Space now to brake!') : 'Turn against your path to try braking again.';
     }
   }
   if (practicePlume > 0) practicePlume = Math.max(0, practicePlume - realDt);

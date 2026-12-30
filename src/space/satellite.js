@@ -826,6 +826,15 @@ function injectPuzzleCss() {
     .satp-bar { position:relative; }
     .satp-goal { position:absolute; left:80%; top:-2px; bottom:-2px; width:2px; background:#fff; opacity:.8; }
     .satp-bar-fill.is-good { background:linear-gradient(90deg,#2fbf71,#9dffb0); }
+    .satp-wrap:has(.satp-catch) { box-sizing:border-box; min-width:0; width:min(430px,96vw);
+      bottom:max(10px,env(safe-area-inset-bottom)); max-height:89dvh; overflow:auto; }
+    .satp-catch { display:block; width:100%; min-height:46px; margin:4px 0; padding:3px 9px 7px;
+      background:#152742; color:white; border:1px solid #7390b0; border-radius:10px; text-align:left;
+      font:inherit; pointer-events:auto; touch-action:manipulation; }
+    .satp-catch.ready { background:#105034; border-color:#9dffb0; }
+    .satp-catch:disabled { opacity:1; border-color:#9dffb0; }
+    .satp-catch .satp-label { opacity:1; }
+    @media(max-width:480px) { .satp-row:has(.satp-catch) .satp-dial { display:none; } }
     .satp-label.is-held { color:#9dffb0; opacity:1; }
   `;
   document.head.appendChild(style);
@@ -851,6 +860,16 @@ function buildPuzzleOverlay() {
   const labels = [q('l0'), q('l1')];
   const pct = (p) => `${Math.round(p * 100)}%`;
   return {
+    enableTaps(catchPanel) {
+      labels.forEach((label,i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'satp-catch';
+        label.before(button);
+        button.append(label, bars[i].parentElement);
+        button.addEventListener('click', () => catchPanel(i));
+      });
+    },
     setTitle(txt) { q('title').textContent = txt; },
     setLabels(a, b) { labels[0].textContent = a; labels[1].textContent = b; },
     /** Panel i's error from the Sun (rad), its light (0..1), and whether it's held. */
@@ -859,6 +878,13 @@ function buildPuzzleOverlay() {
       bars[i].style.width = pct(p);
       bars[i].classList.toggle('is-good', good);
       labels[i].classList.toggle('is-held', held);
+      const button = labels[i].parentElement;
+      if (button.classList.contains('satp-catch')) {
+        button.classList.toggle('ready', good && !held);
+        button.disabled = held;
+        const text = (i ? 'Bottom' : 'Top') + ' panel · ' + (held ? 'Locked' : good ? 'Tap now' : 'Wait');
+        if (labels[i].textContent !== text) labels[i].textContent = text;
+      }
     },
     setHold(f) { q('hold').style.width = pct(f); },
     setMsg(txt) { q('msg').textContent = txt; },
@@ -942,6 +968,15 @@ export function buildPanelPuzzleScene(game, { toleranceScale = 1 } = {}) {
   overlay.setLabels('Top panel: turn left', 'Bottom panel: turn right');
   overlay.add(skipButton(() => solve())); // unlock mode only
 
+  const touchPanels = globalThis.navigator?.maxTouchPoints > 0;
+  if (touchPanels) {
+    overlay.setTitle('Tap each panel when its bar turns green.');
+    overlay.enableTaps(i => {
+      const p = panels[i];
+      if (!done && !game.paused && !game.frozen && Math.cos(p.angle - sunAngle) >= GOOD) p.locked = true;
+    });
+  }
+
   let holdTime = 0;
   let done = false;
   let doneAt = 0;
@@ -963,7 +998,7 @@ export function buildPanelPuzzleScene(game, { toleranceScale = 1 } = {}) {
       ];
       let allGood = true;
       panels.forEach((p, i) => {
-        p.held = held[i];
+        p.held = solving || !!p.locked || (held[i] && !(touchPanels && game.autopilot?.on));
         if (!p.held) {
           p.phase += p.speed * dt;
           p.angle = sunAngle + swing * Math.sin(p.phase);
@@ -978,7 +1013,7 @@ export function buildPanelPuzzleScene(game, { toleranceScale = 1 } = {}) {
       });
       if (allGood) {
         holdTime += dt;
-        overlay.setMsg('Both panels in the sunshine! Keep holding...');
+        overlay.setMsg(touchPanels ? 'Both panels charging!' : 'Both panels in the sunshine! Keep holding...');
         if (holdTime >= HOLD_NEEDED) {
           done = true;
           doneAt = t;
@@ -1008,6 +1043,7 @@ export function buildPanelPuzzleScene(game, { toleranceScale = 1 } = {}) {
     scene,
     camera,
     /** Test handle. */
+    touchPanels,
     satellite: sat,
     solve,
     start() { return new Promise((resolve) => { resolveDone = resolve; }); },
