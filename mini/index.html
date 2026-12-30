@@ -95,7 +95,8 @@ function beep(f,d=.07){
  if(muted||!ac)return;
  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.64,t+d);g.gain.value=.05;g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)
 }
-$('#sound').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;ac??=new Audio();ac.resume();muted=!muted;$('#sound').setAttribute('aria-pressed',!muted);beep(640)}
+window.addEventListener('touchend',()=>{if(ac&&!muted&&ac.state!=='running')ac.resume().catch(()=>{})},{capture:true,passive:true});
+$('#sound').onclick=()=>{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;ac??=new Audio();ac.resume().catch(()=>{});muted=!muted;$('#sound').setAttribute('aria-pressed',!muted);beep(640)}
 function stopTilt(){
  permissionId++;clearTimeout(tiltTimer);removeEventListener('deviceorientation',motion);zero=null;tx=ty=0;tilting=false;$('#tilt').textContent='Tilt';$('#tilt').setAttribute('aria-pressed','false')
 }

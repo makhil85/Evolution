@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { offlineBuild } from './scripts/offline-build.js';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 
@@ -51,7 +52,7 @@ function screenshotSink() {
 }
 
 export default defineConfig({
-  plugins: [screenshotSink()],
+  plugins: [screenshotSink(), offlineBuild()],
   server: {
     host: '0.0.0.0',
     // Nothing the game loads lives in these, and the tests write hundreds of
@@ -81,6 +82,7 @@ export default defineConfig({
       // were retired to docs/legacy-chapters/ as the spec; not shipped.)
       input: {
         main: resolve(process.cwd(), 'index.html'),
+        offline: resolve(process.cwd(), 'offline.html'),
         mini: resolve(process.cwd(), 'mini/index.html'),
         chapter1: resolve(process.cwd(), 'chapter1.html'),
         chapter2: resolve(process.cwd(), 'chapter2.html'),

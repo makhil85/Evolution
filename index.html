@@ -2,7 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="./evolution-192.png">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#0d1420">
+    <link rel="apple-touch-icon" href="./evolution-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Evolution — Science Adventures</title>
     <link rel="stylesheet" href="/src/launcher/launcher.css" />
@@ -13,6 +18,7 @@
         <p class="eyebrow">Science Adventures <span id="difficulty"></span></p>
         <h1 id="greeting">Evolution</h1>
         <p class="lede" id="lede">Seven chapters. Build your scientist, then start at the beginning.</p>
+        <p><a href="./offline.html" style="color:#a8e8ff">Download for offline play and manage saves</a></p>
       </header>
 
       <section id="level-pick" aria-label="Difficulty">
@@ -52,6 +58,7 @@
                spellcheck="false" placeholder="Zara" aria-label="Name" />
         <p id="name-error" class="error" role="alert"></p>
         <button type="submit" class="primary" id="name-next">Next: choose a look</button>
+        <p><a href="./offline.html" style="color:#a8e8ff">Set up offline play or restore a save</a></p>
       </form>
     </div>
 

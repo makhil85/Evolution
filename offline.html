@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./evolution-192.png">
+<title>Evolution offline play</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,sans-serif;background:#0d1420;color:#eaf2ff;margin:0;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+main{max-width:620px;margin:auto}section{background:#161f30;border:1px solid #364961;border-radius:18px;padding:18px;margin:16px 0}
+h1{font-size:clamp(25px,6vw,36px);margin:.5em 0}h2{font-size:20px;margin:0 0 8px}
+p{margin:9px 0}button,.button{display:inline-block;min-height:46px;border:0;border-radius:12px;padding:11px 16px;font:700 16px system-ui;color:#15233a;background:#7de3ff;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+a{color:#a8e8ff}progress{width:100%;height:16px}small{color:#bfcee0}.actions{display:flex;flex-wrap:wrap;gap:8px}
+</style></head><body><main>
+<a href="./index.html">← Back to Evolution</a>
+<h1>Play offline</h1>
+<section><h2>Download the game</h2>
+<p>Save all seven chapters and Mini on this device. Keep this page open until the download finishes.</p>
+<p id="download-state" role="status" aria-live="polite">Connect to download Evolution for offline play.</p>
+<progress id="download-progress" hidden max="100" value="0"></progress>
+<button id="download-game" type="button">Download for offline play</button>
+<p><small>On iPhone or iPad, open Evolution in Safari, tap Share, choose Add to Home Screen, and turn on Open as Web App if offered. Open Evolution from that icon and download the game there. Then test with Airplane Mode on.</small></p>
+<p><small>Keep enough storage free. Offline files may be removed if browser storage is cleared. Your saves stay on this device until you back them up.</small></p>
+</section>
+<section><h2>Back up progress</h2><p>Save a copy to Files so you can restore it on this device or move it to another device.</p>
+<div class="actions"><button type="button" id="backup-save">Save progress</button><label class="button" for="backup-load">Restore progress</label><input type="file" id="backup-load" accept="application/json,.json" hidden></div>
+<p id="backup-state" role="status" aria-live="polite"></p>
+</section>
+<script type="module" src="/src/launcher/offline.js"></script>
+</main></body></html>

@@ -1265,3 +1265,56 @@ body.sp-on-foot:has(.sp-hud.is-touch) .rv-lift button { min-height: 44px; }
 @media (orientation: landscape) {
   body.sp-on-foot .sp-hud.is-touch.swipe-flight .sp-toasts { bottom: var(--deck-bottom); }
 }
+
+/* Touch flight keeps only the action for the current task on the sky. */
+.sp-hud.is-touch:not(.flight-details-open):not(.low-fuel) .sp-supplies,
+.sp-hud.is-touch:not(.flight-details-open) .sp-orbit,
+.sp-hud.is-touch .guided-orbit .is-down-arrow,
+.sp-hud.is-touch .guided-orbit .is-aim,
+.sp-hud.is-touch .sp-touch:not(.is-on-foot):not(.can-use) .is-use,
+.sp-hud.is-touch.guided-descent :is(.sp-minimap,.sp-aim,.sp-xfer,.sp-touch__actions,.sp-toggles),
+body:has(.sp-hud.is-touch.guided-descent) #burnCue { display:none !important; }
+.sp-hud.is-touch.guided-descent .sp-touch:not(.is-on-foot) .sp-touch__dpad {
+  left:50%; right:auto; transform:translateX(-50%);
+}
+.sp-hud.is-touch.guided-descent .sp-touch:not(.is-on-foot) .sp-touch__btn.is-up {
+  width:clamp(146px,42vw,240px); min-height:52px; font-size:16px;
+}
+.sp-hud.is-touch.guided-descent .sp-landing {
+  bottom: calc(74px + env(safe-area-inset-bottom)); width:min(92vw,365px);
+  padding:10px 14px; --hud-scale:1;
+}
+body:has(.sp-hud.is-touch.guided-descent) .sp-retry {bottom:max(14px,env(safe-area-inset-bottom));right:6px;}
+body:has(.sp-hud.is-touch.guided-descent) .rv-grownup-jump {bottom:max(14px,env(safe-area-inset-bottom)) !important;left:6px;}
+.sp-hud.is-touch.guided-descent .sp-landing__labels {display:none;}
+@media (max-height: 500px) and (orientation:landscape) {
+  .sp-hud.is-touch.guided-descent .sp-landing { left:14px; transform:none; bottom:70px; width: min(33vw,255px); padding:8px; }
+  .sp-hud.is-touch.guided-descent .sp-landing__head {flex-wrap:wrap;margin-bottom:4px}
+  .sp-hud.is-touch.guided-descent .sp-landing__zone {height:14px;}
+  .sp-hud.is-touch.guided-descent .sp-landing__verdict {margin-top:4px;}
+  .sp-hud.is-touch .sp-mission:not(.is-open) {max-width:35vw;}
+}
+body.sp-on-foot:has(.sp-hud.is-touch) .rv-grownup-jump:not(:focus-within) {opacity:.6}
+
+body .sp-hud.is-touch.guided-descent .sp-touch:not(.is-on-foot) .sp-touch__dpad .sp-touch__btn.is-up {
+  width:clamp(148px,43vw,235px); font-size:16px; white-space:nowrap;
+}
+body.sp-on-foot:has(.sp-hud.is-touch) .rv-grownup-jump { display:none; }
+
+.sp-hud.is-touch.swipe-flight .sp-goal,
+body:has(.sp-hud.is-touch.swipe-flight:not(.flight-details-open)) .sp-retry,
+body:has(.sp-hud.is-touch.swipe-flight:not(.flight-details-open)) .rv-grownup-jump { display:none !important; }
+@media (max-height: 510px) and (orientation: landscape) {
+  .sp-hud.is-touch.swipe-flight:not(.flight-details-open) .sp-xfer {
+    bottom:max(10px,env(safe-area-inset-bottom)); top:auto; left:50%; transform:translateX(-50%);
+    width:min(420px,54vw); padding:4px; min-width:0;
+  }
+  .sp-hud.is-touch.swipe-flight .sp-xfer :is(.sp-xfer__head,.sp-xfer__sub,.sp-xfer__label,.sp-xfer__point) {display:none;}
+  .sp-hud.is-touch.swipe-flight .sp-xfer__grid {grid-template-columns:1fr 1fr;gap:4px;}
+  .sp-hud.is-touch.swipe-flight .sp-xfer__cell {padding:2px;}
+  .sp-hud.is-touch.swipe-flight .sp-xfer :is(.sp-xfer__big,.sp-xfer__pushbig) {font-size:14px;}
+  .sp-hud.is-touch.swipe-flight .sp-xfer__say {font-size:12px;padding:2px;margin:0;}
+  .sp-hud.is-touch.guided-descent .sp-landing {left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));transform:none;width:25vw;padding:6px;}
+  .sp-hud.is-touch.guided-descent .sp-landing__verdict {font-size:12px;}
+  .sp-hud.is-touch.swipe-flight .sp-minimap__hint {display:none;}
+}

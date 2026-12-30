@@ -109,6 +109,7 @@ export function createControls({ bus, element }) {
     if (pointer === e.pointerId && mouse.touch) {
       mouse.tap = e.type === 'pointerup' && !mouse.moved && e.timeStamp - mouse.started < 550 &&
         Math.hypot(e.clientX - mouse.originX, e.clientY - mouse.originY) < 8;
+      if (mouse.tap) { mouse.tapX = e.clientX; mouse.tapY = e.clientY; }
     }
     endDrag(e.pointerId);
   }
@@ -183,6 +184,7 @@ export function createControls({ bus, element }) {
       if (mouse.touch) {
         out.touch = true; out.side = mouse.side;
         out.tap = mouse.tap;
+        if (mouse.tap) { out.tapX = mouse.tapX; out.tapY = mouse.tapY; }
         mouse.tap = false;
         out.walkX = mouse.dragging ? mouse.lastX - mouse.originX : 0;
         out.walkY = mouse.dragging ? mouse.lastY - mouse.originY : 0;

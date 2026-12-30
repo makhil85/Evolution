@@ -272,10 +272,10 @@ export function createTransferPanel(root) {
     if (!h.pilot && root.classList.contains('is-touch') && root.classList.contains('swipe-flight')) {
       if (ph === 'wait' || ph === 'point') {
         setText(pushBig, 'Wait');
-        line = h.auto ? 'Auto-turn is aiming. Wait for NOW.' : 'Hold left or right to aim. Wait for NOW.';
+        line = h.auto && h.satellite && h.autoStop ? 'Hold Burn to skip the wait and fire on cue.' : h.auto ? 'Auto-turn is aiming. Wait for NOW.' : 'Hold left or right to aim. Wait for NOW.';
       } else if (ph === 'burn' || ph === 'fix') {
         line = !lined && h.auto ? 'Lining up… Hold Burn to fire when ready.'
-          : !lined ? 'Hold left or right to line up.' : 'Hold Burn. Lift at 100%.';
+          : !lined ? 'Hold left or right to line up.' : h.autoStop && ph === 'burn' ? 'Hold Burn. Engine stops at 100%.' : 'Hold Burn. Lift at 100%.';
       }
     }
     setText(pushLabel, h.pilot ? 'Engine' : t('Push (hold Space)', 'Push (Space)'));

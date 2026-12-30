@@ -329,7 +329,8 @@ hud.onOutOfTries = () => missions.restartAct();
 // Autopilot (button or P): flies to the next stop; she answers the questions.
 game.autopilot = createAutopilot(game, { controls, hud });
 game.retry = createRetry(game); // Esc / button: back to just after the last question
-const aimToggle = createAimToggle(game); // T / button: auto-turn on or off
+const aimToggle = createAimToggle(game);
+if (touch.enabled && game.mode.id === 'hard') game.manualAim = true; // T / button: auto-turn on or off
 const freeze = createFreezeButton(game); // F / button: freeze everything, then carry on
 
 // --- resume ----------------------------------------------------------------------
@@ -518,7 +519,11 @@ function buildMarkers(states) {
   const out = [];
   const w = renderer.domElement.clientWidth;
   const h = renderer.domElement.clientHeight;
-  const ids = missions.markerIds ? missions.markerIds() : [game.target];
+  // A custom target (such as the satellite) owns its marker. The next
+  // transfer destination is not a marker for the current orbit.
+  const stepId = missions.step?.id || '';
+  const hideGoal = stepId.startsWith('a1_satellite') || ['a1_arrive','a1_float','a1_orbit','a1_ride','a1_lesson'].includes(stepId) || game.landTarget === ship.soi;
+  const ids = hideGoal ? [] : missions.markerIds ? missions.markerIds() : [game.target];
   // The next goal gets the big pulsing box and "Next:" (lead 2026-10-07).
   const goalId = ids.includes(game.target) ? game.target : ids[0];
   for (const id of ids) {
@@ -542,6 +547,16 @@ function buildMarkers(states) {
       const len = Math.hypot(_proj.x, _proj.y);
       const dx = len > 1e-9 ? _proj.x / len : 0; const dy = len > 1e-9 ? -_proj.y / len : 1;
       sx = w / 2 + dx * w * 4; sy = h / 2 + dy * h * 4;
+    }
+    // A projected centre behind the foreground planet looks like a label
+    // on that planet. Show the turn at the edge instead of a false crosshair.
+    const home = states[ship.soi];
+    if (onScreen && home && id !== ship.soi && ship.soi !== 'sun') {
+      const eye = camera.position;
+      const dx = s.x - _origin.x - eye.x, dz = s.z - _origin.z - eye.z;
+      const ax = home.x - _origin.x - eye.x, az = home.z - _origin.z - eye.z;
+      const k = (dx * ax + dz * az + eye.y ** 2) / (dx * dx + dz * dz + eye.y ** 2);
+      if (k > 0 && k < 1 && Math.hypot(ax - k * dx, az - k * dz, (1 - k) * eye.y) < BODIES[ship.soi].radius) continue;
     }
     const dist = Math.hypot(s.x - ship.x, s.z - ship.z) - BODIES[id].radius;
     // markers.js appends "· <distance> u" itself; the label is just the name.
@@ -622,6 +637,7 @@ scene.add(aimArrow);
 function applyMode(id, { fresh = false } = {}) {
   const mode = MODES[id] || MODES.medium;
   game.mode = mode;
+  if (touch.enabled) game.manualAim = mode.id === 'hard';
   // The Bigger Tank upgrade adds 6 t before the mode's scale, so switching
   // modes never takes a built upgrade away.
   const tank = SHIP.fuelMass + (game.upgradesOwned?.has('biggerTank') ? 6 : 0);
@@ -973,7 +989,7 @@ function updateLandingCue(thrust, target = game.landTarget) {
     if (speed > limit * 0.85) headsUpSticky = true;
     else if (speed < limit * 0.6) headsUpSticky = false;
   }
-  landingHelp = { limit, tooFast: tooFastSticky, headsUp: headsUpSticky };
+  landingHelp = { limit, falling, tooFast: tooFastSticky, headsUp: headsUpSticky };
   // Easy and Medium: the ship keeps itself pointed backwards for the whole
   // landing and she only presses W (lead: re-aiming every second while
   // braking was too much for a child). See landSteer in tick().
@@ -1223,7 +1239,7 @@ function updateBurnCue(states, thrust) {
   const theName = target === 'moon' ? 'the Moon' : tb.name;
   const accelNow = SHIP.thrust / (SHIP.dryMass + ship.fuel + ship.cargo);
   const help = (phase, extra = {}) => {
-    xfer = { phase, targetName: theName, auto: !!game.mode.autoAim, pilot: !!game.autopilot?.on, autoStop: cuesOn() && (game.mode.autoAim || !!game.autopilot?.on), accel: accelNow, ...extra };
+    xfer = { phase, targetName: theName, auto: !!game.mode.autoAim, pilot: !!game.autopilot?.on, satellite: target === 'satellite', autoStop: game.mode.id !== 'hard' || !!game.autopilot?.on, accel: accelNow, ...extra };
   };
   // Already on a path that meets it SAFELY (not through the middle): coast.
   const c = game.prediction?.closest;
@@ -1531,13 +1547,14 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // Real seconds played, for the end card (saved with the stats).
   if (!game.paused && !game.frozen && realDt < 1) { game.stats = game.stats || {}; game.stats.played = (game.stats.played || 0) + realDt; }
   if (activeScene) {
+    hud.root.classList.remove('guided-descent');
     // Flight is frozen while a mini-scene runs: no physics, no warp, and the
     // solar system simply waits for her to climb back aboard.
     const input = controls.sample();
     game.kidSteering = false; // on foot or in a mini-scene: not flying
     const mouse = controls.takeMouse();
-    const dragWalk = touch.enabled && (IS_CH6 || IS_CH7);
-    if (dragWalk && mouse.touch) {
+    const dragWalk = touch.enabled && (activeScene.onFoot || IS_CH6 || IS_CH7);
+    if (dragWalk && mouse.touch && !activeScene.looking) {
       mouse.dx = mouse.dy = 0;
       const distance = Math.hypot(mouse.walkX, mouse.walkY);
       if (!modalOpen && distance >= 8) {
@@ -1568,7 +1585,11 @@ function tick(realDt, render = true, practiceDt = realDt) {
   const paused = modalOpen || game.paused || game.frozen;
   const mouse = controls.takeMouse();
   const swipe = touch.enabled;
-  const skyHold = swipe && mouse.touch && mouse.dragging;
+  const assisted = game.mode.id === 'easy' || game.mode.id === 'medium';
+  const landing = swipe && assisted && game.landTarget === ship.soi && !ship.landedOn && !game.cinematic && !game.autopilot?.on;
+  const rendezvous = swipe && assisted && game.transferTarget === 'satellite' && !game.autopilot?.on;
+  if (landing) game.warpIndex = 0;
+  const skyHold = swipe && mouse.touch && mouse.dragging && !landing;
   if (swipe && mouse.touch) { mouse.dx = mouse.dy = 0; mouse.dragging = false; }
   if (mouse.dragging && (mouse.dx || mouse.dy)) noteInput();
   const manualTurn = skyHold && !paused && !game.cinematic && !ship.landedOn &&
@@ -1653,6 +1674,9 @@ function tick(realDt, render = true, practiceDt = realDt) {
   practicePressed = pressed;
   const flyThrust = earlyEarthTutorial ? Number(practiceBoost > 0) : ((input.fire || (swipe && input.tapped)) && input.thrust >= 0 ? 1 : input.thrust);
   let wantThrust = flyThrust;
+  // A held button can span the window. Block fresh thrust while waiting or coasting.
+  if (swipe && assisted && !game.autopilot?.on && !earlyEarthTutorial && !landing && xfer?.phase !== 'fix' &&
+      (rendezvous || xfer) && (!liveBurn || xfer?.phase !== 'burn')) wantThrust = 0;
   if (liveBurn && game.mode.autoAim && !paused && !swipe) {
     if (flyThrust > 0) liveBurn.latched = true;
     if (flyThrust < 0 || liveBurn.dvTarget - liveBurn.delivered <= 0.001) {
@@ -1675,7 +1699,32 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // is under 1 u/s wide (playtest, Europa). Landing keeps full thrust (she
   // needs it to beat gravity).
   if (game.captureTarget && ship.soi === game.captureTarget && BODIES[game.captureTarget].gm <= 500) physInput.precision = true;
-  const aimAngle = aimHeading(game.states);
+  let aimAngle = aimHeading(game.states);
+  let brakeDemand = 0;
+  if (landing) {
+    const body = game.states[ship.soi] || bodyState(ship.soi, ship.t);
+    const dx = ship.x - body.x, dz = ship.z - body.z;
+    const r = Math.hypot(dx, dz), ux = dx / r, uz = dz / r;
+    const vx = ship.vx - body.vx, vz = ship.vz - body.vz;
+    const down = -(vx * ux + vz * uz);
+    const altitude = Math.max(0, r - BODIES[ship.soi].radius);
+    // Cancel sideways drift first, then trim only the excess sink speed.
+    // A total-speed floor could prevent the first burn in a circular orbit.
+    const sink = Math.min(2.15, Math.hypot(ship.safeLandingSpeed * 0.48, Math.sqrt(altitude * 0.65)));
+    const trim = Math.max(0, down - sink);
+    const sideways = -vx * uz + vz * ux;
+    brakeDemand = Math.hypot(sideways, trim);
+    if (Math.abs(sideways) < 0.35) {
+      // Once drift is small stay upright. Turning after tiny sideways errors
+      // used to spin the ship just when full braking was needed.
+      aimAngle = Math.atan2(uz, ux);
+      brakeDemand = trim > 0.015 ? trim : 0;
+    } else {
+      aimAngle = Math.atan2(uz * trim - ux * sideways, ux * trim + uz * sideways);
+    }
+    game.aimHint = aimAngle;
+    if (!brakeDemand) physInput.thrust = 0;
+  }
   // Easy, on a transfer: the ship steers itself (no Space needed) until she
   // touches A or D herself.
   const xferSteer = !!xfer && ['wait', 'point', 'burn', 'fix'].includes(xfer.phase) && input.turn === 0;
@@ -1691,7 +1740,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   const guidedFlight = (swipe || !OUTER || IS_CH5) && !game.autopilot?.on;
   const tracking = guidedFlight ? !input.turn && !game.cinematic && !paused :
     (game.mode.autoAim || landSteer) && (input.steady || xferSteer || landSteer);
-  if (!earlyEarthTutorial && tracking && !game.manualAim && game.warpIndex === 0 &&
+  if (!earlyEarthTutorial && tracking && (landing || !game.manualAim) && game.warpIndex === 0 &&
       aimAngle !== null && !ship.landedOn) {
     const err = Math.atan2(Math.sin(aimAngle - ship.angle), Math.cos(aimAngle - ship.angle));
     const dt = ship.t - previousAimTime;
@@ -1702,8 +1751,13 @@ function tick(realDt, render = true, practiceDt = realDt) {
     previousAimTime = ship.t;
     const torque = guidedFlight ? err * 5 + (targetRate - ship.angVel) * 2.7 : err * 3 - ship.angVel * 1.4;
     physInput.turn = Math.max(-1, Math.min(1, torque));
+    if (landing || (rendezvous && !game.manualAim)) {
+      const maxTurn = realDt * 3.2;
+      ship.angle += Math.max(-maxTurn, Math.min(maxTurn, err));
+      ship.angVel = physInput.turn = 0;
+    }
     physInput.steady = false;
-    if (Math.abs(err) > (guidedFlight ? 0.14 : 0.45) && physInput.thrust > 0) {
+    if (Math.abs(err) > (landing ? 0.33 : guidedFlight ? 0.14 : 0.45) && physInput.thrust > 0) {
       physInput.thrust = 0;
       aimHoldFlame = !guidedFlight;
     }
@@ -1716,7 +1770,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // direction"). It cuts out the moment the push would stop opposing her
   // motion (or she's all but stopped); gravity takes over and W works again
   // as soon as there is falling to brake.
-  if (physInput.thrust > 0 && (game.mode.id === 'easy' || game.mode.id === 'medium') && !ship.landedOn
+  if (!landing && physInput.thrust > 0 && (game.mode.id === 'easy' || game.mode.id === 'medium') && !ship.landedOn
     && performance.now() - (game.landingAt || 0) < 300) {
     const b = game.states?.[ship.soi];
     if (b) {
@@ -1725,7 +1779,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
       // ...and only down to a comfortable sink speed (60% of the safe limit):
       // braking all the way to a hover left a W-holding child floating for
       // minutes (play-test: 10 u up after 57 s, a quarter of the tank gone).
-      const sinkFloor = landingHelp?.limit ? landingHelp.limit * 0.6 : 0.15;
+      const sinkFloor = landingHelp?.falling && landingHelp.limit ? landingHelp.limit * 0.6 : 0.15;
       if (along >= 0 || Math.hypot(vx, vz) < sinkFloor) physInput.thrust = 0;
     }
   }
@@ -1737,11 +1791,8 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // On Hard (no cues) nothing stops the engine: the budget is endless and
   // only MEASURES the push, for the transfer panel's bar.
   if (burnPlan && physInput.thrust > 0 && ship.t - (burnPlan.seenAt ?? -Infinity) < 0.5) {
-    // Only Easy and the autopilot get the automatic cut-off. Flying by hand
-    // (Medium, Hard) her W always fires: once the planned change was done the
-    // engine used to stay dead while the cue was up, so a burn of her own
-    // "did nothing" (lead, 2026-10-06). The budget still measures the push.
-    const autoStop = cuesOn() && (game.mode.autoAim || !!game.autopilot?.on);
+    // Easy and Medium stop at the planned impulse. Hard keeps manual control.
+    const autoStop = assisted || !!game.autopilot?.on;
     physInput.burnBudget = { remaining: autoStop ? burnPlan.dvTarget - burnPlan.delivered : Infinity, aim: aimAngle };
   }
 
@@ -1750,16 +1801,22 @@ function tick(realDt, render = true, practiceDt = realDt) {
     // lowest point over 1.4 radii (her starting orbit is 1.6), and no crash
     // on her dotted path.
     let safeBody = null;
-    if (game.warpIndex > 0 && ship.soi !== 'sun' && !ship.landedOn && !game.prediction?.impact) {
+    if ((game.warpIndex > 0 || rendezvous) && ship.soi !== 'sun' && !ship.landedOn && !game.prediction?.impact) {
       const oeW = orbitElements(ship);
       if (oeW.bound && oeW.periapsis > BODIES[ship.soi].radius * 1.4) safeBody = ship.soi;
     }
     const pathClear = !ship.landedOn && !!game.prediction && !game.prediction.impact;
     const _ts = performance.now();
-    const paceDt = realDt * FLIGHT_PACE * (slowMoNow() ? SLOW_MO : 1);
+    const landingPace = game.mode.id === 'easy' ? 0.38 : 0.56;
+    const paceDt = realDt * FLIGHT_PACE * (landing ? landingPace : slowMoNow() ? SLOW_MO : 1);
+    if (landing && physInput.thrust > 0) physInput.burnBudget = {remaining: brakeDemand, aim: aimAngle};
     if (practiceBoost > 0) physInput.burnBudget = { remaining: practiceBoost, aim: null };
     const fuelBeforeStep = ship.fuel;
-    const res = stepWorld(ship, physInput, paceDt, WARP_LEVELS[game.warpIndex], { warpSafeRadii: WARP_SAFE_RADII * game.mode.warpSafeScale, safeBody, pathClear, target: game.target, autopilot: !!game.autopilot?.on, boost: !!game.warpBoost, cruise: OUTER, autopilotWarpMax: game.autopilotWarpMax });
+    // Holding through a satellite countdown skips the long wait. Leave
+    // the selected time scale unchanged and return to 1x before aiming.
+    const skipWait = rendezvous && !game.manualAim && flyThrust > 0 && game.warpIndex === 0 &&
+      safeBody === 'earth' && (xfer?.phase === 'wait' || xfer?.phase === 'point') && xfer.tau > 6 && !physInput.thrust;
+    const res = stepWorld(ship, physInput, paceDt, skipWait ? 16 : WARP_LEVELS[game.warpIndex], { warpSafeRadii: skipWait ? 1.4 : WARP_SAFE_RADII * game.mode.warpSafeScale, safeBody, pathClear, target: game.target, autopilot: !!game.autopilot?.on, boost: !!game.warpBoost, cruise: OUTER, autopilotWarpMax: game.autopilotWarpMax });
     prof('step', _ts);
     if (practiceBoost > 0) practiceBoost = Math.max(0, practiceBoost - res.dvUsed);
     if (burnPlan && physInput.burnBudget && res.dvUsed) burnPlan.delivered += res.dvUsed;
@@ -1869,12 +1926,25 @@ function tick(realDt, render = true, practiceDt = realDt) {
   // Aboard, the chase view is of the starship. Before any cinematic takes over, so a
   // cutscene blends from it (not from her rocket's old view).
   if (game.aboardStarship) frameStarship(camera);
+  if (landing) {
+    // Side view with the surface below the ship, independent of its heading.
+    const body = states[ship.soi];
+    const dx = ship.x - body.x, dz = ship.z - body.z;
+    const altitude = Math.max(0, Math.hypot(dx, dz) - BODIES[ship.soi].radius);
+    const distance = Math.max(5, 2.7 * altitude);
+    camera.up.set(dx, 0, dz).normalize();
+    const offset = -0.15 * distance;
+    camera.position.set(camera.up.x * offset, distance, camera.up.z * offset);
+    camera.lookAt(camera.position.x, 0, camera.position.z);
+    camera.updateMatrixWorld();
+    shipView.group.scale.setScalar(SHIP.flightScale * distance * (phone ? 0.06 : 0.075));
+  }
   // A cinematic (opening / ending) takes the camera over, blending from the
   // flight camera's pose it was just given.
   if (game.cinematic) game.cinematic.apply(realDt, camera, states);
 
   // Aim arrow (see aimHeading): placed ahead of the ship, flat on the plane.
-  const aimA = game.mode.aimArrow && !ship.landedOn && !game.cinematic ? aimHeading(states) : null;
+  const aimA = !landing && game.mode.aimArrow && !ship.landedOn && !game.cinematic ? aimHeading(states) : null;
   aimArrow.visible = aimA !== null;
   if (aimA !== null) {
     const r0 = Math.max(0.9, flightCam.distance * 0.45);
@@ -2027,7 +2097,10 @@ function tick(realDt, render = true, practiceDt = realDt) {
     target: game.target,
     ghost: game.mode.showGhost && game.prediction?.closest && !game.prediction.closest.atEnd ? { x: game.prediction.closest.bodyX, z: game.prediction.closest.bodyZ } : null,
   });
-  touch.update({ onFoot: false, cinematic: !!game.cinematic, autoAim: game.mode.autoAim });
+  hud.root.classList.toggle('guided-descent', !!landing);
+  hud.root.classList.toggle('low-fuel', ship.fuel < (game.fuelCapacity || SHIP.fuelMass) * 0.15);
+  touch.update({ onFoot: false, cinematic: !!game.cinematic, autoAim: game.mode.autoAim,
+    landing, manual: !assisted, use: ['a3_mining', 'a1_satellite_fix'].includes(missions.step?.id) });
   hud.minimap.update({
     time: ship.t,
     bodies: states,

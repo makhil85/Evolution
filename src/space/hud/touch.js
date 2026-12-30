@@ -87,6 +87,8 @@ export function createTouchPad(root, { controls, bus, swipe = false }) {
     }, true);
   }
   window.addEventListener('blur', releaseAll);
+  window.addEventListener('orientationchange', releaseAll);
+  window.screen?.orientation?.addEventListener?.('change', releaseAll);
   window.addEventListener('pagehide', releaseAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   bus?.on?.('ui-modal', open => {
@@ -173,7 +175,7 @@ export function createTouchPad(root, { controls, bus, swipe = false }) {
     update(st) {
       const aimLabel = st.ringRun ? 'FIRE' : st.onFoot ? 'JUMP' : st.autoAim ? 'AIM' : 'STEADY';
       const wide = !!tablet?.matches;
-      const key = `${wide}|${aimLabel}|${st.cinematic}|${st.onFoot}|${!!st.closeFollow}`;
+      const key = `${!!st.landing}|${!!st.use}|${!!st.manual}|${wide}|${aimLabel}|${st.cinematic}|${st.onFoot}|${!!st.closeFollow}`;
       if (key === last) return;
       if (last) releaseAll();
       closeFollow = !!st.closeFollow;
@@ -181,9 +183,11 @@ export function createTouchPad(root, { controls, bus, swipe = false }) {
       last = key;
       const orbit = swipe && !st.onFoot;
       down.labelEl.textContent = orbit ? 'Reverse' : '▼';
-      up.labelEl.textContent = orbit ? 'Burn' : wide && !st.onFoot ? '▲ Burn' : '▲';
-      use.labelEl.textContent = orbit || wide || st.onFoot ? 'Use' : 'E';
-      up.setAttribute('aria-label', st.ringRun ? 'Steer up' : st.onFoot ? 'Move forward' : 'Burn forward');
+      pad.classList.toggle('guided-orbit', orbit && !st.manual);
+      pad.classList.toggle('can-use', !!st.use);
+      up.labelEl.textContent = st.landing ? 'Hold to brake' : orbit ? 'Burn' : wide && !st.onFoot ? '▲ Burn' : '▲';
+      use.labelEl.textContent = orbit ? 'Interact' : wide || st.onFoot ? 'Use' : 'E';
+      up.setAttribute('aria-label', st.landing ? 'Hold to brake' : st.ringRun ? 'Steer up' : st.onFoot ? 'Move forward' : 'Burn forward');
       aim.labelEl.textContent = aimLabel;
       aim.setAttribute('aria-label', aimLabel[0] + aimLabel.slice(1).toLowerCase());
       pad.classList.toggle('is-hidden', !!st.cinematic);

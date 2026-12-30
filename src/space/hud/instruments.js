@@ -482,6 +482,10 @@ export function createInstruments(root, { onWarp, onAutoWarp } = {}) {
       verdict.textContent = bad ? t('Too fast — hold Space to brake!', 'Too fast! Hold Space to slow down.')
         : warn ? t('Getting fast — get ready to brake', 'Getting fast! Get ready.')
           : t('Good speed — keep it in the green', 'Good! Keep it green.');
+      if (document.querySelector('.sp-hud.is-touch:not(.guided-descent)')) verdict.textContent = verdict.textContent.replaceAll('Space', 'Burn');
+      if (document.querySelector('.sp-hud.is-touch.guided-descent')) {
+        verdict.textContent = bad ? 'Too fast! Hold to brake' : warn ? 'Keep holding to slow down' : 'Safe speed · Hold for guided braking';
+      }
       verdict.className = `sp-landing__verdict ${bad ? 'is-bad' : 'is-good'}`;
       verdict.style.color = warn ? 'var(--sp-amber)' : '';
     }

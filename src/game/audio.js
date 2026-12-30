@@ -25,19 +25,27 @@ export class Audio {
 
     this.lastAction = new Map();
     if (typeof window === 'undefined') return;
-    // Capture the first gesture before activity cards consume keyboard input.
+    // Touch activation can arrive on touchend, after pointerdown. Safari can
+    // also interrupt a running context on lock, calls or a tab switch.
     const unlock = () => {
-      if (!this.enabled || !this.ensure()) return;
-      window.removeEventListener('pointerdown', unlock, true);
-      window.removeEventListener('keydown', unlock, true);
+      if (this.enabled && this.ctx?.state !== 'running') this.ensure();
     };
-    window.addEventListener('pointerdown', unlock, true);
-    window.addEventListener('keydown', unlock, true);
+    for (const event of ['pointerdown', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(event, unlock, { capture: true, passive: true });
+    }
+    const restore = () => { if (this.ctx && !document.hidden) unlock(); };
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('visibilitychange', restore);
+  }
+
+  resume() {
+    if (!this.enabled || !this.ctx || this.ctx.state === 'running') return;
+    try { this.ctx.resume()?.catch?.(() => {}); } catch { /* retry on the next gesture */ }
   }
 
   ensure() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx && this.ctx.state !== 'closed') {
+      this.resume();
       return this.ctx;
     }
     const Ctor = window.AudioContext || window.webkitAudioContext;
@@ -48,6 +56,7 @@ export class Audio {
     this.master.connect(this.ctx.destination);
     this.musicBus = this.ctx.createGain();
     this.musicBus.connect(this.master);
+    this.resume();
     return this.ctx;
   }
 
@@ -363,6 +372,7 @@ if (globalThis.document?.getElementById?.('rvBackToChapters')) {
   window.addEventListener('pagehide', () => music.setPlaying(false));
   window.addEventListener('pageshow', refresh);
   window.addEventListener('pointerdown', refresh, { once: true, capture: true });
+  window.addEventListener('touchend', refresh, { once: true, capture: true, passive: true });
   window.addEventListener('keydown', refresh, { once: true, capture: true });
   document.addEventListener('click', e => {
     const button = e.target.closest?.('button:enabled, [role="button"]');

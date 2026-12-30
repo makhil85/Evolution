@@ -59,6 +59,9 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
   const mode = game.mode || FLIGHT_MODES.medium;
   const capture = mode.captureScale ?? 1;
   const isMoon = body === 'moon';
+  const touch = () => !!hud?.root?.classList?.contains('is-touch');
+  let looking = false;
+  let touchDrilling = false;
 
   // ---------------------------------------------------------------------------
   // scene, camera, light
@@ -699,14 +702,14 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     control = true;
     await say([
       { who: 'girl', text: t('I’m standing on the Moon! Everything is grey, and the sky is black even in the daytime.', 'I’m on the Moon! It is all grey. The sky is black, even in the day.') },
-      { who: 'Mission Control', text: t('The Moon pulls on you six times more weakly than Earth does. Try a big jump: press Space!', 'The Moon pulls on you much less than Earth. Try a big jump: press Space!') },
+      { who: 'Mission Control', text: touch() ? 'The Moon pulls on you much less than Earth. Tap your character to jump!' : t('The Moon pulls on you six times more weakly than Earth does. Try a big jump: press Space!', 'The Moon pulls on you much less than Earth. Try a big jump: press Space!') },
     ]);
-    mission(0, t('Press Space to take a big jump.', 'Press Space to jump high!'));
+    mission(0, touch() ? 'Tap your character to jump high!' : t('Press Space to take a big jump.', 'Press Space to jump high!'));
     await until(() => flags.bigJump);
     await wait(0.8);
     await beat('moonWalk');
 
-    mission(1, 'Walk to the glowing rock and press E to pick it up.');
+    mission(1, touch() ? 'Drag to the glowing rock, then tap it to pick it up.' : 'Walk to the glowing rock and press E to pick it up.');
     goal = { x: L.sample.x, z: L.sample.z };
     const near = () => Math.hypot(walker.pos.x - L.sample.x, walker.pos.z - L.sample.z) < 1.5 * capture;
     await until(() => {
@@ -739,7 +742,7 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     clearShot(1.0);
     control = true;
 
-    mission(3, 'Walk back to the ladder and press E to climb aboard.');
+    mission(3, touch() ? 'Drag back to the ladder, then tap it to climb aboard.' : 'Walk back to the ladder and press E to climb aboard.');
     goal = { x: standAtLadder.x, z: standAtLadder.z };
     await until(() => {
       const ok = Math.hypot(walker.pos.x - standAtLadder.x, walker.pos.z - standAtLadder.z) < 1.7 * capture && walker.onGround && !busy;
@@ -851,12 +854,13 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     await wait(0.3);
     await beat('europaWalk');
 
-    mission(1, 'At the crack, hold E to drill through the ice.');
+    mission(1, touch() ? 'Walk to the crack, then tap it to drill through the ice.' : 'At the crack, hold E to drill through the ice.');
     await until(() => {
       const d = Math.hypot(walker.pos.x - L.drill.x, walker.pos.z - L.drill.z);
       const ok = d < 2.1 * capture && walker.onGround && !busy;
       promptState = ok ? { at: new THREE.Vector3(L.drill.x, terrain.heightAt(L.drill.x, L.drill.z) + 0.6, L.drill.z), text: 'Hold E to drill' } : null;
-      return ok && isDown('KeyE');
+      if (ok && pressedE && touch()) touchDrilling = true;
+      return ok && (isDown('KeyE') || (touch() && pressedE));
     });
     goal = null;
     await startDrilling();
@@ -894,6 +898,7 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
   async function breakthrough() {
     promptState = null;
     drill.atRig = false;
+    touchDrilling = false;
     walker.overlay.drill = 0;
     hole.setOpen(1);
     hole.setWater(1);
@@ -983,17 +988,37 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
   const _proj = new THREE.Vector3();
   let skipIntro = false;
 
+  // A forgiving touch target follows the projected object or character.
+  // Projection uses the canvas bounds so the same tap works after rotation.
+  function hitsTouch(mouse, at, height = 0) {
+    if (!Number.isFinite(mouse?.tapX) || !Number.isFinite(mouse?.tapY)) return false;
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    const base = at.clone().project(camera);
+    const top = at.clone().add(new THREE.Vector3(0, height, 0)).project(camera);
+    if (base.z < -1 || base.z > 1 || top.z < -1 || top.z > 1) return false;
+    const ax = rect.left + (base.x + 1) * rect.width / 2 - mouse.tapX;
+    const ay = rect.top + (1 - base.y) * rect.height / 2 - mouse.tapY;
+    const dx = (top.x - base.x) * rect.width / 2;
+    const dy = -(top.y - base.y) * rect.height / 2;
+    const k = clamp(-(ax * dx + ay * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(ax + k * dx, ay + k * dy) <= Math.max(38, Math.min(72, rect.height * 0.09));
+  }
+
   function tick(dt, input, mouse, modalOpen = false) {
     if (disposed) return;
     dt = Math.min(dt, 0.1);
     clock += dt;
     modal = !!modalOpen;
     const eDown = !modal && isDown('KeyE');
-    pressedE = eDown && !prevE;
+    const tap = !!(touch() && !looking && control && !busy && !modal && mouse?.tap);
+    const tapObject = tap && promptState && hitsTouch(mouse, promptState.at, 1.2);
+    const tapCharacter = tap && !tapObject && hitsTouch(mouse, walker.pos, 2);
+    pressedE = (eDown && !prevE) || !!tapObject;
     prevE = eDown;
     const inp = debugInput.active ? debugInput : input || { thrust: 0, turn: 0, precision: false, steady: false };
     const spaceDown = !modal && (isDown('Space') || !!inp.steady || debugKeys.has('Jump'));
-    const jumpPressed = spaceDown && !prevSpace;
+    const jumpPressed = (spaceDown && !prevSpace) || !!tapCharacter;
     prevSpace = spaceDown;
 
     // --- her ---
@@ -1018,7 +1043,7 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     }
     // Drilling (Europa), while she's at the rig.
     if (drill.atRig && !drill.done) {
-      drill.drilling = !modal && isDown('KeyE');
+      drill.drilling = !modal && (isDown('KeyE') || touchDrilling);
       if (drill.drilling) {
         const pulse = Math.floor(drill.progress * 18);
         drill.progress = Math.min(1, drill.progress + dt / 6.5);
@@ -1069,7 +1094,7 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     walker.animate(dt, speed);
     if (control && funHint >= 0 && !busy && !modal) {
       funHint += dt;
-      if (funHint > 8) {
+      if (!touch() && funHint > 8) {
         funHint = -1;
         hud?.toast?.(`Fun moves on ${isMoon ? 'the Moon' : 'Europa'}: try K, I and B!`, { kind: 'info', ms: 4000 });
       }
@@ -1140,7 +1165,7 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     const cw = renderer.domElement.clientWidth || size.x;
     const ch = renderer.domElement.clientHeight || size.y;
     overlay.resize(cw, ch, Math.min(2, window.devicePixelRatio || 1));
-    if (promptState && !modal) {
+    if (promptState && !modal && !touch()) {
       _pw.copy(promptState.at);
       _pw.y += 0.35;
       _proj.copy(_pw).project(camera);
@@ -1252,5 +1277,14 @@ export function createSurfaceScene(game, { body = 'moon', onBeat = null } = {}) 
     ready: Promise.all([terrain.ready, sky.ready, skyBodies.ready]),
   };
 
-  return { scene, camera, start, tick, dispose, ready: debug.ready, debug };
+  return {
+    scene, camera, start, tick, dispose, ready: debug.ready, debug, onFoot: true,
+    get looking() { return looking; },
+    get viewLabel() { return looking ? 'Walk' : 'Look around'; },
+    toggleView() {
+      looking = !looking;
+      hud?.toast?.(looking ? 'Drag to look around. Tap Walk to move.' : 'Drag to walk. Tap your character to jump.', { kind: 'info', ms: 3000 });
+      return looking ? 'look' : 'walk';
+    },
+  };
 }
