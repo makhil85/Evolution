@@ -20,7 +20,7 @@ const STEP = 1 / 120;
 const TAU = Math.PI * 2;
 const pick = (pair) => (Array.isArray(pair) ? t(pair[0], pair[1]) : pair);
 
-function rock(ctx, r, { gold = false, cue = false, picked = false }) {
+function rock(ctx, r, { gold = false, cue = false, picked = false, scale = 1, resting = false }) {
   ctx.save();
   ctx.translate(r.x, r.y);
   ctx.beginPath();
@@ -36,7 +36,22 @@ function rock(ctx, r, { gold = false, cue = false, picked = false }) {
   ctx.strokeStyle = picked ? '#7ff3ff' : 'rgba(20,30,50,0.6)';
   ctx.stroke();
   ctx.restore();
-  label(ctx, `${r.m}`, r.x, r.y, { size: 13, color: '#1d2433', halo: null });
+  if (scale < 0.75 && resting) {
+    if (cue) {
+      ctx.save();
+      ctx.strokeStyle = picked ? '#7ff3ff' : '#96b6cb';
+      ctx.lineWidth = 1.5 / scale;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, Math.max(r.r + 14, 22 / scale), 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const offset = Math.max(r.r * scale + 10, cue ? 34 : 21) / scale;
+    label(ctx, String(r.m), r.x, r.y > offset + 35 ? r.y - offset : r.y + offset,
+      { size: 13 / scale, color: gold ? '#ffd27a' : '#e5f8ff', halo: '#0b1222' });
+  } else if (scale >= 0.75) {
+    label(ctx, String(r.m), r.x, r.y, { size: 13, color: '#1d2433', halo: null });
+  }
 }
 
 /**
@@ -51,6 +66,7 @@ export function playPool({ bus = null } = {}) {
   const title = el('h2', 'pl-title');
   const canvas = el('canvas', 'ls-canvas');
   canvas.style.touchAction = 'none';
+  canvas.style.maxHeight = '56vw';
   const tip = el('p', 'ls-line');
   const status = el('div', 'ls-who');
   const actions = el('div', 'ls-actions');
@@ -161,6 +177,8 @@ export function playPool({ bus = null } = {}) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0b1222'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     const s = Math.min(W / STAGE_W, H / STAGE_H) * dpr;
+    const scale = s / dpr;
+    const smallText = Math.max(14, 11 / scale);
     ctx.setTransform(s, 0, 0, s, (canvas.width - STAGE_W * s) / 2, (canvas.height - STAGE_H * s) / 2);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, STAGE_W, STAGE_H); ctx.clip();
     nightSky(ctx, 61 + ix);
@@ -168,11 +186,11 @@ export function playPool({ bus = null } = {}) {
     const { net } = pool.level;
     ctx.save(); ctx.setLineDash([6, 6]); ctx.strokeStyle = '#9fe8a8'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(net.x, net.y, net.r, 0, TAU); ctx.stroke(); ctx.restore();
-    label(ctx, t('net', 'net'), net.x, net.y + net.r + 14, { size: 14, color: '#9fe8a8', halo: 'rgba(0,0,0,0.6)' });
+    label(ctx, t('net', 'net'), net.x, net.y + net.r + smallText, { size: smallText, color: '#9fe8a8', halo: 'rgba(0,0,0,0.6)' });
     // Rocks and their momentum arrows.
     for (const r of pool.rocks) {
       if (r.lost) continue;
-      rock(ctx, r, { gold: r.target, cue: r.cue, picked: r.id === cueId && !pool.moving });
+      rock(ctx, r, { scale, resting: !pool.moving && !pool.won, gold: r.target, cue: r.cue, picked: r.id === cueId && !pool.moving });
       if (pool.moving && Math.hypot(r.vx, r.vy) > 2) arrow(ctx, r.x, r.y, r.x + r.vx * r.m * 0.25, r.y + r.vy * r.m * 0.25, r.target ? '#ffb347' : '#7fd3ff', 4);
     }
     // Aim line and power while she lines up.
@@ -186,11 +204,11 @@ export function playPool({ bus = null } = {}) {
     }
     // The total momentum, in the corner: it never changes in a bump.
     const P = momentum(pool);
-    label(ctx, t('Total momentum', 'Total push'), 700, 360, { size: 14, color: '#fff', halo: 'rgba(0,0,0,0.6)' });
-    if (Math.hypot(P.x, P.y) > 4) arrow(ctx, 700, 400, 700 + P.x * 0.12, 400 + P.y * 0.12, '#ffffff', 6);
-    else circle(ctx, 700, 400, 4, '#ffffff');
-    if (slow > 0) label(ctx, '◀◀ slow motion', 90, 24, { size: 15, color: '#ffd27a', halo: 'rgba(0,0,0,0.6)' });
-    label(ctx, `${t('Flicks left', 'Shots left')}: ${pool.shotsLeft}`, 700, 24, { size: 16, color: '#fff', halo: 'rgba(0,0,0,0.6)' });
+    label(ctx, t('Total momentum', 'Total push'), 400, 374, { size: smallText, color: '#fff', halo: 'rgba(0,0,0,0.6)' });
+    if (Math.hypot(P.x, P.y) > 4) arrow(ctx, 400, 410, 400 + P.x * 0.12, 410 + P.y * 0.12, '#ffffff', 6);
+    else circle(ctx, 400, 410, 4, '#ffffff');
+    if (slow > 0) label(ctx, '◀◀ slow motion', 125, 24, { size: smallText, color: '#ffd27a', halo: 'rgba(0,0,0,0.6)' });
+    label(ctx, `${t('Flicks left', 'Shots left')}: ${pool.shotsLeft}`, 660, 24, { size: Math.max(16, smallText), color: '#fff', halo: 'rgba(0,0,0,0.6)' });
     if (banner) label(ctx, banner, 400, 225, { size: 40, color: pool.won ? '#9fe8a8' : '#ffd27a', halo: 'rgba(0,0,0,0.7)' });
     ctx.restore();
   }
