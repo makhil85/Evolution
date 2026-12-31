@@ -497,6 +497,27 @@ await check('13. on foot, a question waiting 15 s is asked at her first short na
   }
 });
 
+await check('14. queued questions wait for the player to stop even after a long walk or turn', async () => {
+  for (const walking of [true, false]) {
+    const game = makeGame();
+    game.activeScene = walking ? { tick() {} } : null;
+    let count = 0;
+    game.hud.askQuestion = async () => { count++; return { correct: true }; };
+    const m = createMissions(game);
+    m.presentQuestion({ beat: 'walkOrTurn' });
+    for (let i = 0; i < 80; i++) {
+      noteInput();
+      m.tickCalm(0.25, false);
+    }
+    await flush(10);
+    assert.equal(count, 0);
+    noteInput(performance.now() - 2200);
+    m.tickCalm(2, false);
+    await flush(10);
+    assert.equal(count, 1);
+  }
+});
+
 console.error = realError;
 for (const [ok, name] of results) console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}`);
 const failed = results.filter(([ok]) => !ok).length;

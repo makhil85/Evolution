@@ -80,7 +80,21 @@ function drawAtoms(ctx, T) {
 
 function drawJoined(ctx, T) {
   plainDark(ctx);
+  // Show the bond forming while the narrator introduces molecules.
+  const joined = span(T, 0.4, 3.5);
   const water1 = span(T, 4, 5);
+  if (water1 < 1) {
+    const x = 400 - 220 * water1;
+    const dx = 155 - 89 * joined;
+    ctx.save();
+    ctx.globalAlpha *= 1 - water1;
+    for (const sign of [-1, 1]) {
+      if (joined > 0.7) line(ctx, x, 200, x + sign * dx, 253, BOND, 8);
+      atom(ctx, 'H', x + sign * dx, 253, 33);
+    }
+    atom(ctx, 'O', x, 200, 48);
+    ctx.restore();
+  }
   const co2 = span(T, 9, 10);
   const o2 = span(T, 14, 15);
   // Water: 2 H and 1 O

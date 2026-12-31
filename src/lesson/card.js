@@ -111,6 +111,23 @@ const CHEERS = [['Yes! Great thinking!', 'Yes! Well done!'], ['Spot on!', 'You g
 const STYLE_ID = 'lesson-styles';
 const CSS = `
 .ls-card { width: min(980px, 100%); }
+.pl-card.ls-card[data-lesson] { width: min(1120px, 100%); }
+.ls-card[data-lesson] .ls-btn { min-height: 44px; }
+.ls-progress { height: 4px; background: #283956; overflow: hidden; border-radius: 4px; }
+.ls-progress > div { height: 100%; background: var(--pl-cool); transform-origin: left; }
+.ls-card.is-asking[data-lesson] .ls-progress { display: none; }
+@media (min-width: 901px) and (min-height: 521px) {
+  .ls-card.is-asking[data-lesson] .ls-stage { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); align-items: center; }
+}
+@media (min-height: 521px) {
+  .ls-card.is-asking[data-lesson] .ls-canvas { height: auto; aspect-ratio: 16/9; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .ls-card.is-asking[data-lesson] .ls-stage { gap: 7px; }
+  .ls-card.is-asking[data-lesson] .ls-feedback { margin-top: 6px; padding: 7px; }
+  .ls-card.is-asking[data-lesson] .ls-choices.is-done .ls-choice:not(.is-right) { display: none; }
+  .ls-card.is-asking[data-lesson] .ls-actions { margin-top: 8px; }
+}
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
   .pl-back:has(.ls-card[data-lesson]) {padding:6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));}
   .pl-card.ls-card[data-lesson] {padding:10px 14px;max-height:calc(100dvh - 12px);overscroll-behavior:contain;}
@@ -123,7 +140,7 @@ const CSS = `
   .ls-card[data-lesson] .ls-btn {padding:0 10px;min-height:44px;font-size:14px;}
   .ls-card[data-lesson] .ls-stage:has(.ls-q:not([hidden])) .ls-view {position:sticky;top:0;}
 }
-@media (pointer:coarse) and (min-width:960px) and (min-height:521px) and (orientation:landscape) {
+@media (pointer:coarse) and (min-width:901px) and (min-height:521px) and (orientation:landscape) {
   .ls-card[data-lesson] .ls-stage {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:20px;}
   .ls-card[data-lesson] .ls-canvas {height:auto;aspect-ratio:16/9;}
 }
@@ -294,7 +311,11 @@ export function playLesson(lesson, { bus = null } = {}) {
   canvas.setAttribute('role', 'img');
   const clueBox = el('div', 'ls-clue');
   clueBox.hidden = true;
-  view.append(canvas, clueBox);
+  const progress = el('div', 'ls-progress');
+  const fill = el('div');
+  progress.setAttribute('aria-hidden', 'true');
+  progress.append(fill);
+  view.append(canvas, progress, clueBox);
   const side = el('div', 'ls-side');
   const talk = el('div', 'ls-talk');
   const line = el('div', 'ls-line');
@@ -342,7 +363,12 @@ export function playLesson(lesson, { bus = null } = {}) {
   });
   try { bus?.emit?.('ui-modal', true); } catch { /* bus gone */ }
 
-  replayBtn.addEventListener('click', () => { clearClickWait(); time = 0; held.clear(); setPaused(false); render(); });
+  replayBtn.addEventListener('click', () => {
+    // Keep the original answer and remaining attempts when reviewing a film.
+    const previous = q;
+    setFilm(ix);
+    q = previous;
+  });
   pauseBtn.addEventListener('click', () => setPaused(!paused));
   nextBtn.addEventListener('click', onNext);
 
@@ -364,6 +390,7 @@ export function playLesson(lesson, { bus = null } = {}) {
 
   function waitForClick() {
     clickWait = true;
+    nextBtn.textContent = 'Next';
     setPaused(true);
     pauseBtn.hidden = true;
     nextBtn.disabled = false;
@@ -373,6 +400,8 @@ export function playLesson(lesson, { bus = null } = {}) {
 
   function setFilm(i) {
     clearClickWait();
+    card.scrollTop = 0;
+    lastNow = performance.now();
     ix = i; mode = 'watch'; time = 0; seenEnd = false; q = null; lastCap = ''; held.clear();
     setPaused(false);
     card.classList.remove('is-asking');
@@ -382,7 +411,7 @@ export function playLesson(lesson, { bus = null } = {}) {
     qBox.hidden = true;
     clueBox.hidden = true;
     pauseBtn.hidden = false; replayBtn.hidden = false;
-    nextBtn.textContent = 'Next'; nextBtn.disabled = true; nextBtn.hidden = false; nextBtn.classList.remove('is-ready');
+    nextBtn.textContent = films[i].question ? 'Question' : 'Next'; nextBtn.disabled = true; nextBtn.hidden = false; nextBtn.classList.remove('is-ready');
     [...dots.children].forEach((d, k) => { d.className = `ls-dot${k < i ? ' is-done' : k === i ? ' is-active' : ''}`; });
     render();
   }
@@ -390,7 +419,8 @@ export function playLesson(lesson, { bus = null } = {}) {
   function startQuestion() {
     mode = 'ask';
     const qq = films[ix].question;
-    q = { tries: 0, done: false };
+    const reviewing = !!q;
+    q ??= { tries: 0, done: false };
     card.classList.add('is-asking');
     qBox.hidden = false;
     pauseBtn.hidden = true;
@@ -399,6 +429,13 @@ export function playLesson(lesson, { bus = null } = {}) {
     qClue.textContent = clue ? `💡 ${clue}` : '';
     qClue.hidden = !clue;
     clueBox.hidden = true;
+    if (reviewing) {
+      nextBtn.hidden = true;
+      if (q.done) afterQuestion();
+      else choices.querySelector('button:not(:disabled)')?.focus();
+      render();
+      return;
+    }
     choices.textContent = '';
     choices.classList.remove('is-done');
     fb.hidden = true;
@@ -458,7 +495,12 @@ export function playLesson(lesson, { bus = null } = {}) {
 
   function onNext() {
     if (mode === 'watch') {
-      if (clickWait) { clearClickWait(); setPaused(false); return; }
+      if (clickWait) {
+        clearClickWait();
+        nextBtn.textContent = films[ix].question ? 'Question' : 'Next';
+        setPaused(false);
+        return;
+      }
       if (!seenEnd) return;
       if (films[ix].question) startQuestion();
       else if (ix < films.length - 1) setFilm(ix + 1);
@@ -490,6 +532,7 @@ export function playLesson(lesson, { bus = null } = {}) {
         if (mode === 'watch') { nextBtn.disabled = false; nextBtn.classList.add('is-ready'); }
       }
     }
+    fill.setAttribute('style', 'transform:scaleX(' + (time / plan.length) + ')');
     const at = planAt(plan, time);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = canvas.clientWidth || 860; const H = canvas.clientHeight || 420;

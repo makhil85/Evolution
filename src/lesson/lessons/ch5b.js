@@ -155,7 +155,7 @@ function thermometer(ctx, x, y, level, text, col) {
 
 function drawColdAtoms(ctx, T) {
   plainDark(ctx); // atoms only, no star dots
-  const show = span(T, 0.5, 1.5);
+  const show = 0.65 + 0.35 * span(T, 0, 1);
   ctx.save(); ctx.globalAlpha = show;
   label(ctx, 'On Earth', 230, 50, { size: 22, color: '#ffd27a', halo: 'rgba(0,0,0,0.7)' });
   atoms(ctx, 90, 80, 280, 220, T, 6, 3, '#ffb347');

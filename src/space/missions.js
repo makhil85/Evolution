@@ -297,10 +297,11 @@ export function createMissions(game) {
     } else {
       if (sinceAnswer < 7) return;
       if (game.activeScene) {
-        if (!isIdle(IDLE_MS) && next.elapsed < 10) return;
+        const stop = next.elapsed * 1000 >= WALK_WAIT_CAP_MS ? NATURAL_STOP_MS : IDLE_MS;
+        if (!isIdle(stop)) return;
       } else {
         if (!game.autopilot?.on && (game.firing || game.landTarget && !game.ship.landedOn)) return;
-        if (quiet < 1.5 && next.elapsed < 10) return;
+        if (quiet < 1.5) return;
       }
     }
     pendingQuestions.shift();
