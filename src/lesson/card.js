@@ -277,7 +277,7 @@ let current = null;
  * Play a lesson. Resolves when the child presses the last button.
  * @returns {Promise<{ results: {film: number, correct: boolean, tries: number}[] }>}
  */
-export function playLesson(lesson, { bus = null } = {}) {
+export function playLesson(lesson, { bus = null, offerPuzzle = false } = {}) {
   if (current) return current.promise;
   injectStyles();
   const films = lesson.films;
@@ -346,7 +346,13 @@ export function playLesson(lesson, { bus = null } = {}) {
     finish();
   }, 'ls-btn ls-btn--ghost');
   if (skipBtn) actions.append(skipBtn);
-  actions.append(dots, pauseBtn, replayBtn, nextBtn);
+  const exploreBtn = el('button', 'ls-btn ls-btn--ghost', 'Explore');
+  exploreBtn.type = 'button';
+  exploreBtn.hidden = true;
+  exploreBtn.addEventListener('click', () => finish(true));
+  actions.append(dots, pauseBtn, replayBtn);
+  if (offerPuzzle) actions.append(exploreBtn);
+  actions.append(nextBtn);
   card.append(eyebrow, title, stage, actions);
 
   const layer = openLayer(card, {
@@ -400,6 +406,7 @@ export function playLesson(lesson, { bus = null } = {}) {
 
   function setFilm(i) {
     clearClickWait();
+    exploreBtn.hidden = true;
     card.scrollTop = 0;
     lastNow = performance.now();
     ix = i; mode = 'watch'; time = 0; seenEnd = false; q = null; lastCap = ''; held.clear();
@@ -489,6 +496,10 @@ export function playLesson(lesson, { bus = null } = {}) {
   function afterQuestion() {
     const last = ix === films.length - 1;
     nextBtn.textContent = last ? (lesson.done ? pick(lesson.done) : t('Now you try!', 'Now you try!')) : 'Next';
+    if (last && offerPuzzle) {
+      exploreBtn.hidden = false;
+      nextBtn.textContent = 'Try puzzle';
+    }
     nextBtn.hidden = false; nextBtn.disabled = false; nextBtn.classList.add('is-ready');
     try { nextBtn.focus(); } catch { /* closed */ }
   }
@@ -511,7 +522,7 @@ export function playLesson(lesson, { bus = null } = {}) {
     if (ix < films.length - 1) setFilm(ix + 1); else finish();
   }
 
-  function finish() {
+  function finish(explore = false) {
     if (closed) return;
     closed = true;
     clearInterval(timer);
@@ -519,7 +530,7 @@ export function playLesson(lesson, { bus = null } = {}) {
     layer.close();
     current = null;
     if (window.__lesson === api) delete window.__lesson;
-    resolveFn({ results: results.filter(Boolean) });
+    resolveFn({ results: results.filter(Boolean), explore });
   }
 
   function render() {

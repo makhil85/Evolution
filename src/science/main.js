@@ -333,8 +333,10 @@ function interact(tap = null) {
     if (!open.ok) { hud.toast(open.text, 'warn'); return; }
     const lesson = LESSON_BEFORE[n.id];
     if (lesson && !lessonSeen(lesson.id)) {
-      // The lesson first; when it closes, E again opens the real lab.
-      lessonOnce(lesson).then(() => whenIdle()).then(() => interact(tap));
+      // Only open the lab immediately if the player chooses to try it.
+      lessonOnce(lesson, { offerPuzzle: true }).then(result => {
+        if (!result?.explore) interact(tap);
+      });
       return;
     }
     const q = QUESTIONS[n.id];

@@ -393,8 +393,10 @@ function interact(tap = null) {
     if (!open.ok) { hud.toast(open.text, 'warn'); return; }
     const lesson = LESSON_BEFORE[n.id];
     if (lesson && !lessonSeen(lesson.id)) {
-      // The lesson first; when it closes, E again opens the real quest.
-      lessonOnce(lesson).then(() => whenIdle()).then(() => interact(tap));
+      // Exploring leaves the puzzle available on the next station tap.
+      lessonOnce(lesson, { offerPuzzle: true }).then(result => {
+        if (!result?.explore) interact(tap);
+      });
       return;
     }
     const q = QUESTIONS[n.id];

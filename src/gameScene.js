@@ -731,7 +731,9 @@ async function main() {
       // before the two mass puzzles.
       const lesson = LESSON_BEFORE[step.questionId];
       if (lesson && !lessonSeen(lesson.id)) {
-        lessonOnce(lesson).then(() => whenIdle()).then(() => onInteract(tap));
+        lessonOnce(lesson, { offerPuzzle: true }).then(result => {
+          if (!result?.explore) onInteract(tap);
+        });
         return;
       }
       hud.askQuestion(q, (ok) => { if (ok) hud.update(engine); }, {
