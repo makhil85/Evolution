@@ -133,6 +133,7 @@ export function playRoutePlanner({ bus = null } = {}) {
   });
   const stopRow = el('div', 'ls-actions');
   stopRow.style.marginTop = '8px';
+  stopRow.style.flexWrap = 'wrap';
   const tip = el('p', 'ls-line');
   const tried = el('div', 'ls-line');
   tried.style.fontSize = '13px'; tried.style.opacity = '0.9';
@@ -142,7 +143,7 @@ export function playRoutePlanner({ bus = null } = {}) {
   goBtn.type = 'button';
   actions.append(status, goBtn);
   card.append(eyebrow, title, view, routeRow, stopRow, tip, tried, actions);
-  canvas.style.height = 'clamp(200px, 36vh, 340px)';
+  canvas.style.height = 'min(52vw, clamp(200px, 36vh, 340px))';
   tip.style.minHeight = '0';
 
   let round = 0; // index into FUELS
@@ -227,16 +228,16 @@ export function playRoutePlanner({ bus = null } = {}) {
     }
     legs.forEach((leg, i) => {
       const box = el('div', 'ls-choice');
-      box.style.flex = '1 1 0'; box.style.minWidth = '0'; box.style.padding = '6px 10px';
+      box.style.flex = '1 1 215px'; box.style.minWidth = '0'; box.style.padding = '6px 10px';
       if (i === sel) box.style.borderColor = 'var(--pl-cool)';
       const name = el('div', 'ls-who', pick(STOPS[leg.id].name));
       const row = el('div');
-      row.style.display = 'flex'; row.style.gap = '8px'; row.style.alignItems = 'center';
+      row.style.display = 'flex'; row.style.gap = '8px'; row.style.alignItems = 'center'; row.style.justifyContent = 'space-between';
       const minus = el('button', 'ls-btn ls-btn--ghost', '−'); minus.type = 'button';
       const plus = el('button', 'ls-btn ls-btn--ghost', '+'); plus.type = 'button';
-      for (const b of [minus, plus]) { b.style.minHeight = '32px'; b.style.padding = '0 12px'; }
-      minus.setAttribute('aria-label', t('further away', 'further'));
-      plus.setAttribute('aria-label', t('closer', 'closer'));
+      for (const b of [minus, plus]) { b.style.minHeight = '44px'; b.style.minWidth = '44px'; b.style.padding = '0 8px'; }
+      minus.setAttribute('aria-label', pick(STOPS[leg.id].name) + ' ' + t('further away', 'further'));
+      plus.setAttribute('aria-label', pick(STOPS[leg.id].name) + ' ' + t('closer', 'closer'));
       minus.disabled = !!reveal || leg.close <= 1; plus.disabled = !!reveal || leg.close >= CLOSE_LEVELS;
       minus.addEventListener('click', () => setClose(i, leg.close - 1));
       plus.addEventListener('click', () => setClose(i, leg.close + 1));
