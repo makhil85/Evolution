@@ -733,7 +733,7 @@ function narrate(kind, text) {
   }
   // Landing and capture lines: one calm sentence each (they used to swap
   // every second and kept the child's orders and live speed numbers).
-  if (/Falling gently|Falling slowly|Getting fast|keep the speed|Time to land/i.test(text)) return 'Autopilot: landing gently...';
+  if (/Falling gently|Falling slowly|Getting fast|keep (?:the )?speed|Time to land/i.test(text)) return 'Autopilot: landing gently...';
   if (/lowest point/i.test(text)) return 'Autopilot: coasting to the lowest point, then it will brake.';
   const kept = text.split(/(?<=[.!])\s+/).filter((s) => !/\bW\b|[Kk]eys 1|time warp|time go fast|Get ready to point|Get ready to face|green arrow|green mark|Point |A \/ D/.test(s)).join(' ');
   return `Autopilot: ${kept || text}`;
@@ -997,26 +997,26 @@ function updateLandingCue(thrust, target = game.landTarget) {
   const auto = landSteerOn();
   if (!falling) {
     setCue('burn', auto
-      ? t(`Brake to descend: hold Space. ${Math.round(alt)} u up`, 'Land! Hold Space.')
-      : t(`Point against motion, hold Space. ${Math.round(alt)} u up`, 'Land! Face back, hold Space.'));
+      ? t(`Brake to descend: hold Space.`, 'Land! Hold Space.')
+      : t(`Point against motion, hold Space.`, 'Land! Face back, hold Space.'));
     aimHelp = { up: aimUp, phase: 'burn', line: aimLine(t('Nose on the green mark, opposite your motion, and hold Space: slowing down drops your path onto the ground.', 'Face the way you came and hold Space to start coming down.')) };
   } else if (tooFastSticky) {
-    setCue('stop', t(`Too fast! Hold Space to brake. Speed ${speed.toFixed(1)}`, 'Too fast! Hold Space to brake.'));
+    setCue('stop', t(`Too fast! Hold Space to brake.`, 'Too fast! Hold Space to brake.'));
     aimHelp = { up: aimUp, phase: 'brake', line: aimLine(t('Hold Space with the nose on the green mark until the speed is back in the green.', 'Hold Space until the speed is green again.')) };
   } else if (thrust > 0 && speed < ship.safeLandingSpeed * 0.45 && !(game.mode.id === 'easy' || game.mode.id === 'medium')) {
     setCue('stop', t('Ease off Space! Let the ship drift down.', 'Let go of Space! Float down.'));
   } else if (headsUpSticky) {
     setCue('wait', auto
-      ? t(`Getting fast: ready to hold Space. Speed ${speed.toFixed(1)}`, 'Getting fast! Ready to hold Space.')
-      : t(`Getting fast: nose on green arrow. Speed ${speed.toFixed(1)}`, 'Getting fast! Ready to slow down.'));
+      ? t(`Getting fast: ready to hold Space.`, 'Getting fast! Ready to hold Space.')
+      : t(`Getting fast: nose on green arrow.`, 'Getting fast! Ready to slow down.'));
     aimHelp = { up: aimUp, phase: 'land', line: aimLine(t('Speeding up. Get the nose on the green mark now, and brake with Space if it says Too fast.', 'Nose on the green mark. Get ready to hold Space.')) };
   } else if (manual && err > 0.35) {
     setCue('good', auto
-      ? t(`Falling gently. Watch the speed. ${Math.round(alt)} u up`, 'Falling gently. Watch the speed.')
-      : t(`Turn along the green arrow (← / →). ${Math.round(alt)} u up`, 'Turn to the green arrow (← / →).'));
+      ? t(`Falling gently. Watch the speed.`, 'Falling gently. Watch the speed.')
+      : touch.enabled ? 'Turn toward the green arrow.' : t('Turn along the green arrow (← / →).', 'Turn to the green arrow (← / →).'));
     aimHelp = { up: aimUp, phase: 'land', line: t('Turn now so you’re ready to brake when you need to.', 'Turn now, ready to slow down.') };
   } else {
-    setCue('good', t(`Keep speed in the green. ${Math.round(alt)} u up`, 'Good! Keep it in the green.'));
+    setCue('good', t(`Keep speed in the green.`, 'Good! Keep it in the green.'));
   }
   return true;
 }
