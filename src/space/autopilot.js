@@ -239,6 +239,9 @@ export function createAutopilot(game, { controls, hud }) {
     const h = rx * vz - rz * vx; const en = (vx * vx + vz * vz) / 2 - mu / r;
     const e = Math.sqrt(Math.max(0, 1 + (2 * en * h * h) / (mu * mu)));
     const peri = (h * h) / mu / (1 + e);
+    // On departure the low point is behind the ship. Circularising here
+    // would cancel the climb and can send her back into the Moon.
+    if (st.escape && rx * vx + rz * vz > 0) { idleSince = null; return null; }
     const tooLow = peri < b.radius * 1.25;
     // On a capture step, inside the target's zone and bound: that is the goal, leave it.
     if (st.capture === ship.soi && en < 0 && !tooLow) { idleSince = null; return null; }

@@ -256,7 +256,7 @@ export function playFloatGame({ mode = LEVEL === 1 ? 'easy' : 'medium', seed = n
     const to = toRoom(e);
     act(to); // a failed throw says why in the note
   });
-  cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', t('Float game room. Use arrows to aim, then Enter to push or throw.', 'Float game. Use arrows, then Enter.'));
+  cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', globalThis.navigator?.maxTouchPoints ? 'Tap a direction to push off. To throw, choose a tool first.' : t('Float game room. Use arrows to aim, then Enter to push or throw.', 'Float game. Use arrows, then Enter.'));
   const keyFn = (e) => {
     const fire = e.key === 'Enter' || e.key === ' ';
     if (e.repeat && fire) { e.preventDefault(); return; }

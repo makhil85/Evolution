@@ -260,7 +260,7 @@ export function playLens({ bus = null, mode = flyingMode(), rnd = Math.random } 
     keyboardMoved = false;
     act(fromPx((e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height)));
   });
-  canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', t('Lens aiming canvas. Use arrow keys to move the crosshair, then Enter to try.', 'Lens aiming. Use arrows, then Enter.'));
+  canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', globalThis.navigator?.maxTouchPoints ? 'Tap the real star between the blue circle and the black hole.' : t('Lens aiming canvas. Use arrow keys to move the crosshair, then Enter to try.', 'Lens aiming. Use arrows, then Enter.'));
   againBtn.addEventListener('click', () => { g = newGame(mode, rnd); fb = null; keyPt = { x: 0, y: 0 }; keyboardMoved = false; keyboardAim = false; refresh(); canvas.focus(); });
 
   const layer = openLayer(card, {
