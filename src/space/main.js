@@ -2223,6 +2223,7 @@ guardContext(renderer, { save: () => missions.save() });
 createFrameMonitor({ where: () => `${missions.step?.id || 'start'} x${WARP_LEVELS[game.warpIndex]}${game.cinematic ? ' scene' : ''}` });
 /** Test hook: the heading (physics angle) the step's aim hint means right now, or null. */
 game.aimAngle = () => aimHeading(game.states);
+game.transferGuidance = () => xfer;
 /** Debug: the transfer cue's internal state (plan, burn in progress, coast). */
 game.debugTransfer = () => ({ transferPlan, burnPlan, coastPhase, coastCheck });
 

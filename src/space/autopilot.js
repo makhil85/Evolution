@@ -15,6 +15,7 @@
 // exactly as the touch pad does. Mining and the Moon/Europa walks move her
 // straight to the spot ("the autopilot takes her there").
 
+import { transferPace } from './transferPace.js';
 import { toggleBar, paintToggle } from './hud/toggleBar.js';
 import { anyCardOpen } from './hud/modalQueue.js';
 import { BODIES, AP_WARP_FAST } from './contracts.js';
@@ -310,6 +311,7 @@ export function createAutopilot(game, { controls, hud }) {
       return;
     }
     const c = cueText();
+    const plan = G.transferGuidance?.();
     const burn = lifting || !!c && /BURN NOW|hold Space|Hold Space|tap Space|hold Space|Hold Space|tap Space|Brake|Too fast/.test(c) && !/Let go|Ease off/.test(c);
     let aligned = true;
     let steering = false;
@@ -336,7 +338,7 @@ export function createAutopilot(game, { controls, hud }) {
         // Also inside the last two minutes of a countdown while she points
         // well off: the warp waits for "aligned", so without turning first it
         // sat at 1x until the last minute (a3_depart real-pace run: 43 s).
-        const winIn = Number(/window in (\d+) s/.exec(c)?.[1] ?? Infinity);
+        const winIn = plan?.tau ?? Infinity;
         const soon = /BURN NOW|hold Space|Hold Space|tap Space|Brake|brake|Too fast|Getting fast|Turn to point|keep the speed|window in [1-5]?[0-9] s\./.test(c)
           || (winIn <= 120 && !aligned);
         steering = soon && (Math.abs(err) > 0.08 || Math.abs(relVel) > 0.2);
@@ -351,15 +353,13 @@ export function createAutopilot(game, { controls, hud }) {
       // for most of a minute before a burn (the game leaves this to us while
       // we fly): fast while the window is far, slower as it nears, 1x for
       // the last seconds and while turning.
-      const win = /window in (\d+) s/.exec(c);
-      const n = win ? Number(win[1]) : null;
       // 4 = the cruise warp (x256), which the physics only gives out between
       // the planets with the path clear (else it stays x64): the long coasts
       // on Easy took a minute or more of watching at x64.
       let warp = !c || /time warp|Looking|Coast|On course|Escaping/.test(c) ? 4 : 0;
       // Far from the window it warps even when not lined up (it turns once
       // the countdown is under two minutes, above).
-      if (n !== null && (aligned || n > 120)) warp = n > 600 ? 4 : n > 120 ? 3 : n > 30 ? 2 : n > 5 ? 1 : 0;
+      warp = transferPace(plan, aligned, warp);
       // The warp panel's Slow / Fast limit (lead): never faster than it allows.
       G.bus.emit('warp-request', Math.min(warp, G.autopilotWarpMax ?? AP_WARP_FAST));
     }
