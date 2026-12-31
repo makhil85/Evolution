@@ -74,7 +74,7 @@ export function createMiningController(game) {
         pulseUntil = game.ship.t + PULSE_SECONDS;
         hud.toast(t('Scanner pulse! Nearby rocks show up for a few seconds.', 'Beep! Rocks near you light up for a moment.'), { kind: 'info' });
       } else {
-        hud.toast(t('Get closer to a rock, then press E.', 'Fly closer to a rock, then press E.'), { kind: 'info' });
+        hud.toast(hud.root?.classList.contains('is-touch') ? 'Fly closer, then tap Interact.' : t('Get closer to a rock, then press E.', 'Fly closer to a rock, then press E.'), { kind: 'info' });
       }
       return;
     }

@@ -9,6 +9,7 @@ import { t } from '../level.js';
 
 export function act3Steps(game) {
   const { hud } = game;
+  const touchFlight = () => hud.root?.classList.contains('is-touch');
   // Getting INTO the belt is a ring target: any path that reaches its middle
   // counts. (Playtest: aiming at Ceres meant waiting 8,500 s for Ceres to
   // come round, though her orbit already nearly touched the belt.)
@@ -101,13 +102,16 @@ export function act3Steps(game) {
     {
       id: 'a3_power', act: 3,
       title: t('Watch your power', 'Out to the belt'),
-      objective: t('Wait for BURN NOW, then hold Space until your dotted line reaches the belt.', 'On BURN NOW, hold Space to reach the belt.'),
+      objective: t('Hold Space to leave Mars. Then follow the burn cue to the belt.', 'Hold Space to leave Mars. Then fly to the belt.'),
       markers: ['ceres'],
       // Lead playtest: this used to be "coast outward" with the arrow on
       // Ceres, but after the Mars flyby her orbit doesn't reach the belt and
       // Mars itself gets 43% sunlight, so the < 40% check never fired. Now the
       // transfer to Ceres carries her outward and the power drops on the way.
+      // The scan ends in a bound Mars orbit. Guide the escape first:
+      // the belt transfer planner only runs once the Sun takes over.
       aim: 'prograde',
+      escape: true,
       transfer: 'belt',
       enter() { game.target = 'ceres'; },
       check() {
@@ -131,13 +135,13 @@ export function act3Steps(game) {
       },
       beat: 'enterBelt',
       bonusBeats: ['beltCatalogue'],
-      after() { hud.toast(t('Get close to a rock and press E to reach out with your claw. Z and X nudge left and right.', 'Get close to a rock. Press E to grab it. Z and X move you.'), { kind: 'good', ms: 5200 }); },
+      after() { hud.toast(touchFlight() ? 'Fly close to a rock and tap Interact to grab it.' : t('Get close to a rock and press E to reach out with your claw. Z and X nudge left and right.', 'Get close to a rock. Press E to grab it. Z and X move you.'), { kind: 'good', ms: 5200 }); },
     },
     {
       id: 'a3_mining', act: 3,
       bonusBeats: ['miningScore'],
       title: 'Mine the belt',
-      objective: t('Mine a stony, metal and icy rock. Get close, press E, hold on.', 'Grab 3 rocks: stony, metal and icy. Press E.'),
+      objective: touchFlight() ? 'Tap Interact near a stony rock, a metal rock and an icy rock.' : t('Mine a stony, metal and icy rock. Get close, press E, hold on.', 'Grab 3 rocks: stony, metal and icy. Press E.'),
       markers: ['ceres'],
       check() {
         fuelSafetyNet(game);

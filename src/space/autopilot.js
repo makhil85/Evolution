@@ -290,7 +290,10 @@ export function createAutopilot(game, { controls, hud }) {
     }
 
     // Her orbit first, when it needs tidying (see orbitFix).
-    const fix = orbitFix();
+    // The landing cue disappears the instant the feet leave the ground.
+    // Keep thrust until the liftoff step itself confirms safe clearance.
+    const lifting = stepNow === 'a2_liftoff';
+    const fix = lifting ? null : orbitFix();
     lastFix = fix;
     // Easy's steering help steers to game.aimOverride while a fix is on, so
     // it helps the fix instead of turning her back to the step's heading.
@@ -307,7 +310,7 @@ export function createAutopilot(game, { controls, hud }) {
       return;
     }
     const c = cueText();
-    const burn = !!c && /BURN NOW|hold Space|Hold Space|tap Space|hold Space|Hold Space|tap Space|Brake|Too fast/.test(c) && !/Let go|Ease off/.test(c);
+    const burn = lifting || !!c && /BURN NOW|hold Space|Hold Space|tap Space|hold Space|Hold Space|tap Space|Brake|Too fast/.test(c) && !/Let go|Ease off/.test(c);
     let aligned = true;
     let steering = false;
     if (G.mode.autoAim) {

@@ -522,7 +522,7 @@ function buildMarkers(states) {
   // A custom target (such as the satellite) owns its marker. The next
   // transfer destination is not a marker for the current orbit.
   const stepId = missions.step?.id || '';
-  const hideGoal = stepId.startsWith('a1_satellite') || ['a1_arrive','a1_float','a1_orbit','a1_ride','a1_lesson'].includes(stepId) || game.landTarget === ship.soi;
+  const hideGoal = stepId === 'a2_liftoff' || stepId.startsWith('a1_satellite') || ['a1_arrive','a1_float','a1_orbit','a1_ride','a1_lesson'].includes(stepId) || game.landTarget === ship.soi;
   const ids = hideGoal ? [] : missions.markerIds ? missions.markerIds() : [game.target];
   // The next goal gets the big pulsing box and "Next:" (lead 2026-10-07).
   const goalId = ids.includes(game.target) ? game.target : ids[0];
@@ -2088,7 +2088,7 @@ function tick(realDt, render = true, practiceDt = realDt) {
     // the release cinematic, "brake to start your descent") it read "too
     // fast" at orbit speed. On a capture step only if the landing cue has
     // taken over (she's coming straight down).
-    landingGauge: !game.cinematic && orbit.periapsis < domRadius && (!game.captureTarget || !!landingHelp),
+    landingGauge: !game.cinematic && !game.escapeStep && orbit.periapsis < domRadius && (!game.captureTarget || !!landingHelp),
     resources: game.resources,
     samples: game.samples,
     // The belt's mined tally (acts/mining.js), null off the belt's steps.

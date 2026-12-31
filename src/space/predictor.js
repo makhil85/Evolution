@@ -229,6 +229,29 @@ export function coastRel(body, rx, rz, vx, vz, t0, dt) {
 
 const _targetScratch = { x: 0, z: 0, vx: 0, vz: 0 };
 const _allStatesScratch = {};
+// Adjacent predictions sample the same absolute times. Reuse only the
+// planet positions at those exact instants, never the ship's flight path.
+// A changed lineup (including a trial moon phase) invalidates all slots.
+const scanCache = Array.from({length: SCAN_POINTS + 1}, () => ({time: NaN, states: {}}));
+const lineup = Object.values(BODIES).map(body => ({body}));
+function checkLineup() {
+  let changed = false;
+  for (const entry of lineup) {
+    const {phase, orbit, parent} = entry.body;
+    if (entry.phase === phase && entry.orbit === orbit && entry.parent === parent) continue;
+    Object.assign(entry, {phase, orbit, parent});
+    changed = true;
+  }
+  if (changed) for (const slot of scanCache) slot.time = NaN;
+}
+function scanStates(k, t) {
+  const slot = scanCache[Math.abs(k % scanCache.length)];
+  if (slot.time !== t) {
+    allStates(t, slot.states);
+    slot.time = t;
+  }
+  return slot.states;
+}
 
 /**
  * Predict the ship's coasting path for `seconds` of sim time.
@@ -337,6 +360,7 @@ export function predict(ship, opts = {}) {
     sampleSoi.push(segDomId);
   }
 
+  checkLineup();
   const scanDt = seconds / SCAN_POINTS;
   let prevT = t0;
   let prevS = evalAt(t0);
@@ -376,7 +400,7 @@ export function predict(ship, opts = {}) {
 
     // --- SOI-change check: does the dominant body at this heliocentric
     // position still match the segment's body?
-    const states = allStates(t, _allStatesScratch);
+    const states = scanStates(k, t);
     const domNow = dominantBody(s.x, s.z, t, states);
     if (domNow !== segDomId) {
       // Bisect between prevT (still segDomId) and t (now domNow) to find
