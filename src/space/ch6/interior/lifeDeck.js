@@ -80,6 +80,30 @@ function profileGeo(w, prof, bevel = 0.02) {
   return g.applyMatrix4(new THREE.Matrix4().set(0, 0, -1, w / 2, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1));
 }
 
+function lifeWaypoint(x, z, target) {
+  const radius = Math.hypot(x, CZ - z);
+  const angle = Math.atan2(x, CZ - z);
+  const door = x => Math.PI - (x > 0 ? LAB.a : HYD.a);
+  const point = (a, r) => ({ x: r * Math.sin(a), z: CZ - r * Math.cos(a) });
+  const lift = target.z < 0;
+  const goal = lift ? 0 : door(target.x);
+  const middle = (R_IN + R_OUT) / 2;
+  const inside = R_IN - WALL_T - 1.6;
+  const a = door(x);
+  const aligned = Math.abs(angle - a) * radius < 0.55;
+  if (radius < R_IN || (aligned && radius < R_IN + 0.9)) {
+    if (a === goal) return radius > inside ? point(a, inside - 0.6) : null;
+    if (radius < inside + 0.5 && Math.abs(angle - a) * radius > 0.24) return point(a, inside);
+    return point(a, middle + 0.3);
+  }
+  // Follow the ring in short chords and line up with the doorway before turning in.
+  const delta = goal - angle;
+  if (Math.abs(delta) * radius > 0.25) {
+    return point(angle + Math.max(-0.10, Math.min(0.10, delta)), middle + 0.15);
+  }
+  return lift ? null : point(goal, inside);
+}
+
 export function buildDeck(kit) {
   const group = new THREE.Group();
   const b = kit.batch();
@@ -552,6 +576,7 @@ export function buildDeck(kit) {
 
   const _m = new THREE.Matrix4(); const _p = new THREE.Vector3(); const _q = new THREE.Quaternion(); const _s = new THREE.Vector3();
   return {
+    waypoint: lifeWaypoint,
     group, floors, solids, ceiling: 3.2, ceilingAt: (x, z) => roofAt(roofs, x, z, 3.2), stations, crewSpots, views,
     update(dt, t, ctx) {
       for (const d of doors) d.update(dt, ctx.herX, ctx.herZ);

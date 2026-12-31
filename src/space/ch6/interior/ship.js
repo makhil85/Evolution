@@ -523,7 +523,9 @@ export function createInteriorScene(game, { spots = STATIONS, order = spots.map(
       nav.setTarget(navTarget);
     } else nav.setTarget(null);
     const cargo = nx?.deck === 'engineering' && deck.spec.id === nx.deck && nx.z > 24;
-    nav.update(dt, walker.pos, camera.position, cargo ? cargoWaypoint(hx, hz) : null);
+    const guide = nx && !modal && !near && !byDoor && !inLift(hx, hz)
+      ? deck.waypoint?.(hx, hz, navTarget) : null;
+    nav.update(dt, walker.pos, camera.position, cargo ? cargoWaypoint(hx, hz) : guide);
 
     // In the lift: the deck panel. At a station: its prompt.
     const w = renderer.domElement.clientWidth || innerWidth; const h = renderer.domElement.clientHeight || innerHeight;
